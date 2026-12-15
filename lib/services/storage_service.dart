@@ -3271,6 +3271,8 @@ class StorageService {
   /// whole 325 KB snapshot, and each upload froze the remote ~1 s (owner's
   /// Formuler, LOG-9CQQJ4).
   static const _transferSkipPrefixes = [
+    // B2B VESPER TV: this device's panel sign-in and id.
+    'b2b_',
     // What's New's matches: each device and profile makes its own.
     AppConstants.keyWhatsNewTmdbLastRefreshed,
     AppConstants.keyWhatsNewVodIds,

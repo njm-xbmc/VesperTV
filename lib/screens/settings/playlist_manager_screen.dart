@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../b2b/b2b_panel.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -1017,7 +1018,11 @@ class _PlaylistDetailsPaneState extends State<_PlaylistDetailsPane> {
           children: [
             if (profile.isXtream) ...[
               _DetailRow(
-                  label: tr('Server'), value: profile.xtreamServer ?? ''),
+                  label: tr('Server'),
+                  // B2B: the panel's server is never shown.
+                  value: B2BPanel.isPanelPlaylist(profile)
+                      ? tr('Hidden')
+                      : profile.xtreamServer ?? ''),
               _DetailRow(
                   label: tr('Username'), value: profile.xtreamUsername ?? ''),
               _DetailRow(
@@ -1072,7 +1077,11 @@ class _PlaylistDetailsPaneState extends State<_PlaylistDetailsPane> {
                 ),
               ),
             ] else
-              _DetailRow(label: tr('M3U URL'), value: profile.m3uUrl ?? ''),
+              _DetailRow(
+                  label: tr('M3U URL'),
+                  value: B2BPanel.isPanelPlaylist(profile)
+                      ? tr('Hidden')
+                      : profile.m3uUrl ?? ''),
           ],
         ),
       ], const []);
@@ -1111,6 +1120,8 @@ class _PlaylistDetailsPaneState extends State<_PlaylistDetailsPane> {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.titleLarge)),
+            // B2B: the panel's playlist is changed by signing in again.
+            if (!B2BPanel.isPanelPlaylist(profile)) ...[
             TvAppBarButton.icon(
               icon: Icons.edit_outlined,
               tooltip: tr('Edit login'),
@@ -1125,6 +1136,7 @@ class _PlaylistDetailsPaneState extends State<_PlaylistDetailsPane> {
               tooltip: tr('Delete playlist'),
               onTap: () => _confirmDelete(playlist, profile),
             ),
+            ],
           ]),
         ),
         // The tabs scroll sideways on a narrow screen.

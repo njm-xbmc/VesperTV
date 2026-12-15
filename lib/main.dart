@@ -46,6 +46,8 @@ import 'screens/home_screen.dart';
 import 'screens/archive_screen.dart';
 import 'screens/sports_screen.dart';
 import 'screens/welcome_add_playlist_screen.dart';
+import 'b2b/b2b_panel.dart';
+import 'b2b/b2b_screens.dart';
 import 'screens/walkthrough/first_time_screen.dart';
 import 'screens/walkthrough/walkthrough_coach.dart';
 import 'screens/walkthrough/walkthrough_screen.dart';
@@ -823,6 +825,73 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   /// `Navigator` this screen's bootstrap gate runs ahead of doesn't exist
   /// yet at that point.
   WelcomeChoice _welcomeChoice = WelcomeChoice.skip;
+
+  // --- B2B panel ------------------------------------------------------------
+
+  /// The panel's sign-in or "account ended" page is on screen.
+  bool _b2bPending = false;
+  B2BCheck? _b2bLocked;
+  String _b2bNotice = '';
+  Completer<void>? _b2bDone;
+
+  Future<void> _b2bGate() async {
+    final panel = B2BPanel.instance;
+    await panel.load();
+    if (!panel.configured) return;
+    if (panel.signedIn) {
+      final c = await panel.check();
+      debugPrint('B2BPanel: start-up check ${c.state.name}');
+      switch (c.state) {
+        case B2BState.ok:
+          await panel.applyPlaylist(_playlistManager, c.data);
+          return;
+        case B2BState.offline:
+          // No answer: carry on with what this device has.
+          if (_playlistManager.profiles.any(B2BPanel.isPanelPlaylist)) return;
+        case B2BState.expired:
+        case B2BState.blocked:
+          _b2bLocked = c;
+        case B2BState.signedOut:
+          await panel.forget();
+          await panel.removePlaylist(_playlistManager);
+          _b2bNotice = c.message;
+      }
+    }
+    final done = Completer<void>();
+    _b2bDone = done;
+    if (mounted) setState(() => _b2bPending = true);
+    await done.future;
+    if (mounted) setState(() => _b2bPending = false);
+  }
+
+  Future<void> _b2bSignedIn(Map<String, dynamic> data) async {
+    await B2BPanel.instance.applyPlaylist(_playlistManager, data);
+    _b2bLocked = null;
+    _b2bDone?.complete();
+    _b2bDone = null;
+  }
+
+  Future<void> _b2bRetry() async {
+    final c = await B2BPanel.instance.check();
+    if (!mounted) return;
+    if (c.state == B2BState.ok) {
+      await _b2bSignedIn(c.data);
+    } else if (c.state == B2BState.signedOut) {
+      await _b2bSignOut(c.message);
+    } else if (c.state != B2BState.offline) {
+      setState(() => _b2bLocked = c);
+    }
+  }
+
+  Future<void> _b2bSignOut([String notice = '']) async {
+    await B2BPanel.instance.forget();
+    await B2BPanel.instance.removePlaylist(_playlistManager);
+    if (!mounted) return;
+    setState(() {
+      _b2bLocked = null;
+      _b2bNotice = notice;
+    });
+  }
 
   Future<WelcomeChoice> _askNewUser() {
     final completer = Completer<WelcomeChoice>();
@@ -1912,6 +1981,10 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       }
       PerfDiagnostics.mark('playlistInit');
 
+      // B2B VESPER TV: the panel's sign-in comes before anything else, and
+      // an ended account or blocked device stops here.
+      await _b2bGate();
+
       // Brand-new install, nothing configured yet — ask once up front
       // rather than leaving a new user to land on an empty TV/Movies/TV
       // Shows screen with no indication content has to be added via
@@ -2719,6 +2792,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   Widget build(BuildContext context) {
     _syncSplashPulse(_bootstrapError == null &&
         !_ready &&
+        !_b2bPending &&
         !_newUserPromptPending &&
         !_syncPromptPending &&
         !_syncing);
@@ -2771,7 +2845,11 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     // needed Provider access at all (pure local widget state throughout)
     // — kept outside the wrap below, same as the original structure
     // before that fix, for exactly the reason that structure had it there.
-    if (!_ready && !_newUserPromptPending && !_syncPromptPending && !_syncing) {
+    if (!_ready &&
+        !_b2bPending &&
+        !_newUserPromptPending &&
+        !_syncPromptPending &&
+        !_syncing) {
       return MaterialApp(
         debugShowCheckedModeBanner: false,
         home: Scaffold(
@@ -2889,6 +2967,15 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   }
 
   Widget _buildReadyContent(BuildContext context) {
+    if (_b2bPending) {
+      final locked = _b2bLocked;
+      if (locked != null) {
+        return B2BLockedScreen(
+            check: locked, onRetry: _b2bRetry, onSignOut: _b2bSignOut);
+      }
+      return B2BSignInScreen(
+          notice: _b2bNotice, onSignedIn: (d) => _b2bSignedIn(d));
+    }
     if (_newUserPromptPending) {
       // First "First time on VesperTV?": Yes = the setup walkthrough, No =
       // the usual welcome screen.

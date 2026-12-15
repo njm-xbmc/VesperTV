@@ -152,6 +152,8 @@ flutter:
     - assets/pair/upload.html
     - assets/editor/editor.html
     - assets/vesper_ai/phone.html
+    # B2B VESPER TV: the panel's address and key (empty here, filled before signing).
+    - assets/b2b/panel.json
 
 # Generates android/ic_launcher (legacy + adaptive) and the ios/web/macos/
 # windows app icons from assets/icon/*.png (see assets/icon/gen_icon.py for

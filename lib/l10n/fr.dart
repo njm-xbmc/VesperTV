@@ -5,6 +5,14 @@
 /// Keep every `{placeholder}` exactly as in the key. `{s}` is the plural "s"
 /// the code fills in ("chaîne{s}").
 const Map<String, String> kFr = {
+  'Show password': "Afficher le mot de passe",
+  'Signing in…': "Connexion…",
+  'Sign in to start watching.': "Connectez-vous pour commencer à regarder.",
+  'Enter your username and password.': "Entrez votre nom d'utilisateur et votre mot de passe.",
+  'Device blocked': "Appareil bloqué",
+  'Subscription expired': "Abonnement expiré",
+  'Checking…': "Vérification…",
+  'Signed in to the panel': "Connecté au panneau",
   'Channel link':
       'Lien de la chaîne',
   'Copy link':

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../b2b/b2b_panel.dart';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -133,7 +134,10 @@ class AppUpdateService {
   /// [checkForUpdate] (rate limit, HTTP errors).
   Future<List<ReleaseNote>> releaseHistory(
       {UpdateChannel channel = UpdateChannel.stable}) async {
-    final list = await _getJson(_historyUrl);
+    await B2BPanel.instance.load();
+    final list = await _getJson(B2BPanel.instance.configured
+        ? B2BPanel.instance.releasesUrl
+        : _historyUrl);
     return releaseNotesFrom(
         list is List ? list.whereType<Map<String, dynamic>>().toList() : [],
         channel);
@@ -182,11 +186,17 @@ class AppUpdateService {
     // from a tarball install yet. macOS takes the DMG every Sunday release
     // carries since 1.0.73 (opened in the browser, like Windows' zip).
     if (_os == 'linux') return null;
-    final latest = await _getJson(_apiUrl);
+    // B2B VESPER TV: updates come from the panel's App update page, in
+    // GitHub's releases layout (api/releases.php).
+    final panel = B2BPanel.instance;
+    await panel.load();
+    final latest = panel.configured
+        ? (await _getJson(panel.releasesUrl) as List?)?.firstOrNull
+        : await _getJson(_apiUrl);
     final candidates = <Map<String, dynamic>>[
       if (latest is Map<String, dynamic>) latest,
     ];
-    if (channel == UpdateChannel.test) {
+    if (channel == UpdateChannel.test && !panel.configured) {
       final list = await _getJson(_listUrl);
       if (list is List) {
         candidates.addAll(list.whereType<Map<String, dynamic>>());
