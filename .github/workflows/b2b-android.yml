@@ -35,8 +35,13 @@ jobs:
         run: flutter build apk --release --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }} 2>&1 | tee build.log
       - name: Keep the build log on failure
         if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          tail -200 build.log || true
+          grep -E "error|Error:" build.log | head -40 | sed 's/^/::error::/' || true
+          gh release view b2b-build >/dev/null 2>&1 || gh release create b2b-build --prerelease --title "B2B build (unsigned)" --notes "Built from the b2b branch." --target "$GITHUB_SHA"
+          tail -400 build.log > build-failed.log
+          gh release upload b2b-build build-failed.log --clobber || true
       - name: Publish to the b2b-build release
         env:
           GH_TOKEN: ${{ github.token }}

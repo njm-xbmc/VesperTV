@@ -20,6 +20,7 @@ import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/archive_models.dart';
 import '../models/playlist_profile.dart';
 import '../services/archive_service.dart';
 import '../services/device_defaults.dart';
