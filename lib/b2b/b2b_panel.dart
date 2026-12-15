@@ -332,7 +332,10 @@ class B2BPanel {
   /// the panel turned B2B Vod off. An answer without 'vod' changes nothing.
   Future<void> syncVod(ArchiveService hub, Map<String, dynamic> data) async {
     final vod = data['vod'];
-    if (vod is! Map) return;
+    if (vod is! Map) {
+      unawaited(_report('no B2B Vod in the panel answer', ''));
+      return;
+    }
     try {
       final url = vod['on'] == true ? '${vod['url'] ?? ''}'.trim() : '';
       final mine = hub.sources.where(_isVodSource).toList();
@@ -341,19 +344,36 @@ class B2BPanel {
       }
       if (url.isEmpty) {
         debugPrint('B2BPanel: B2B Vod off');
+        unawaited(_report('B2B Vod off', ''));
         return;
       }
       if (mine.any((s) => s.manifestUrl == url)) {
         // Its lists may have changed (VIP lists, new catalogs in the panel).
         unawaited(hub.refresh(force: true, manifests: true));
         debugPrint('B2BPanel: B2B Vod in the Media Hub');
+        unawaited(_report('already in the Media Hub', ''));
         return;
       }
-      await hub.addSource(url);
+      final added = await hub.addSource(url);
       debugPrint('B2BPanel: B2B Vod added to the Media Hub');
+      unawaited(_report('added to the Media Hub',
+          '${added.catalogs.length} lists${added.streamOnly ? ', sources only' : ''}'));
     } catch (e) {
       debugPrint('B2BPanel: B2B Vod not added (${e.runtimeType})');
+      final text = '$e';
+      unawaited(_report('could not add it',
+          text.length > 300 ? text.substring(0, 300) : text));
     }
+  }
+
+  /// Tells the panel what happened (its Media Hub check page).
+  Future<void> _report(String result, String detail) async {
+    await _post('vod_report.php', {
+      'user': user,
+      'device': _deviceId,
+      'result': result,
+      'detail': '$detail · app $_version · $_model',
+    }, timeout: const Duration(seconds: 8));
   }
 
   Future<void> removeVod(ArchiveService hub) async {
