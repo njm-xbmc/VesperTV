@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../b2b/b2b_panel.dart';
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
@@ -890,10 +891,18 @@ class ArchiveService extends ChangeNotifier {
       final index = current.indexWhere((p) => p.manifestUrl == s.manifestUrl);
       if (index < 0) return;
       final saved = current[index];
-      current[index] = fresh.copyWith(
-          enabled: saved.enabled,
-          otherChoice: saved.otherChoice,
-          liveTvChoice: saved.liveTvChoice);
+      current[index] = B2BPanel.instance.isPanelAddon(saved.manifestUrl)
+          // B2B: a panel's add-on keeps the panel's name and no rows.
+          ? ArchiveSource.fromJson({
+              ...fresh.toJson(),
+              'name': saved.name,
+              'catalogs': const [],
+              'enabled': saved.enabled,
+            })
+          : fresh.copyWith(
+              enabled: saved.enabled,
+              otherChoice: saved.otherChoice,
+              liveTvChoice: saved.liveTvChoice);
       if (jsonEncode(current[index].toJson()) != jsonEncode(saved.toJson())) {
         await _saveSources(current);
       }

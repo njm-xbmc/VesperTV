@@ -22,6 +22,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/archive_models.dart';
 import '../models/playlist_profile.dart';
+import '../services/archive_api_service.dart';
 import '../services/archive_service.dart';
 import '../services/device_defaults.dart';
 import '../services/playlist_manager.dart';
@@ -105,6 +106,7 @@ class B2BPanel {
   static const _kPass = 'b2b_pass';
   static const _kBrand = 'b2b_brand';
   static const _kServers = 'b2b_dns_servers';
+  static const _kAddons = 'b2b_vod_addons';
 
   String _url = '';
   String _key = '';
@@ -347,6 +349,7 @@ class B2BPanel {
         unawaited(_report('B2B Vod off', ''));
         return;
       }
+      await _syncDeviceAddons(hub, vod['addons']);
       if (mine.any((s) => s.manifestUrl == url)) {
         // Its lists may have changed (VIP lists, new catalogs in the panel).
         unawaited(hub.refresh(force: true, manifests: true));
@@ -379,6 +382,61 @@ class B2BPanel {
   Future<void> removeVod(ArchiveService hub) async {
     for (final s in hub.sources.where(_isVodSource).toList()) {
       await hub.removeSource(s);
+    }
+    await _syncDeviceAddons(hub, const []);
+  }
+
+  /// Stream add-ons this device asks itself: many add-ons give links that
+  /// only play on the device that asked for them. They join the Media Hub as
+  /// sources without rows of their own ([isPanelAddon]); the panel decides
+  /// which (VIP ones only for VIP logins).
+  bool isPanelAddon(String manifestUrl) =>
+      (_prefs?.getStringList(_kAddons) ?? const []).contains(manifestUrl);
+
+  Future<void> _syncDeviceAddons(ArchiveService hub, Object? list) async {
+    final wanted = <String, String>{};
+    if (list is List) {
+      for (final a in list.whereType<Map>()) {
+        final raw = '${a['url'] ?? ''}'.trim();
+        if (raw.isEmpty) continue;
+        wanted[ArchiveApiService.normalizeManifestUrl(raw)] =
+            '${a['name'] ?? ''}'.trim();
+      }
+    }
+    final had = (_prefs?.getStringList(_kAddons) ?? const []).toSet();
+    for (final s in hub.sources.toList()) {
+      if (had.contains(s.manifestUrl) && !wanted.containsKey(s.manifestUrl)) {
+        await hub.removeSource(s);
+      }
+    }
+    final have = {for (final s in hub.sources) s.manifestUrl};
+    final keep = <String>{
+      for (final u in wanted.keys)
+        if (had.contains(u) && have.contains(u)) u
+    };
+    final add = <ArchiveSource>[];
+    final failed = <String>[];
+    for (final e in wanted.entries) {
+      if (have.contains(e.key)) continue;
+      try {
+        final f = await hub.checkSource(e.key);
+        add.add(ArchiveSource.fromJson({
+          ...f.toJson(),
+          if (e.value.isNotEmpty) 'name': e.value,
+          'catalogs': const [],
+        }));
+      } catch (err) {
+        failed.add('${e.value}: $err');
+      }
+    }
+    if (add.isNotEmpty) {
+      await hub.addCheckedSources(add);
+      keep.addAll(add.map((s) => s.manifestUrl));
+    }
+    await _prefs?.setStringList(_kAddons, keep.toList());
+    if (wanted.isNotEmpty || failed.isNotEmpty) {
+      unawaited(_report('stream add-ons on this device',
+          '${keep.length} of ${wanted.length}${failed.isEmpty ? '' : ' · failed: ${failed.join('; ')}'}'));
     }
   }
 
