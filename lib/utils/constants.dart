@@ -9,7 +9,7 @@ class AppConstants {
   static const String keyAutoTrailers = 'vesper_auto_trailers';
   static const String keyCardTrailers = 'vesper_card_trailers';
 
-  static const String appName = 'VesperTV';
+  static const String appName = 'B2B VESPER TV';
 
   /// The Sports tab's name (owner, 2026-10-17). A brand: not translated.
   static const String sportsTabName = 'Sports Trak';

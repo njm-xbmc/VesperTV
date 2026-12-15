@@ -1,0 +1,54 @@
+# B2B VESPER TV: builds the Android APK on every push to the b2b branch and puts it on the
+# "b2b-build" release of this fork. The APK is built without the release key (none is stored
+# on GitHub); it is signed with the B2B key outside GitHub before anyone installs it.
+name: B2B Android build
+
+on:
+  push:
+    branches: [b2b]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: b2b-android
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+      - run: flutter pub get
+      - name: Build APK
+        run: flutter build apk --release --build-number=${{ github.run_number }} 2>&1 | tee build.log
+      - name: Keep the build log on failure
+        if: failure()
+        run: |
+          tail -200 build.log || true
+      - name: Publish to the b2b-build release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk B2B_VESPER_TV_unsigned.apk
+          gh release view b2b-build >/dev/null 2>&1 || gh release create b2b-build --prerelease --title "B2B build (unsigned)" --notes "Built from the b2b branch. Not signed for installing: signed with the B2B key outside GitHub." --target "$GITHUB_SHA"
+          gh release upload b2b-build B2B_VESPER_TV_unsigned.apk --clobber
+          printf 'run %s\ncommit %s\n' "${{ github.run_number }}" "$GITHUB_SHA" > build-info.txt
+          gh release upload b2b-build build-info.txt --clobber
+      - name: Upload the log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log

@@ -113,7 +113,8 @@ class AppUpdateService {
   /// Public, unauthenticated GitHub API — fine for a public repo at this
   /// call volume (a user tapping "Check for Updates" occasionally), no
   /// token needed and none should be embedded in a distributed APK anyway.
-  static const _repoApi = 'https://api.github.com/repos/NoXqc/VesperTV';
+  // B2B build: never offer the official VesperTV releases (another app); updates come from the B2B panel.
+  static const _repoApi = 'https://api.github.com/repos/njm-xbmc/VesperTV';
   static const _apiUrl = '$_repoApi/releases/latest';
 
   /// Newest first by creation. An older release object renamed in place

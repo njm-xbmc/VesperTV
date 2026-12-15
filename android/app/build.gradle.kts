@@ -47,9 +47,10 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = if (vesperAlpha) "com.nox.nox_iptv.alpha" else "com.nox.nox_iptv"
+        // B2B build: its own package, installs alongside VesperTV
+        applicationId = if (vesperAlpha) "b2b.vesper.tv.alpha" else "b2b.vesper.tv"
         manifestPlaceholders += mapOf(
-            "appLabel" to (if (vesperAlpha) "VesperTV Alpha" else "VesperTV"),
+            "appLabel" to (if (vesperAlpha) "B2B VESPER TV Alpha" else "B2B VESPER TV"),
             "appIcon" to (if (vesperAlpha) "@mipmap/vespertv_alpha_launcher" else "@mipmap/vespertv_launcher"),
             "appBanner" to (if (vesperAlpha) "@drawable/vespertv_alpha_banner" else "@drawable/vespertv_banner"),
             // Launcher cards and the sync page open the app through this scheme: the alpha's own, or a
@@ -61,7 +62,7 @@ android {
         // The TV launcher's search (res/xml/searchable.xml, LauncherSearchProvider.kt): an XML
         // resource can't read manifest placeholders, so the provider's authority comes from here.
         resValue("string", "vesper_search_authority", "$applicationId.search")
-        resValue("string", "vesper_search_label", if (vesperAlpha) "VesperTV Alpha" else "VesperTV")
+        resValue("string", "vesper_search_label", if (vesperAlpha) "B2B VESPER TV Alpha" else "B2B VESPER TV")
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
