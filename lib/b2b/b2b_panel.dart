@@ -21,6 +21,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/playlist_profile.dart';
+import '../services/archive_service.dart';
 import '../services/device_defaults.dart';
 import '../services/playlist_manager.dart';
 import '../utils/xtream.dart';
@@ -317,6 +318,47 @@ class B2BPanel {
         !old.enabled;
     if (changed) await manager.updatePlaylist(next.copyWith(enabled: true));
     return changed;
+  }
+
+  // --- B2B Vod in the Media Hub ---------------------------------------------
+
+  /// A Media Hub source that is this panel's B2B Vod add-on (any login).
+  bool _isVodSource(ArchiveSource s) =>
+      s.manifestUrl.startsWith('$_url/vod/index.php/');
+
+  /// Adds the panel's B2B Vod add-on for this login to the Media Hub (its
+  /// lists, VIP lists and sources follow the login), or takes it away when
+  /// the panel turned B2B Vod off. An answer without 'vod' changes nothing.
+  Future<void> syncVod(ArchiveService hub, Map<String, dynamic> data) async {
+    final vod = data['vod'];
+    if (vod is! Map) return;
+    try {
+      final url = vod['on'] == true ? '${vod['url'] ?? ''}'.trim() : '';
+      final mine = hub.sources.where(_isVodSource).toList();
+      for (final s in mine) {
+        if (url.isEmpty || s.manifestUrl != url) await hub.removeSource(s);
+      }
+      if (url.isEmpty) {
+        debugPrint('B2BPanel: B2B Vod off');
+        return;
+      }
+      if (mine.any((s) => s.manifestUrl == url)) {
+        // Its lists may have changed (VIP lists, new catalogs in the panel).
+        unawaited(hub.refresh(force: true, manifests: true));
+        debugPrint('B2BPanel: B2B Vod in the Media Hub');
+        return;
+      }
+      await hub.addSource(url);
+      debugPrint('B2BPanel: B2B Vod added to the Media Hub');
+    } catch (e) {
+      debugPrint('B2BPanel: B2B Vod not added (${e.runtimeType})');
+    }
+  }
+
+  Future<void> removeVod(ArchiveService hub) async {
+    for (final s in hub.sources.where(_isVodSource).toList()) {
+      await hub.removeSource(s);
+    }
   }
 
   Future<void> removePlaylist(PlaylistManager manager) async {

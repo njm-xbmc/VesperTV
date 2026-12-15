@@ -844,6 +844,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       switch (c.state) {
         case B2BState.ok:
           await panel.applyPlaylist(_playlistManager, c.data);
+          unawaited(panel.syncVod(_archiveService, c.data));
           return;
         case B2BState.offline:
           // No answer: carry on with what this device has.
@@ -854,6 +855,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         case B2BState.signedOut:
           await panel.forget();
           await panel.removePlaylist(_playlistManager);
+          await panel.removeVod(_archiveService);
           _b2bNotice = c.message;
       }
     }
@@ -866,6 +868,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
 
   Future<void> _b2bSignedIn(Map<String, dynamic> data) async {
     await B2BPanel.instance.applyPlaylist(_playlistManager, data);
+    unawaited(B2BPanel.instance.syncVod(_archiveService, data));
     _b2bLocked = null;
     _b2bDone?.complete();
     _b2bDone = null;
@@ -886,6 +889,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   Future<void> _b2bSignOut([String notice = '']) async {
     await B2BPanel.instance.forget();
     await B2BPanel.instance.removePlaylist(_playlistManager);
+    await B2BPanel.instance.removeVod(_archiveService);
     if (!mounted) return;
     setState(() {
       _b2bLocked = null;
