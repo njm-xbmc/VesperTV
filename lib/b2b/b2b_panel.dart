@@ -25,6 +25,7 @@ import '../models/playlist_profile.dart';
 import '../services/archive_api_service.dart';
 import '../services/archive_service.dart';
 import '../services/device_defaults.dart';
+import '../services/stream_badges.dart';
 import '../services/playlist_manager.dart';
 import '../utils/xtream.dart';
 
@@ -107,6 +108,7 @@ class B2BPanel {
   static const _kBrand = 'b2b_brand';
   static const _kServers = 'b2b_dns_servers';
   static const _kAddons = 'b2b_vod_addons';
+  static const _kBadges = 'b2b_badges_from_panel';
 
   String _url = '';
   String _key = '';
@@ -334,6 +336,9 @@ class B2BPanel {
   /// the panel turned B2B Vod off. An answer without 'vod' changes nothing.
   Future<void> syncVod(ArchiveService hub, Map<String, dynamic> data) async {
     final vod = data['vod'];
+    if (vod is Map && vod.containsKey('badges')) {
+      unawaited(_syncBadges('${vod['badges'] ?? ''}'.trim()));
+    }
     if (vod is! Map) {
       unawaited(_report('no B2B Vod in the panel answer', ''));
       return;
@@ -366,6 +371,27 @@ class B2BPanel {
       final text = '$e';
       unawaited(_report('could not add it',
           text.length > 300 ? text.substring(0, 300) : text));
+    }
+  }
+
+  /// The panel's badge pack (Media Hub check > Stream badges) for the
+  /// Media Hub sources. Empty in the panel: a pack the panel set is taken
+  /// away, one the viewer chose stays.
+  Future<void> _syncBadges(String address) async {
+    final badges = StreamBadges.instance;
+    final fromPanel = _prefs?.getString(_kBadges) ?? '';
+    if (address.isEmpty) {
+      if (fromPanel.isNotEmpty && badges.url == fromPanel) await badges.remove();
+      await _prefs?.remove(_kBadges);
+      return;
+    }
+    if (fromPanel == address && badges.url.isNotEmpty) return;
+    final n = await badges.useIfPack(address);
+    if (n != null) {
+      await _prefs?.setString(_kBadges, badges.url);
+      unawaited(_report('badge pack set', '$n badges'));
+    } else {
+      unawaited(_report('badge pack not used', 'not a badge pack, or it would not download'));
     }
   }
 
