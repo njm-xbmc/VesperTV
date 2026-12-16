@@ -1159,6 +1159,14 @@ class AppConstants {
       primary: Color(0xFF7C3AED),
       secondary: Color(0xFFE91E8C),
     ),
+    // B2B VESPER TV: Haven, from the B2B FORGE TV build (lib/b2b/haven_look.dart
+    // draws its glow, tiles and violet-to-pink focus).
+    CyberpunkPalette(
+      id: 'haven',
+      label: 'Haven',
+      primary: Color(0xFFA78BFA),
+      secondary: Color(0xFFEC4899),
+    ),
     // Owner, 2026-10-17: "same as the others, just green". `vivid` keeps the
     // neon (seeding it gave a pale mint). New id, not the retired
     // 'green_orange' (that one maps to Blue).

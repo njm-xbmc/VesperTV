@@ -1,4 +1,5 @@
 import '../utils/poster_look.dart';
+import '../b2b/haven_look.dart';
 import '../utils/title_search.dart';
 import '../utils/typing_pause.dart';
 import '../widgets/tv_text_field_gate.dart';
@@ -12367,7 +12368,11 @@ class _SelectableRowState extends State<_SelectableRow> {
     // Focus style Quiet (FocusLook): tint + off-white outline + white text
     // on focus, the selected / playing row's mark is a side bar.
     final quiet = FocusLook.of(context);
-    final focusedForeground = FocusLook.focusedText(context, scheme.primary);
+    // B2B Haven: violet-to-pink focus fill, pink edge on the playing row.
+    final haven = !quiet && HavenLook.on(context);
+    final focusedForeground = haven
+        ? Colors.white
+        : FocusLook.focusedText(context, scheme.primary);
     final foregroundColor = _focused
         ? focusedForeground
         : (isPlaying && !quiet ? scheme.primary : Colors.white);
@@ -12375,7 +12380,7 @@ class _SelectableRowState extends State<_SelectableRow> {
     // from the text/border/gradient accent (`scheme.primary`) — see
     // `buildPaletteColorScheme`'s own doc comment for why (Habs: white
     // contour/text, blue icons).
-    final iconColor = quiet
+    final iconColor = quiet || (haven && _focused)
         ? (_focused || isPlaying ? Colors.white : Colors.white70)
         : (_focused || isPlaying)
             ? scheme.tertiary
@@ -12393,7 +12398,14 @@ class _SelectableRowState extends State<_SelectableRow> {
         // below has the full story on why changing a focus widget's
         // ancestor shape between builds corrupts its FocusNode on real
         // hardware; the same rule applies one level up, here.
-        decoration: quiet
+        decoration: haven
+            ? BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                gradient: _focused ? HavenLook.focusGradient : null,
+                boxShadow:
+                    GlassBlur.shadows(_focused ? HavenLook.glow() : const []),
+              )
+            : quiet
             ? (_focused
                 ? BoxDecoration(
                     borderRadius: BorderRadius.circular(8),
@@ -12461,7 +12473,13 @@ class _SelectableRowState extends State<_SelectableRow> {
               // changes, unlike the fill — and now also shows it for the
               // live focus state itself, since that state no longer has a
               // solid fill of its own to lean on.
-              side: _focused
+              side: haven
+                  ? (!_focused && widget.selected
+                      ? BorderSide(
+                          color: HavenLook.pink.withValues(alpha: 0.7),
+                          width: 1.5)
+                      : BorderSide.none)
+                  : _focused
                   ? (quiet
                       ? const BorderSide(
                           color: FocusLook.outline,
@@ -18025,7 +18043,10 @@ class _ProgramBlockState extends State<_ProgramBlock> {
     // Focus style Quiet (FocusLook): the focused cell gets the tint, the
     // off-white outline and white text; no sheen, no glow.
     final quiet = FocusLook.of(context);
-    final focusText = FocusLook.focusedText(context, accent);
+    // B2B Haven: tiles without outlines, violet-to-pink focus.
+    final haven = !quiet && HavenLook.on(context);
+    final focusText =
+        haven ? Colors.white : FocusLook.focusedText(context, accent);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 1),
       // Same HoldToActivate-over-InkWell shape as the plain live list's
@@ -18133,7 +18154,26 @@ class _ProgramBlockState extends State<_ProgramBlock> {
                     padding: EdgeInsets.only(left: inset),
                     child: _withPlaceLine(Container(
                       clipBehavior: Clip.antiAlias,
-                      decoration: RefinedFinish.decorate(
+                      decoration: haven
+                          ? BoxDecoration(
+                              color: _focused
+                                  ? null
+                                  : widget.translucent
+                                      ? Colors.black.withValues(
+                                          alpha: widget.isNow ? 0.62 : 0.5)
+                                      : HavenLook.tile(now: widget.isNow),
+                              gradient:
+                                  _focused ? HavenLook.focusGradient : null,
+                              border: Border.all(
+                                  color: !_focused && widget.isNow
+                                      ? HavenLook.lilac.withValues(alpha: 0.45)
+                                      : Colors.transparent,
+                                  width: 1),
+                              borderRadius: BorderRadius.circular(10),
+                              boxShadow: GlassBlur.shadows(
+                                  _focused ? HavenLook.glow() : const []),
+                            )
+                          : RefinedFinish.decorate(
                           context,
                           BoxDecoration(
                             color: _focused

@@ -844,6 +844,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       switch (c.state) {
         case B2BState.ok:
           await panel.applyPlaylist(_playlistManager, c.data);
+          await panel.applyTheme(_preferences, c.data);
           unawaited(panel.syncVod(_archiveService, c.data));
           return;
         case B2BState.offline:
@@ -868,6 +869,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
 
   Future<void> _b2bSignedIn(Map<String, dynamic> data) async {
     await B2BPanel.instance.applyPlaylist(_playlistManager, data);
+    await B2BPanel.instance.applyTheme(_preferences, data);
     unawaited(B2BPanel.instance.syncVod(_archiveService, data));
     _b2bLocked = null;
     _b2bDone?.complete();

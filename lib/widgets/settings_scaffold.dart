@@ -1,4 +1,5 @@
 import 'baked_backdrop.dart';
+import '../b2b/haven_look.dart';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -451,6 +452,10 @@ class _SettingsGradientBackground extends StatelessWidget {
     // Keep the original black backdrop when off. The opt-in finish adds
     // palette light using opaque stops, keeping the page readable.
     // OLED black (the TV home): pure black, no palette light.
+    // B2B: the Haven theme's glow (not with OLED black).
+    if (HavenLook.on(context) && !OledBlack.of(context)) {
+      return HavenLook.background();
+    }
     if (!RefinedFinish.of(context) || OledBlack.of(context)) {
       return const ColoredBox(color: Colors.black);
     }

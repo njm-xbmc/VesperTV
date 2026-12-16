@@ -22,7 +22,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/archive_models.dart';
 import '../models/playlist_profile.dart';
+import '../services/app_preferences.dart';
 import '../services/archive_api_service.dart';
+import '../utils/constants.dart';
 import '../services/archive_service.dart';
 import '../services/device_defaults.dart';
 import '../services/stream_badges.dart';
@@ -109,6 +111,7 @@ class B2BPanel {
   static const _kServers = 'b2b_dns_servers';
   static const _kAddons = 'b2b_vod_addons';
   static const _kBadges = 'b2b_badges_from_panel';
+  static const _kTheme = 'b2b_theme_from_panel';
 
   String _url = '';
   String _key = '';
@@ -372,6 +375,21 @@ class B2BPanel {
       unawaited(_report('could not add it',
           text.length > 300 ? text.substring(0, 300) : text));
     }
+  }
+
+  /// The panel's default theme (App settings > Default theme). Applied when
+  /// the panel's choice changes, so a viewer who picks another theme keeps
+  /// it until the panel's default changes again.
+  Future<void> applyTheme(AppPreferences prefs, Map<String, dynamic> data) async {
+    final id = '${data['theme'] ?? ''}'.trim();
+    if (id.isEmpty) return;
+    if ((_prefs?.getString(_kTheme) ?? '') == id) return;
+    final palette =
+        AppConstants.cyberpunkPalettes.where((p) => p.id == id).firstOrNull;
+    if (palette == null) return;
+    prefs.setPalette(palette);
+    await _prefs?.setString(_kTheme, id);
+    debugPrint('B2BPanel: theme $id from the panel');
   }
 
   /// The panel's badge pack (Media Hub check > Stream badges) for the
