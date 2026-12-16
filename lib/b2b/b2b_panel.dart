@@ -381,14 +381,14 @@ class B2BPanel {
     final badges = StreamBadges.instance;
     final fromPanel = _prefs?.getString(_kBadges) ?? '';
     if (address.isEmpty) {
-      if (fromPanel.isNotEmpty && badges.url == fromPanel) await badges.remove();
+      if (fromPanel.isNotEmpty && badges.url.isNotEmpty) await badges.remove();
       await _prefs?.remove(_kBadges);
       return;
     }
     if (fromPanel == address && badges.url.isNotEmpty) return;
     final n = await badges.useIfPack(address);
     if (n != null) {
-      await _prefs?.setString(_kBadges, badges.url);
+      await _prefs?.setString(_kBadges, address);
       unawaited(_report('badge pack set', '$n badges'));
     } else {
       unawaited(_report('badge pack not used', 'not a badge pack, or it would not download'));
