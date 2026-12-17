@@ -90,14 +90,20 @@ class SourcePriority {
 
   /// [options] with the low and slow ones moved to the end, order otherwise
   /// kept.
+  /// The panel's Nuvio plugins come first among the normal ones (owner,
+  /// 2026-12-17), then the add-ons in their order.
   List<ArchiveStreamOption> order(List<ArchiveStreamOption> options) {
     if (options.length < 2) return options;
     final ranks = [for (final o in options) rankOf(o)];
-    if (ranks.every((r) => r == 0)) return options;
+    final nuvio = [
+      for (final o in options) ArchiveService.isNuvioSource(o.source) ? 0 : 1
+    ];
     final idx = List.generate(options.length, (i) => i)
       ..sort((a, b) {
         final r = ranks[a].compareTo(ranks[b]);
-        return r != 0 ? r : a.compareTo(b);
+        if (r != 0) return r;
+        final n = nuvio[a].compareTo(nuvio[b]);
+        return n != 0 ? n : a.compareTo(b);
       });
     return [for (final i in idx) options[i]];
   }
