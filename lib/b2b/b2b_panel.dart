@@ -30,6 +30,7 @@ import '../utils/constants.dart';
 import '../services/archive_service.dart';
 import '../services/device_defaults.dart';
 import '../services/stream_badges.dart';
+import '../services/app_log.dart';
 import '../services/storage_service.dart';
 import '../services/playlist_manager.dart';
 import '../utils/xtream.dart';
@@ -191,6 +192,25 @@ class B2BPanel {
     } catch (e) {
       debugPrint('B2BPanel: $path failed (${e.runtimeType})');
       return null;
+    }
+  }
+
+  /// Send log goes to this panel (VESPER TV app page > App logs), not to
+  /// the VesperTV developer. Throws on failure, like [AppLog.send].
+  Future<void> sendLog(String code, List<int> body) async {
+    final r = await http
+        .post(Uri.parse('$_url/api/applog.php'),
+            headers: {
+              'X-Forge-Key': _key,
+              'Content-Type': 'text/plain; charset=utf-8',
+              'X-Log-Code': code,
+              if (user.isNotEmpty) 'X-Log-User': user,
+            },
+            body: body)
+        .timeout(const Duration(seconds: 30));
+    if (r.statusCode == 429) throw const TooManyLogsException();
+    if (r.statusCode != 200 && r.statusCode != 204) {
+      throw HttpException('HTTP ${r.statusCode}');
     }
   }
 

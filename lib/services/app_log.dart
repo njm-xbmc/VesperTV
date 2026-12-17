@@ -10,6 +10,7 @@ import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../b2b/b2b_panel.dart';
 import '../models/playlist_profile.dart';
 import '../utils/desktop_platform.dart' show isAppleTv;
 import 'auto_start.dart';
@@ -351,6 +352,11 @@ class AppLog {
     final trimmed = body.length > 900 * 1024
         ? body.sublist(body.length - 900 * 1024)
         : body;
+    // B2B VESPER TV: to the owner's own panel.
+    if (B2BPanel.instance.configured) {
+      await B2BPanel.instance.sendLog(code, trimmed);
+      return;
+    }
     final res = await http
         .post(Uri.parse('$kPairRelayBase/api/log'),
             headers: {
