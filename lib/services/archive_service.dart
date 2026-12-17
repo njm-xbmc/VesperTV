@@ -206,6 +206,16 @@ class ArchiveService extends ChangeNotifier {
   static bool isIptvSource(ArchiveSource s) =>
       s.manifestUrl == iptvSource.manifestUrl;
 
+  /// B2B: the panel's Nuvio plugins (main.dart sets it in a panel build):
+  /// asked as one more source, [nuvioSource], for titles with an IMDb id.
+  Future<List<ArchiveStream>> Function(
+          ArchiveMeta meta, ArchiveVideo? episode, bool Function() active)?
+      nuvioStreams;
+  static const nuvioSource =
+      ArchiveSource(manifestUrl: 'vesper:nuvio', name: 'Nuvio plugins');
+  static bool isNuvioSource(ArchiveSource s) =>
+      s.manifestUrl == nuvioSource.manifestUrl;
+
   /// Jellyfin/Emby sources ([ArchiveSource.server]) go here instead of
   /// [_api]; everything else (rows, cache, search, history, Play) is the
   /// same for both kinds of source.
@@ -3097,6 +3107,9 @@ class ArchiveService extends ChangeNotifier {
     if (iptvStreams != null && iptvSources && !isIptvSource(source)) {
       targets[iptvSource.key] = (iptvSource, videoId);
     }
+    if (nuvioStreams != null && imdb != null && !isNuvioSource(source)) {
+      targets[nuvioSource.key] = (nuvioSource, videoId);
+    }
     for (final entry in targets.entries) {
       session.addSource(entry.key, entry.value.$1.name);
     }
@@ -3105,6 +3118,20 @@ class ArchiveService extends ChangeNotifier {
       final (s, id) = targets[key]!;
       final watch = Stopwatch()..start();
       try {
+        if (isNuvioSource(s)) {
+          final streams =
+              await nuvioStreams!(meta, episode, () => session.active);
+          debugPrint('ArchiveStreams: source=nuvio items=${streams.length} '
+              'ms=${watch.elapsedMilliseconds}');
+          session.finish(
+              key,
+              [
+                for (final stream in streams)
+                  ArchiveStreamOption(source: s, stream: stream)
+              ],
+              failed: false);
+          return;
+        }
         if (isIptvSource(s)) {
           final streams =
               await iptvStreams!(meta, episode, () => session.active);

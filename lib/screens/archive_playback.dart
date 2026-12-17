@@ -147,7 +147,10 @@ Future<ResolvedLink> resolveArchiveOption(
     final play = await service.startSiloPlayback(o.source, o.stream.url);
     return ResolvedLink(play.url, headers: play.headers);
   }
-  if (ArchiveService.isIptvSource(o.source)) {
+  // B2B: a Nuvio plugin's link plays as the plugin gave it (often a
+  // one-time HLS token), with its headers.
+  if (ArchiveService.isIptvSource(o.source) ||
+      ArchiveService.isNuvioSource(o.source)) {
     return ResolvedLink(o.stream.url, headers: o.stream.requestHeaders);
   }
   if (o.source.server != null && o.stream.url.startsWith(o.source.baseUrl)) {

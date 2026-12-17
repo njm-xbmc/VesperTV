@@ -20,6 +20,7 @@ import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'nuvio_plugins.dart';
 import 'source_priority.dart';
 import '../models/archive_models.dart';
 import '../models/playlist_profile.dart';
@@ -191,6 +192,28 @@ class B2BPanel {
     }
   }
 
+  /// The panel's Nuvio plugin API (api/nuvio.php), as the signed-in login
+  /// (VIP plugins for VIP logins).
+  Future<Map<String, dynamic>?> nuvioApi(Map<String, String> query) async {
+    if (!configured) return null;
+    try {
+      final uri = Uri.parse('$_url/api/nuvio.php').replace(queryParameters: {
+        ...query,
+        if (user.isNotEmpty) 'login': user,
+        if (_pass.isNotEmpty) 'lpass': _pass,
+      });
+      final r = await http
+          .get(uri, headers: {'X-Forge-Key': _key})
+          .timeout(const Duration(seconds: 20));
+      if (r.statusCode != 200) return null;
+      final json = jsonDecode(utf8.decode(r.bodyBytes));
+      return json is Map<String, dynamic> ? json : null;
+    } catch (e) {
+      debugPrint('B2BPanel: nuvio ${query['action']} failed (${e.runtimeType})');
+      return null;
+    }
+  }
+
   Map<String, String> _who(String user, String pass) => {
         'user': user,
         'pass': pass,
@@ -340,6 +363,7 @@ class B2BPanel {
   /// lists, VIP lists and sources follow the login), or takes it away when
   /// the panel turned B2B Vod off. An answer without 'vod' changes nothing.
   Future<void> syncVod(ArchiveService hub, Map<String, dynamic> data) async {
+    unawaited(NuvioPlugins.instance.attach(hub));
     final vod = data['vod'];
     if (vod is Map && vod.containsKey('badges')) {
       unawaited(_syncBadges('${vod['badges'] ?? ''}'.trim()));
@@ -426,6 +450,7 @@ class B2BPanel {
   }
 
   Future<void> removeVod(ArchiveService hub) async {
+    hub.nuvioStreams = null;
     for (final s in hub.sources.where(_isVodSource).toList()) {
       await hub.removeSource(s);
     }
