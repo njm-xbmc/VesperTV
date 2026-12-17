@@ -30,6 +30,7 @@ import '../utils/constants.dart';
 import '../services/archive_service.dart';
 import '../services/device_defaults.dart';
 import '../services/stream_badges.dart';
+import '../services/storage_service.dart';
 import '../services/playlist_manager.dart';
 import '../utils/xtream.dart';
 
@@ -114,6 +115,7 @@ class B2BPanel {
   static const _kAddons = 'b2b_vod_addons';
   static const _kBadges = 'b2b_badges_from_panel';
   static const _kTheme = 'b2b_theme_from_panel';
+  static const _kTmdb = 'b2b_tmdb_from_panel';
 
   String _url = '';
   String _key = '';
@@ -416,6 +418,27 @@ class B2BPanel {
     prefs.setPalette(palette);
     await _prefs?.setString(_kTheme, id);
     debugPrint('B2BPanel: theme $id from the panel');
+  }
+
+  /// The panel's TMDB key (VESPER TV app page). Set when the viewer has
+  /// none or has the panel's earlier one; a key the viewer typed stays.
+  Future<void> applyTmdbKey(StorageService storage, Map<String, dynamic> data) async {
+    if (!data.containsKey('tmdb')) return;
+    final key = '${data['tmdb'] ?? ''}'.trim();
+    final current = (storage.getTmdbApiKey() ?? '').trim();
+    final fromPanel = _prefs?.getString(_kTmdb) ?? '';
+    final ours = current.isEmpty || current == fromPanel;
+    if (!ours || current == key) {
+      if (ours && key.isNotEmpty) await _prefs?.setString(_kTmdb, key);
+      return;
+    }
+    await storage.setTmdbApiKey(key);
+    if (key.isEmpty) {
+      await _prefs?.remove(_kTmdb);
+    } else {
+      await _prefs?.setString(_kTmdb, key);
+    }
+    debugPrint('B2BPanel: TMDB key ${key.isEmpty ? 'removed' : 'set'} from the panel');
   }
 
   /// The panel's badge pack (Media Hub check > Stream badges) for the
