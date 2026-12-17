@@ -13,7 +13,7 @@ import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import '../models/archive_models.dart';
@@ -111,6 +111,31 @@ class NuvioPlugins {
     final on = cfg != null && cfg['on'] == true;
     hub.nuvioStreams = on ? streams : null;
     debugPrint('Nuvio: plugins ${on ? 'on' : 'off'} in the Media Hub');
+  }
+
+  /// For the Media Hub sources screen: whether the panel has plugins on and
+  /// their names (null: not a panel build). Repos the panel couldn't read
+  /// itself count as one name each ("a repo read on the device").
+  Future<({bool on, List<String> names})?> summary() async {
+    if (!supported || !B2BPanel.instance.configured) return null;
+    final cfg = await _loadConfig();
+    if (cfg == null) return (on: false, names: const <String>[]);
+    final names = <String>[];
+    final repos = cfg['repos'];
+    if (repos is List) {
+      for (final r in repos.whereType<Map>()) {
+        final list = r['scrapers'];
+        if (list is List) {
+          for (final p in list.whereType<Map>()) {
+            final n = '${p['name'] ?? p['id'] ?? ''}'.trim();
+            if (n.isNotEmpty) names.add(p['vip'] == 1 ? '$n (VIP)' : n);
+          }
+        } else if (r['manifest'] != null) {
+          names.add('a repo read on the device');
+        }
+      }
+    }
+    return (on: cfg['on'] == true && names.isNotEmpty, names: names);
   }
 
   Future<Map<String, dynamic>?> _loadConfig() async {
@@ -303,5 +328,89 @@ window.ForgeTV = {
     } catch (e) {
       return jsonEncode({'status': 0, 'error': '$e'});
     }
+  }
+}
+
+/// Media Hub sources: the panel's Nuvio plugins (they aren't saved in the
+/// app, so they don't show as a source row of their own). Nothing outside a
+/// panel build.
+class NuvioPanelRow extends StatefulWidget {
+  const NuvioPanelRow({super.key, this.padding = EdgeInsets.zero});
+  final EdgeInsetsGeometry padding;
+
+  @override
+  State<NuvioPanelRow> createState() => _NuvioPanelRowState();
+}
+
+class _NuvioPanelRowState extends State<NuvioPanelRow> {
+  late final Future<({bool on, List<String> names})?> _summary =
+      NuvioPlugins.instance.summary();
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<({bool on, List<String> names})?>(
+      future: _summary,
+      builder: (context, snap) {
+        if (!snap.hasData && snap.connectionState == ConnectionState.done) {
+          return const SizedBox.shrink();
+        }
+        final s = snap.data;
+        if (snap.connectionState == ConnectionState.done && s == null) {
+          return const SizedBox.shrink();
+        }
+        final String line;
+        if (s == null) {
+          line = 'Checking the panel…';
+        } else if (!s.on) {
+          line = 'Off on the panel (Stremio & Discover > Nuvio plugins)';
+        } else {
+          final shown = s.names.take(6).join(', ');
+          final more = s.names.length > 6 ? ' and ${s.names.length - 6} more' : '';
+          line = '${s.names.length} plugin${s.names.length == 1 ? '' : 's'} on: '
+              '$shown$more';
+        }
+        final on = s?.on == true;
+        return Padding(
+          padding: widget.padding,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.05),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.extension_outlined,
+                    color: on ? const Color(0xFFA78BFA) : Colors.white54, size: 28),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Nuvio plugins · from your panel',
+                          style: TextStyle(
+                              color: on ? Colors.white : Colors.white70,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 4),
+                      Text(line,
+                          style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                      if (on) ...[
+                        const SizedBox(height: 4),
+                        const Text(
+                            'Shown first in a title\'s sources. Change them on the panel.',
+                            style: TextStyle(color: Colors.white54, fontSize: 12)),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 }

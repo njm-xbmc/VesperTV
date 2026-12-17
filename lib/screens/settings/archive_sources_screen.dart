@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../../b2b/nuvio_plugins.dart';
 import '../../l10n/l10n.dart';
 import '../../utils/app_store.dart';
 import '../../models/archive_models.dart';
@@ -399,6 +400,10 @@ class _ArchiveSourcesScreenState extends State<ArchiveSourcesScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      // B2B: the panel's Nuvio plugins (not a saved source)
+                      if (_selected == _Pane.all || _selected == _Pane.streams)
+                        const NuvioPanelRow(
+                            padding: EdgeInsets.only(bottom: 10)),
                       for (final e in shown)
                         _SourceRow(
                           key: ValueKey('source-row-${e.key}'),
@@ -682,6 +687,9 @@ class _ArchiveSourcesScreenState extends State<ArchiveSourcesScreen> {
             onToggle: () => _toggle(e),
             onOptions: () => _openOptions(e),
           ),
+        if (_selected == _Pane.all || _selected == _Pane.streams)
+          const NuvioPanelRow(
+              padding: EdgeInsets.fromLTRB(16, 8, 16, 0)),
         const SizedBox(height: 8),
         SettingRow(
           icon: Icons.dashboard_customize_outlined,
