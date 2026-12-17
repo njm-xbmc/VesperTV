@@ -50,6 +50,7 @@ class NuvioPlugins {
     if (cfg == null || cfg['on'] != true) return const [];
     final type = tv ? 'tv' : 'movie';
     final tmdb = await _tmdbOf(imdb, type);
+    debugPrint('Nuvio: $imdb -> tmdb ${tmdb ?? 'none'}');
     if (tmdb == null || tmdb <= 0) {
       debugPrint('Nuvio: no TMDB number for $imdb');
       return const [];
@@ -179,6 +180,10 @@ class NuvioPlugins {
                 return null;
               });
         },
+        onConsoleMessage: (c, m) {
+          final t = m.message;
+          if (t.contains('nuvio')) debugPrint('Nuvio page: ${t.length > 300 ? t.substring(0, 300) : t}');
+        },
         onLoadStop: (c, url) {
           if (!ready!.isCompleted) ready.complete(true);
         },
@@ -213,11 +218,11 @@ class NuvioPlugins {
     if (text != _initedWith) {
       final r = await _controller!
           .evaluateJavascript(source: 'vesperNuvioInit(${jsonEncode(text)})');
+      // The page answers 1 (a number: 1, 1.0 or "1" depending on the box).
+      final on = r == true || (r is num && r > 0) || '$r'.trim() == '1';
+      debugPrint('Nuvio: plugin page ready, plugins ${on ? 'on' : 'off ($r)'}');
+      if (!on) return false;
       _initedWith = text;
-      if ('$r' != '1') {
-        debugPrint('Nuvio: plugins not switched on');
-        return false;
-      }
     }
     return true;
   }
