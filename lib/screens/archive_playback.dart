@@ -1,3 +1,4 @@
+import '../b2b/source_priority.dart';
 import '../widgets/title_hold_menu.dart';
 import '../widgets/archive_discovery_panel.dart';
 import 'archive_detail_screen.dart';
@@ -336,6 +337,7 @@ Future<void> playArchiveTitle(
       .channelFor(source, meta, first.stream, episode: episode)
       .copyWith(mediaFileInfo: archiveMediaFileInfo(first));
   _track(tracked, meta, episode);
+  SourcePriority.instance.willPlay(first.stream.url);
   final channel = tracked.copyWith(
       url: resolvedUrl,
       httpHeaders: resolvedHeaders ??

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
+import '../b2b/source_priority.dart';
 import '../l10n/l10n.dart';
 import 'archive_service.dart';
 import 'archive_playback_sources.dart';
@@ -123,7 +124,13 @@ class ArchivePlaybackPreferences {
             .toList()
         : options.toList();
     final positions = {for (var i = 0; i < options.length; i++) options[i]: i};
+    // B2B: low-priority add-ons and servers found too slow come last, so
+    // one-press play only picks one when nothing else is there.
+    final priority = SourcePriority.instance;
+    final ranks = {for (final o in options) o: priority.rankOf(o)};
     result.sort((a, b) {
+      final low = ranks[a]!.compareTo(ranks[b]!);
+      if (low != 0) return low;
       final fit = tiers[b]!.compareTo(tiers[a]!);
       if (fit != 0) return fit;
       final source = (b.source.key == sourceKey ? 1 : 0)

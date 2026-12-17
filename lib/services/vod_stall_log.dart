@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player_hdr/video_player_hdr.dart';
 
+import '../b2b/source_priority.dart';
 import 'subtitle_tracks.dart';
 import 'vod_buffering.dart';
 
@@ -159,6 +160,8 @@ class VodStallLog {
           duration: v.duration, position: v.position, playing: v.isPlaying)) {
         debugPrint(line);
       }
+      SourcePriority.instance
+          .sample(id, m, duration: v.duration, playing: v.isPlaying);
       await _readAhead(id);
     } on MissingPluginException {
       dispose();

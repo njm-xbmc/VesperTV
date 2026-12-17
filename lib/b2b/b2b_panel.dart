@@ -20,6 +20,7 @@ import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'source_priority.dart';
 import '../models/archive_models.dart';
 import '../models/playlist_profile.dart';
 import '../services/app_preferences.dart';
@@ -153,6 +154,7 @@ class B2BPanel {
       _key = '${json['key'] ?? ''}'.trim();
     } catch (_) {}
     _prefs = await SharedPreferences.getInstance();
+    unawaited(SourcePriority.instance.load());
     var id = _prefs!.getString(_kDevice) ?? '';
     if (id.isEmpty) {
       final r = Random.secure();
@@ -439,14 +441,17 @@ class B2BPanel {
 
   Future<void> _syncDeviceAddons(ArchiveService hub, Object? list) async {
     final wanted = <String, String>{};
+    final low = <String>{};
     if (list is List) {
       for (final a in list.whereType<Map>()) {
         final raw = '${a['url'] ?? ''}'.trim();
         if (raw.isEmpty) continue;
-        wanted[ArchiveApiService.normalizeManifestUrl(raw)] =
-            '${a['name'] ?? ''}'.trim();
+        final url = ArchiveApiService.normalizeManifestUrl(raw);
+        wanted[url] = '${a['name'] ?? ''}'.trim();
+        if (a['low'] == true) low.add(url);
       }
     }
+    await SourcePriority.instance.setLowAddons(low);
     final had = (_prefs?.getStringList(_kAddons) ?? const []).toSet();
     for (final s in hub.sources.toList()) {
       if (had.contains(s.manifestUrl) && !wanted.containsKey(s.manifestUrl)) {

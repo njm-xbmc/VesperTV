@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import '../b2b/source_priority.dart';
 import 'archive_service.dart';
 
 enum ArchiveSourceStatus { loading, ready, empty, failed }
@@ -54,11 +55,12 @@ class ArchiveStreamSession extends ChangeNotifier {
   List<ArchiveStreamOption> get options {
     if (!active) return const [];
     final seen = <String>{};
-    return [
+    // B2B: low-priority add-ons and servers found too slow go last.
+    return SourcePriority.instance.order([
       for (final key in statuses.keys)
         for (final option in _results[key] ?? const <ArchiveStreamOption>[])
           if (!_excluded.contains(_id(option)) && seen.add(_id(option))) option,
-    ];
+    ]);
   }
 
   void addSource(String key, String name) {
