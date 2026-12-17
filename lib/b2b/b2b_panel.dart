@@ -202,15 +202,18 @@ class B2BPanel {
         .post(Uri.parse('$_url/api/applog.php'),
             headers: {
               'X-Forge-Key': _key,
-              'Content-Type': 'text/plain; charset=utf-8',
+              // packed: web hosts' firewalls (ModSecurity) refuse a log's
+              // plain text (addresses, code) as an attack
+              'Content-Type': 'application/octet-stream',
+              'X-Log-Gzip': '1',
               'X-Log-Code': code,
               if (user.isNotEmpty) 'X-Log-User': user,
             },
-            body: body)
+            body: gzip.encode(body))
         .timeout(const Duration(seconds: 30));
     if (r.statusCode == 429) throw const TooManyLogsException();
     if (r.statusCode != 200 && r.statusCode != 204) {
-      throw HttpException('HTTP ${r.statusCode}');
+      throw HttpException('panel answered HTTP ${r.statusCode}');
     }
   }
 

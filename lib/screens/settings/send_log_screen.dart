@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../b2b/b2b_panel.dart';
 import '../../l10n/l10n.dart';
 import '../../utils/app_store.dart';
 import '../../services/app_log.dart';
@@ -65,6 +68,8 @@ class _SendLogScreenState extends State<SendLogScreen> {
       setState(() {
         _error = tr(
             'Couldn\'t send the log. Check the internet connection and try again.');
+        // B2B: say what the panel answered (a missing file, a host block...).
+        if (e is HttpException) _error = '$_error (${e.message})';
         _status = _Status.error;
       });
     }
@@ -84,7 +89,9 @@ class _SendLogScreenState extends State<SendLogScreen> {
           padding: const EdgeInsets.all(16),
           children: [
             Text(
-              tr('Something not working? Send the app\'s log to the VesperTV developer. It holds what the app did recently (this session and the last one) and your device model, nothing else.'),
+              B2BPanel.instance.configured
+                  ? 'Something not working? Send the app\'s log to your service. It holds what the app did recently (this session and the last one) and your device model, nothing else.'
+                  : tr('Something not working? Send the app\'s log to the VesperTV developer. It holds what the app did recently (this session and the last one) and your device model, nothing else.'),
               style: text.bodyMedium,
             ),
             const SizedBox(height: 8),
