@@ -389,6 +389,9 @@ class B2BPanel {
   /// the panel turned B2B Vod off. An answer without 'vod' changes nothing.
   Future<void> syncVod(ArchiveService hub, Map<String, dynamic> data) async {
     unawaited(NuvioPlugins.instance.attach(hub));
+    if (data.containsKey('score')) {
+      unawaited(SourcePriority.instance.setRules(data['score']));
+    }
     final vod = data['vod'];
     if (vod is Map && vod.containsKey('badges')) {
       unawaited(_syncBadges('${vod['badges'] ?? ''}'.trim()));

@@ -15,6 +15,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/archive_playback_preferences.dart';
+import '../services/archive_playback_sources.dart';
 import '../services/archive_service.dart';
 import '../services/archive_stream_size.dart';
 
@@ -63,6 +64,11 @@ class SourcePriority {
         };
       } catch (_) {
         _fails = {};
+      }
+      try {
+        _rules = _parseRules(jsonDecode(p.getString(_kRules) ?? '[]'));
+      } catch (_) {
+        _rules = const [];
       }
       _prefs = p;
     } finally {
@@ -115,6 +121,7 @@ class SourcePriority {
   /// (failed links, too slow). Low-priority add-ons always last.
   int score(ArchiveStreamOption o, [ArchivePlaybackPreferences? p]) {
     p ??= prefs?.call();
+    if (_rules.isNotEmpty) return _panelScore(o, p);
     final rank = rankOf(o);
     var s = 0;
     if (p != null) {
@@ -153,6 +160,61 @@ class SourcePriority {
     final host = hostOf(o.stream.url);
     final fails = recentFails(host);
     s -= 40 * (fails > 3 ? 3 : fails);
+    if (rank == 1) s -= 200;
+    if (rank == 2) s -= 100000;
+    return s;
+  }
+
+  // ---- the panel's points list (VESPER TV app page > Stream scoring) ----
+
+  static const _kRules = 'b2b_score_rules';
+  List<_Rule> _rules = const [];
+
+  /// The panel's rules ([{name, match: [words], points}]); empty = the
+  /// app's own scoring.
+  Future<void> setRules(Object? list) async {
+    await load();
+    final rules = _parseRules(list);
+    _rules = rules;
+    await _prefs?.setString(_kRules, jsonEncode(list is List ? list : const []));
+    debugPrint('SourcePriority: ${rules.length} scoring rule(s) from the panel');
+  }
+
+  static List<_Rule> _parseRules(Object? list) {
+    if (list is! List) return const [];
+    final out = <_Rule>[];
+    for (final r in list.whereType<Map>()) {
+      final words = [
+        for (final w in (r['match'] is List ? r['match'] as List : const []))
+          if ('$w'.trim().isNotEmpty) '$w'.trim().toLowerCase()
+      ];
+      if (words.isEmpty) continue;
+      out.add(_Rule('${r['name'] ?? ''}', [for (final w in words) _Word(w)],
+          (r['points'] as num?)?.toInt() ?? 0));
+    }
+    return out;
+  }
+
+  int _panelScore(ArchiveStreamOption o, ArchivePlaybackPreferences? p) {
+    final text = [
+      o.stream.name ?? '',
+      o.stream.title ?? '',
+      o.stream.fileName ?? '',
+      ...archiveStreamFormats(o),
+    ].join(' ').toLowerCase();
+    var s = 0;
+    for (final r in _rules) {
+      if (r.words.any((w) => w.foundIn(text))) s += r.points;
+    }
+    if (p != null) {
+      // The viewer's own choices on the box still win.
+      if (p.language.isNotEmpty) s += p.languageTier(o) * 1000;
+      if (!p.accepts(o)) s -= 400;
+      if (p.sourceKey.isNotEmpty && o.source.key == p.sourceKey) s += 60;
+    }
+    final fails = recentFails(hostOf(o.stream.url));
+    s -= 40 * (fails > 3 ? 3 : fails);
+    final rank = rankOf(o);
     if (rank == 1) s -= 200;
     if (rank == 2) s -= 100000;
     return s;
@@ -303,3 +365,23 @@ class SourcePriority {
     _prefs?.setString(_kSpeeds, jsonEncode(_speeds));
   }
 }
+
+class _Rule {
+  const _Rule(this.name, this.words, this.points);
+  final String name;
+  final List<_Word> words;
+  final int points;
+}
+
+/// A rule's word: a whole word for letters and numbers ("eng" doesn't count
+/// in "length"), anywhere for the rest (⚡, 🇬🇧, rd+).
+class _Word {
+  _Word(this.word)
+      : _re = RegExp(r'^[a-z0-9.]+$').hasMatch(word)
+            ? RegExp('(?<![a-z0-9])${RegExp.escape(word)}(?![a-z0-9])')
+            : null;
+  final String word;
+  final RegExp? _re;
+  bool foundIn(String text) => _re?.hasMatch(text) ?? text.contains(word);
+}
+
