@@ -392,6 +392,9 @@ class B2BPanel {
     if (data.containsKey('score')) {
       unawaited(SourcePriority.instance.setRules(data['score']));
     }
+    if (data.containsKey('score_show')) {
+      unawaited(SourcePriority.instance.setShowPoints(data['score_show'] != false));
+    }
     final vod = data['vod'];
     if (vod is Map && vod.containsKey('badges')) {
       unawaited(_syncBadges('${vod['badges'] ?? ''}'.trim()));

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../b2b/source_priority.dart';
 import '../l10n/l10n.dart';
 import '../services/archive_service.dart';
 import '../services/archive_stream_session.dart';
@@ -283,6 +284,9 @@ class _ArchiveStreamPickerState extends State<ArchiveStreamPicker> {
                                     final size = archiveStreamBytes(o);
                                     final details = [
                                       o.source.name,
+                                      // B2B: the panel's points for it
+                                      if (SourcePriority.instance.showPoints)
+                                        SourcePriority.instance.pointsLabel(o),
                                       if (size > 0)
                                         '${(size / 1000000000).toStringAsFixed(1)} GB',
                                       if (o.stream.subtitles.isNotEmpty)

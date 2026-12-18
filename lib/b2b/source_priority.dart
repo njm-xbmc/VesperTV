@@ -65,6 +65,7 @@ class SourcePriority {
       } catch (_) {
         _fails = {};
       }
+      _show = p.getBool(_kShow) ?? true;
       try {
         _rules = _parseRules(jsonDecode(p.getString(_kRules) ?? '[]'));
       } catch (_) {
@@ -169,6 +170,25 @@ class SourcePriority {
 
   static const _kRules = 'b2b_score_rules';
   List<_Rule> _rules = const [];
+  static const _kShow = 'b2b_score_show';
+  bool _show = true;
+
+  /// Show each stream's points in the source list (panel: Stream scoring >
+  /// Show the points in the app), only with the panel's list.
+  bool get showPoints => _show && _rules.isNotEmpty;
+
+  /// "+35 pts", "-20 pts", or "Low priority".
+  String pointsLabel(ArchiveStreamOption o) {
+    if (rankOf(o) == 2) return 'Low priority';
+    final n = score(o);
+    return '${n > 0 ? '+' : ''}$n pts';
+  }
+
+  Future<void> setShowPoints(bool show) async {
+    await load();
+    _show = show;
+    await _prefs?.setBool(_kShow, show);
+  }
 
   /// The panel's rules ([{name, match: [words], points}]); empty = the
   /// app's own scoring.
