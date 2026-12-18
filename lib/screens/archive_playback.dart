@@ -281,10 +281,6 @@ Future<void> playArchiveTitle(
   // best one is tried without asking (up to 4).
   ArchiveStreamOption? autoPicked;
   var autoTries = 0;
-  // B2B: a stream one-press play chose itself; if its link fails, the next
-  // best one is tried without asking (up to 4 tries).
-  ArchiveStreamOption? autoPicked;
-  var autoTries = 0;
   var picked = chosen ??
       await pickArchiveStream(context, session.options,
           session: session, notice: notice, autoSelect: (options) async {
