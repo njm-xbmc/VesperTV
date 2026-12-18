@@ -3107,8 +3107,13 @@ class ArchiveService extends ChangeNotifier {
     if (iptvStreams != null && iptvSources && !isIptvSource(source)) {
       targets[iptvSource.key] = (iptvSource, videoId);
     }
+    // B2B: the panel's Nuvio plugins first (their chip leads the row)
     if (nuvioStreams != null && imdb != null && !isNuvioSource(source)) {
-      targets[nuvioSource.key] = (nuvioSource, videoId);
+      final rest = Map.of(targets);
+      targets
+        ..clear()
+        ..[nuvioSource.key] = (nuvioSource, videoId)
+        ..addAll(rest);
     }
     for (final entry in targets.entries) {
       session.addSource(entry.key, entry.value.$1.name);

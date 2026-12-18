@@ -3,7 +3,8 @@ import 'package:provider/provider.dart';
 import '../l10n/l10n.dart';
 import '../services/archive_playback_preferences.dart';
 import '../services/archive_service.dart';
-import '../services/storage_service.dart';
+import '../services/storage_service.dart';
+
 import 'glass_menu.dart';
 
 Future<void> showArchivePlaybackSettings(BuildContext context) async {
@@ -13,11 +14,13 @@ Future<void> showArchivePlaybackSettings(BuildContext context) async {
   var auto = prefs.autoPlay, hdr = prefs.avoidHdr;
   var lang = prefs.language, source = prefs.sourceKey;
   var height = prefs.maxHeight;
-  final sources = context
-      .read<ArchiveService>()
-      .enabledSources
-      .where((source) => !source.listOnly && source.tracker == null)
-      .toList();
+  final hub = context.read<ArchiveService>();
+  final sources = [
+    // B2B: the panel's Nuvio plugins can be the preferred source too
+    if (hub.nuvioStreams != null) ArchiveService.nuvioSource,
+    ...hub.enabledSources
+        .where((source) => !source.listOnly && source.tracker == null),
+  ];
   if (!sources.any((s) => s.key == source)) source = '';
   final saved = await showDialog<bool>(
       context: context,
