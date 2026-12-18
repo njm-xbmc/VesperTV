@@ -268,6 +268,35 @@ window.ForgeTV = {
 };
 ''';
 
+  /// A quick look at a plugin link before playing it: false only when the
+  /// server clearly refuses it (an error answer, no connection). Slow
+  /// answers count as fine (the player waits longer than this).
+  static Future<bool> linkOpens(String url, Map<String, String> headers) async {
+    try {
+      final req = await _client
+          .getUrl(Uri.parse(url))
+          .timeout(const Duration(seconds: 6));
+      req.followRedirects = true;
+      for (final e in headers.entries) {
+        try {
+          req.headers.set(e.key, e.value, preserveHeaderCase: true);
+        } catch (_) {}
+      }
+      req.headers.set('Range', 'bytes=0-1023');
+      final res = await req.close().timeout(const Duration(seconds: 8));
+      final code = res.statusCode;
+      unawaited(res.listen((_) {}, onError: (_) {}).cancel());
+      final ok = code < 400 || code == 416;
+      if (!ok) debugPrint('Nuvio: link refused (HTTP $code)');
+      return ok;
+    } on TimeoutException {
+      return true;
+    } catch (e) {
+      debugPrint('Nuvio: link did not open (${e.runtimeType})');
+      return false;
+    }
+  }
+
   static final HttpClient _client = HttpClient()
     ..connectionTimeout = const Duration(seconds: 15)
     ..idleTimeout = const Duration(seconds: 20);

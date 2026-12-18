@@ -14,7 +14,9 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/archive_playback_preferences.dart';
 import '../services/archive_service.dart';
+import '../services/archive_stream_size.dart';
 
 class SourcePriority {
   SourcePriority._();
@@ -53,6 +55,15 @@ class SourcePriority {
       } catch (_) {
         _speeds = {};
       }
+      try {
+        final raw = jsonDecode(p.getString(_kFails) ?? '{}') as Map;
+        _fails = {
+          for (final e in raw.entries)
+            '${e.key}': [for (final t in (e.value as List)) (t as num).toInt()]
+        };
+      } catch (_) {
+        _fails = {};
+      }
       _prefs = p;
     } finally {
       _loading = false;
@@ -90,22 +101,112 @@ class SourcePriority {
 
   /// [options] with the low and slow ones moved to the end, order otherwise
   /// kept.
-  /// The panel's Nuvio plugins come first among the normal ones (owner,
-  /// 2026-12-17), then the add-ons in their order.
+  /// The viewer's Media Hub playback settings (main.dart sets it), so the
+  /// score follows their language, quality, HDR and preferred source.
+  ArchivePlaybackPreferences Function()? prefs;
+
+  static final _cam = RegExp(
+      r'\b(cam|camrip|hdcam|telesync|hdts|telecine|hdtc|screener|dvdscr)\b');
+
+  /// One number per stream, higher = better (B2B score, like B2B Vod in
+  /// FORGE TV): the viewer's language first, then whether it fits their
+  /// settings, quality, cached / debrid links, no CAM copies, a believable
+  /// size, the Nuvio plugins and what this box learned about the server
+  /// (failed links, too slow). Low-priority add-ons always last.
+  int score(ArchiveStreamOption o, [ArchivePlaybackPreferences? p]) {
+    p ??= prefs?.call();
+    final rank = rankOf(o);
+    var s = 0;
+    if (p != null) {
+      s += p.languageTier(o) * 1000;
+      if (!p.accepts(o)) s -= 400;
+      if (p.sourceKey.isNotEmpty && o.source.key == p.sourceKey) s += 60;
+    }
+    final h = ArchivePlaybackPreferences.height(o);
+    s += h >= 2160
+        ? 40
+        : h >= 1080
+            ? 30
+            : h >= 720
+                ? 15
+                : h > 0
+                    ? 5
+                    : 10;
+    final label =
+        '${o.stream.name ?? ''} ${o.stream.title ?? ''} ${o.stream.fileName ?? ''}'
+            .toLowerCase();
+    if (_cam.hasMatch(label)) s -= 300;
+    final uncached = label.contains('download') || label.contains('\u23F3');
+    final cached = !uncached &&
+        (label.contains('\u26A1') ||
+            label.contains('+]') ||
+            label.contains('cached') ||
+            label.contains('instant'));
+    if (cached) s += 20;
+    if (uncached) s -= 150;
+    final bytes = archiveStreamBytes(o);
+    if (bytes > 0) {
+      if (h >= 2160 && bytes < 2000 * 1000 * 1000) s -= 20;
+      if (h >= 1080 && bytes < 400 * 1000 * 1000) s -= 20;
+    }
+    if (ArchiveService.isNuvioSource(o.source)) s += 8;
+    final host = hostOf(o.stream.url);
+    final fails = recentFails(host);
+    s -= 40 * (fails > 3 ? 3 : fails);
+    if (rank == 1) s -= 200;
+    if (rank == 2) s -= 100000;
+    return s;
+  }
+
+  /// [options] best first by [score]; ties keep their order.
   List<ArchiveStreamOption> order(List<ArchiveStreamOption> options) {
     if (options.length < 2) return options;
-    final ranks = [for (final o in options) rankOf(o)];
-    final nuvio = [
-      for (final o in options) ArchiveService.isNuvioSource(o.source) ? 0 : 1
-    ];
+    final p = prefs?.call();
+    final scores = [for (final o in options) score(o, p)];
     final idx = List.generate(options.length, (i) => i)
       ..sort((a, b) {
-        final r = ranks[a].compareTo(ranks[b]);
-        if (r != 0) return r;
-        final n = nuvio[a].compareTo(nuvio[b]);
-        return n != 0 ? n : a.compareTo(b);
+        final c = scores[b].compareTo(scores[a]);
+        return c != 0 ? c : a.compareTo(b);
       });
     return [for (final i in idx) options[i]];
+  }
+
+  // ---- links that failed to open, per server (14 days) ----
+
+  static const _kFails = 'b2b_host_fails';
+  Map<String, List<int>> _fails = {};
+
+  int recentFails(String host) {
+    if (host.isEmpty) return 0;
+    final cutoff =
+        DateTime.now().millisecondsSinceEpoch - keepDays * 86400000;
+    return (_fails[host] ?? const <int>[]).where((t) => t >= cutoff).length;
+  }
+
+  /// A link of [url]'s server didn't open (or was a dead / tiny file).
+  void failed(String url) {
+    final host = hostOf(url);
+    if (host.isEmpty) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final cutoff = now - keepDays * 86400000;
+    final list = [
+      ...(_fails[host] ?? const <int>[]).where((t) => t >= cutoff),
+      now
+    ];
+    _fails[host] = list.length > 5 ? list.sublist(list.length - 5) : list;
+    _fails.removeWhere((h, l) => l.every((t) => t < cutoff));
+    _prefs?.setString(_kFails, jsonEncode(_fails));
+    debugPrint('SourcePriority: a link of $host failed '
+        '(${recentFails(host)} in $keepDays days)');
+  }
+
+  /// A link of [host] played: one failure is forgiven.
+  void _worked(String host) {
+    final list = _fails[host];
+    if (list == null || list.isEmpty) return;
+    list.removeAt(0);
+    if (list.isEmpty) _fails.remove(host);
+    _prefs?.setString(_kFails, jsonEncode(_fails));
   }
 
   bool isSlow(String host) {
@@ -188,6 +289,7 @@ class SourcePriority {
     }
     _recorded = true;
     _record(host, ratio);
+    _worked(host);
     debugPrint('SourcePriority: $host sent ${ratio.toStringAsFixed(2)}x what '
         'the file needs${isSlow(host) ? ' (now listed last)' : ''}');
   }

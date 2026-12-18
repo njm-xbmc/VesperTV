@@ -124,23 +124,13 @@ class ArchivePlaybackPreferences {
             .toList()
         : options.toList();
     final positions = {for (var i = 0; i < options.length; i++) options[i]: i};
-    // B2B: low-priority add-ons and servers found too slow come last, so
-    // one-press play only picks one when nothing else is there.
+    // B2B: one score per stream (language, fit, quality, cached, CAM, size,
+    // Nuvio, what this box learned about the server); low priority last.
     final priority = SourcePriority.instance;
-    final ranks = {for (final o in options) o: priority.rankOf(o)};
+    final scores = {for (final o in options) o: priority.score(o, this)};
     result.sort((a, b) {
-      final low = ranks[a]!.compareTo(ranks[b]!);
-      if (low != 0) return low;
-      final fit = tiers[b]!.compareTo(tiers[a]!);
-      if (fit != 0) return fit;
-      final source = (b.source.key == sourceKey ? 1 : 0)
-          .compareTo(a.source.key == sourceKey ? 1 : 0);
-      final quality = height(b).compareTo(height(a));
-      return source != 0
-          ? source
-          : quality != 0
-              ? quality
-              : positions[a]!.compareTo(positions[b]!);
+      final c = scores[b]!.compareTo(scores[a]!);
+      return c != 0 ? c : positions[a]!.compareTo(positions[b]!);
     });
     return result;
   }

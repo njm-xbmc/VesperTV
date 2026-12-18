@@ -1,3 +1,4 @@
+import '../b2b/nuvio_plugins.dart';
 import '../b2b/source_priority.dart';
 import '../widgets/title_hold_menu.dart';
 import '../widgets/archive_discovery_panel.dart';
@@ -110,6 +111,28 @@ ArchiveStreamOption preferredArchiveStream(
 /// AIOStreams' Jellyfin API serves is an add-on link, off the server.
 /// A Silo version starts a play on the server, which hands out the link
 /// ([SiloApi.startPlayback]); each Play gets a new one.
+/// B2B: after a failed link one-press play had chosen, the next best one
+/// (by the B2B score), or null to show the list as before.
+ArchiveStreamOption? _nextAuto(
+    StorageService storage,
+    ArchiveStreamOption failed,
+    ArchiveStreamOption? autoPicked,
+    List<ArchiveStreamOption> options,
+    int tries) {
+  if (autoPicked == null || !identical(autoPicked, failed) || tries > 4) {
+    return null;
+  }
+  return ArchivePlaybackPreferences.read(storage).ranked(options).firstOrNull;
+}
+
+void _tryingNext(BuildContext context) {
+  ScaffoldMessenger.maybeOf(context)
+    ?..hideCurrentSnackBar()
+    ..showSnackBar(const SnackBar(
+        duration: Duration(seconds: 3),
+        content: Text("That stream didn't open. Trying the next one…")));
+}
+
 Future<ResolvedLink> _resolve(ArchiveService service, ArchiveStreamOption o,
         {ArchiveVideo? episode}) =>
     resolveArchiveOption(service, o, episode: episode);
@@ -149,8 +172,15 @@ Future<ResolvedLink> resolveArchiveOption(
   }
   // B2B: a Nuvio plugin's link plays as the plugin gave it (often a
   // one-time HLS token), with its headers.
-  if (ArchiveService.isIptvSource(o.source) ||
-      ArchiveService.isNuvioSource(o.source)) {
+  if (ArchiveService.isNuvioSource(o.source)) {
+    // A quick look first: a dead plugin link fails here and the next
+    // stream is tried, instead of the player's error screen.
+    if (!await NuvioPlugins.linkOpens(o.stream.url, o.stream.requestHeaders)) {
+      throw const LinkOpenFailed();
+    }
+    return ResolvedLink(o.stream.url, headers: o.stream.requestHeaders);
+  }
+  if (ArchiveService.isIptvSource(o.source)) {
     return ResolvedLink(o.stream.url, headers: o.stream.requestHeaders);
   }
   if (o.source.server != null && o.stream.url.startsWith(o.source.baseUrl)) {
@@ -247,6 +277,14 @@ Future<void> playArchiveTitle(
   final session = service.searchStreams(source, meta, episode: episode);
   ArchiveResumeChoice? savedChoice;
   final notice = ValueNotifier<String?>(null);
+  // B2B: a stream one-press play chose itself; if its link fails, the next
+  // best one is tried without asking (up to 4).
+  ArchiveStreamOption? autoPicked;
+  var autoTries = 0;
+  // B2B: a stream one-press play chose itself; if its link fails, the next
+  // best one is tried without asking (up to 4 tries).
+  ArchiveStreamOption? autoPicked;
+  var autoTries = 0;
   var picked = chosen ??
       await pickArchiveStream(context, session.options,
           session: session, notice: notice, autoSelect: (options) async {
@@ -273,7 +311,7 @@ Future<void> playArchiveTitle(
         final prefs = ArchivePlaybackPreferences.read(storage);
         // Largest file before Auto-play: the narrower choice wins, as in
         // hubBestStream (an AI app's "best").
-        return savedChoice!.picked ??
+        final auto = savedChoice!.picked ??
             (storage.getArchiveAutoLargest()
                 ? largestArchiveStream(prefs.bestLanguage(prefs.ranked(usable)))
                 : null) ??
@@ -281,6 +319,8 @@ Future<void> playArchiveTitle(
             (usable.length == 1 && prefs.ranked(usable).isNotEmpty
                 ? usable.single
                 : null);
+        autoPicked = auto;
+        return auto;
       });
   notice.dispose();
   if (picked == null || !context.mounted || !resumeSource.isCurrent) return;
@@ -301,9 +341,16 @@ Future<void> playArchiveTitle(
       // The release can't be read (articles gone, a compressed archive, the
       // server refused): said like a dead link, the others offered.
       if (!context.mounted || !resumeSource.isCurrent) return;
-      _providerFailed(context);
+      SourcePriority.instance.failed(picked.stream.url);
       session.exclude(picked);
       options = session.options;
+      final next = _nextAuto(storage, picked, autoPicked, options, ++autoTries);
+      if (next != null) {
+        autoPicked = picked = next;
+        _tryingNext(context);
+        continue;
+      }
+      _providerFailed(context);
       if (options.isEmpty && !session.loading) return;
       picked = await pickArchiveStream(context, options, session: session);
       if (picked == null || !context.mounted || !resumeSource.isCurrent) {
@@ -321,9 +368,16 @@ Future<void> playArchiveTitle(
       resolvedHeaders = link.headers;
       break;
     }
-    _providerFailed(context);
+    SourcePriority.instance.failed(picked.stream.url);
     session.exclude(picked);
     options = session.options;
+    final next = _nextAuto(storage, picked, autoPicked, options, ++autoTries);
+    if (next != null) {
+      autoPicked = picked = next;
+      _tryingNext(context);
+      continue;
+    }
+    _providerFailed(context);
     if (options.isEmpty && !session.loading) return;
     picked = await pickArchiveStream(context, options, session: session);
     if (picked == null || !context.mounted || !resumeSource.isCurrent) {

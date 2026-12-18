@@ -48,6 +48,7 @@ import 'screens/sports_screen.dart';
 import 'screens/welcome_add_playlist_screen.dart';
 import 'b2b/b2b_panel.dart';
 import 'b2b/b2b_screens.dart';
+import 'b2b/source_priority.dart';
 import 'screens/walkthrough/first_time_screen.dart';
 import 'screens/walkthrough/walkthrough_coach.dart';
 import 'screens/walkthrough/walkthrough_screen.dart';
@@ -143,6 +144,7 @@ import 'widgets/desktop_live_resume_hint.dart';
 import 'widgets/live_resume_hint.dart';
 import 'widgets/splash_stars.dart';
 import 'l10n/l10n.dart';
+import 'services/archive_playback_preferences.dart';
 import 'services/archive_service.dart';
 import 'services/hub_iptv_sources.dart';
 import 'services/backup_service.dart';
@@ -836,6 +838,9 @@ class _NoxIptvAppState extends State<NoxIptvApp>
 
   Future<void> _b2bGate() async {
     final panel = B2BPanel.instance;
+    // B2B stream score follows the viewer's Media Hub playback settings.
+    SourcePriority.instance.prefs =
+        () => ArchivePlaybackPreferences.read(_storage);
     await panel.load();
     if (!panel.configured) return;
     if (panel.signedIn) {
