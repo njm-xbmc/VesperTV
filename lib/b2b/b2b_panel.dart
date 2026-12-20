@@ -501,12 +501,8 @@ class B2BPanel {
   Future<void> _applyDns(Map<String, dynamic> data) async {
     final p = data['playlist'];
     if (p is! Map) return;
-    final choice = switch ('${p['dns'] ?? ''}') {
-      'system' => PlaylistDnsChoice.system,
-      'cloudflare' => PlaylistDnsChoice.cloudflare,
-      'google' => PlaylistDnsChoice.google,
-      _ => null,
-    };
+    // A listed service id, 'system', or a typed DoH link / address.
+    final choice = PlaylistDnsChoice.parse('${p['dns'] ?? ''}');
     if (choice == null || !PlaylistDns.supported) return;
     if (PlaylistDns.instance.choiceFor(playlistId) == choice) return;
     await PlaylistDns.instance.setChoice(playlistId, choice);

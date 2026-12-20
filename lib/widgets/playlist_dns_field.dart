@@ -19,11 +19,8 @@ class PlaylistDnsField extends StatelessWidget {
   final ValueChanged<PlaylistDnsChoice> onChanged;
   final FocusNode? focusNode;
 
-  static String _label(PlaylistDnsChoice c) => switch (c) {
-        PlaylistDnsChoice.system => tr('System'),
-        PlaylistDnsChoice.cloudflare => 'Cloudflare (1.1.1.1)',
-        PlaylistDnsChoice.google => 'Google (8.8.8.8)',
-      };
+  static String _label(PlaylistDnsChoice c) =>
+      c.isSystem ? tr('System') : c.label;
 
   @override
   Widget build(BuildContext context) =>
@@ -34,9 +31,17 @@ class PlaylistDnsField extends StatelessWidget {
           labelText: tr('DNS for this provider'),
           border: const OutlineInputBorder(),
         ),
+        isExpanded: true,
         items: [
           for (final c in PlaylistDnsChoice.values)
-            DropdownMenuItem(value: c, child: Text(_label(c))),
+            DropdownMenuItem(
+                value: c,
+                child: Text(_label(c), overflow: TextOverflow.ellipsis)),
+          // A typed one (from the panel): shown so the menu has its value.
+          if (!PlaylistDnsChoice.values.contains(value))
+            DropdownMenuItem(
+                value: value,
+                child: Text(_label(value), overflow: TextOverflow.ellipsis)),
         ],
         onChanged: (c) {
           if (c != null) onChanged(c);

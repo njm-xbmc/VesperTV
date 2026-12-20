@@ -4,6 +4,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 
@@ -26,7 +28,187 @@ typedef PlaylistNetRoute = ({
 /// One's list: "DNS choice"; his answers: per playlist, this device only,
 /// and System asks Cloudflare / Google when the provider's name isn't
 /// found).
-enum PlaylistDnsChoice { system, cloudflare, google }
+///
+/// B2B VESPER TV: besides System / Cloudflare / Google, the whole list of
+/// public DNS services (encrypted DNS-over-HTTPS or a plain address) and a
+/// typed one (an https:// DoH link, or an address like 9.9.9.9 / 1.2.3.4:53).
+/// [name] is what's saved: a [DnsServer] id, or the typed value.
+@immutable
+class PlaylistDnsChoice {
+  const PlaylistDnsChoice._(this.name);
+
+  final String name;
+
+  static const system = PlaylistDnsChoice._('system');
+  static const cloudflare = PlaylistDnsChoice._('cloudflare');
+  static const google = PlaylistDnsChoice._('google');
+
+  /// System, then every listed service.
+  static List<PlaylistDnsChoice> get values => [
+        system,
+        for (final s in kDnsServers) PlaylistDnsChoice._(s.id),
+      ];
+
+  /// A saved [name] back to its choice; null when it means nothing.
+  static PlaylistDnsChoice? parse(String? name) {
+    final v = name?.trim() ?? '';
+    if (v.isEmpty) return null;
+    if (v == 'system') return system;
+    if (DnsServer.byId(v) != null || DnsServer.custom(v) != null) {
+      return PlaylistDnsChoice._(v);
+    }
+    return null;
+  }
+
+  bool get isSystem => name == 'system';
+
+  /// The service that answers (null for System).
+  DnsServer? get server => isSystem ? null : DnsServer.byId(name) ?? DnsServer.custom(name);
+
+  String get label => server?.label ?? 'System';
+
+  /// What the Android player's StreamDns reads (X-VesperTV-DNS).
+  String? get header {
+    if (name == 'cloudflare' || name == 'google') return name;
+    return server?.header;
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is PlaylistDnsChoice && other.name == name;
+  @override
+  int get hashCode => name.hashCode;
+  @override
+  String toString() => name;
+}
+
+/// A public DNS service: DNS-over-HTTPS ([doh], reached at [ips] without a
+/// lookup when known) or a plain address ([ips] first, port [port]).
+@immutable
+class DnsServer {
+  const DnsServer(this.id, this.label, {this.doh, this.ips = const [], this.port = 53});
+
+  final String id;
+  final String label;
+  final String? doh;
+  final List<String> ips;
+  final int port;
+
+  bool get plain => doh == null;
+
+  static DnsServer? byId(String id) {
+    for (final s in kDnsServers) {
+      if (s.id == id) return s;
+    }
+    return null;
+  }
+
+  /// A typed service: an https:// DNS-over-HTTPS link, or an IPv4 address
+  /// with an optional port.
+  static DnsServer? custom(String v) {
+    final t = v.trim();
+    if (t.startsWith('https://')) {
+      final u = Uri.tryParse(t);
+      if (u == null || u.host.isEmpty) return null;
+      return DnsServer(t, t, doh: t);
+    }
+    final m = RegExp(r'^(\d{1,3}(?:\.\d{1,3}){3})(?::(\d{1,5}))?$').firstMatch(t);
+    if (m == null || InternetAddress.tryParse(m[1]!) == null) return null;
+    final port = int.tryParse(m[2] ?? '') ?? 53;
+    if (port < 1 || port > 65535) return null;
+    return DnsServer(t, t, ips: [m[1]!], port: port);
+  }
+
+  /// StreamDns.java's description: `doh|<link>|<ip,ip>` or `udp|<ip>:<port>`.
+  String get header => plain
+      ? 'udp|${ips.first}:$port'
+      : 'doh|$doh|${ips.join(',')}';
+}
+
+/// The services offered (same list as the B2B panel's).
+const kDnsServers = <DnsServer>[
+  DnsServer('cloudflare', 'Cloudflare 1.1.1.1 (encrypted)', doh: 'https://cloudflare-dns.com/dns-query', ips: ['1.1.1.1', '1.0.0.1']),
+  DnsServer('google', 'Google 8.8.8.8 (encrypted)', doh: 'https://dns.google/dns-query', ips: ['8.8.8.8', '8.8.4.4']),
+  DnsServer('quad9', 'Quad9 (encrypted, blocks malware)', doh: 'https://dns.quad9.net/dns-query', ips: ['9.9.9.9', '149.112.112.112']),
+  DnsServer('quad9u', 'Quad9 unfiltered (encrypted)', doh: 'https://dns10.quad9.net/dns-query', ips: ['9.9.9.10', '149.112.112.10']),
+  DnsServer('adguard', 'AdGuard (encrypted, blocks ads)', doh: 'https://dns.adguard-dns.com/dns-query', ips: ['94.140.14.14', '94.140.15.15']),
+  DnsServer('adguardu', 'AdGuard unfiltered (encrypted)', doh: 'https://unfiltered.adguard-dns.com/dns-query', ips: ['94.140.14.140', '94.140.14.141']),
+  DnsServer('opendns', 'OpenDNS (encrypted)', doh: 'https://doh.opendns.com/dns-query', ips: ['146.112.41.2']),
+  DnsServer('mullvad', 'Mullvad (encrypted)', doh: 'https://dns.mullvad.net/dns-query', ips: ['194.242.2.2']),
+  DnsServer('mullvadad', 'Mullvad (encrypted, blocks ads)', doh: 'https://adblock.dns.mullvad.net/dns-query', ips: ['194.242.2.3']),
+  DnsServer('controld', 'Control D (encrypted, unfiltered)', doh: 'https://freedns.controld.com/p0', ips: ['76.76.2.0', '76.76.10.0']),
+  DnsServer('dnssb', 'DNS.SB (encrypted)', doh: 'https://doh.dns.sb/dns-query', ips: ['185.222.222.222', '45.11.45.11']),
+  DnsServer('cfsec', 'Cloudflare (encrypted, blocks malware)', doh: 'https://security.cloudflare-dns.com/dns-query', ips: ['1.1.1.2', '1.0.0.2']),
+  DnsServer('cffam', 'Cloudflare for Families (encrypted)', doh: 'https://family.cloudflare-dns.com/dns-query', ips: ['1.1.1.3', '1.0.0.3']),
+  DnsServer('cleanb', 'CleanBrowsing security (encrypted)', doh: 'https://doh.cleanbrowsing.org/doh/security-filter/', ips: ['185.228.168.9']),
+  DnsServer('p_cf', 'Cloudflare 1.1.1.1 (plain)', ips: ['1.1.1.1']),
+  DnsServer('p_cf2', 'Cloudflare 1.0.0.1 (plain)', ips: ['1.0.0.1']),
+  DnsServer('p_google', 'Google 8.8.8.8 (plain)', ips: ['8.8.8.8']),
+  DnsServer('p_google2', 'Google 8.8.4.4 (plain)', ips: ['8.8.4.4']),
+  DnsServer('p_quad9', 'Quad9 9.9.9.9 (plain)', ips: ['9.9.9.9']),
+  DnsServer('p_quad9b', 'Quad9 149.112.112.112 (plain)', ips: ['149.112.112.112']),
+  DnsServer('p_quad9u', 'Quad9 unfiltered 9.9.9.10 (plain)', ips: ['9.9.9.10']),
+  DnsServer('p_opendns', 'OpenDNS 208.67.222.222 (plain)', ips: ['208.67.222.222']),
+  DnsServer('p_opendns2', 'OpenDNS 208.67.220.220 (plain)', ips: ['208.67.220.220']),
+  DnsServer('p_adguard', 'AdGuard 94.140.14.14 (plain, blocks ads)', ips: ['94.140.14.14']),
+  DnsServer('p_adguardu', 'AdGuard unfiltered 94.140.14.140 (plain)', ips: ['94.140.14.140']),
+  DnsServer('p_controld', 'Control D 76.76.2.0 (plain)', ips: ['76.76.2.0']),
+  DnsServer('p_alt', 'Alternate DNS 76.76.19.19 (plain)', ips: ['76.76.19.19']),
+  DnsServer('p_dnssb', 'DNS.SB 185.222.222.222 (plain)', ips: ['185.222.222.222']),
+  DnsServer('p_cfsec', 'Cloudflare 1.1.1.2 (plain, blocks malware)', ips: ['1.1.1.2']),
+  DnsServer('p_cffam', 'Cloudflare 1.1.1.3 (plain, families)', ips: ['1.1.1.3']),
+  DnsServer('p_cleanb', 'CleanBrowsing 185.228.168.9 (plain)', ips: ['185.228.168.9']),
+];
+
+/// A DNS query for [host]'s A records (RFC 1035 wire format).
+Uint8List dnsQuery(String host, int id) {
+  final b = BytesBuilder();
+  b.add([id >> 8 & 0xff, id & 0xff, 0x01, 0x00, 0, 1, 0, 0, 0, 0, 0, 0]);
+  for (final label in host.split('.')) {
+    if (label.isEmpty) continue;
+    final bytes = utf8.encode(label);
+    b.addByte(bytes.length.clamp(0, 63));
+    b.add(bytes.take(63).toList());
+  }
+  b.add([0, 0, 1, 0, 1]);
+  return b.toBytes();
+}
+
+/// A DNS answer's A records and how long to keep them.
+@visibleForTesting
+(List<InternetAddress>, Duration) dnsAnswer(Uint8List m) {
+  if (m.length < 12) return (const [], const Duration(minutes: 1));
+  int u16(int i) => i + 1 < m.length ? (m[i] << 8) | m[i + 1] : 0;
+  int skipName(int i) {
+    while (i < m.length) {
+      final len = m[i];
+      if (len == 0) return i + 1;
+      if (len & 0xc0 == 0xc0) return i + 2;
+      i += len + 1;
+    }
+    return i;
+  }
+
+  final qd = u16(4), an = u16(6);
+  var i = 12;
+  for (var q = 0; q < qd; q++) {
+    i = skipName(i) + 4;
+  }
+  final out = <InternetAddress>[];
+  var ttl = 3600;
+  for (var a = 0; a < an && i < m.length; a++) {
+    i = skipName(i);
+    if (i + 10 > m.length) break;
+    final type = u16(i), t = (u16(i + 4) << 16) | u16(i + 6), len = u16(i + 8);
+    i += 10;
+    if (type == 1 && len == 4 && i + 4 <= m.length) {
+      out.add(InternetAddress.fromRawAddress(Uint8List.fromList(m.sublist(i, i + 4))));
+      if (t < ttl) ttl = t;
+    }
+    i += len;
+  }
+  return (out, Duration(seconds: ttl.clamp(60, 3600)));
+}
 
 /// A playlist's DNS: its loads and guides (Dart's HttpClient,
 /// [PlaylistDnsOverrides]) and its streams (Android: the player's
@@ -117,8 +299,8 @@ class PlaylistDns {
 
   static Map<String, PlaylistDnsChoice> _read(Map<String, String> raw) => {
         for (final e in raw.entries)
-          if (PlaylistDnsChoice.values.asNameMap()[e.value] case final c?)
-            if (c != PlaylistDnsChoice.system) e.key: c
+          if (PlaylistDnsChoice.parse(e.value) case final c?)
+            if (!c.isSystem) e.key: c
       };
 
   /// Remembers which hosts are [playlists]' (servers, M3U, guides).
@@ -193,11 +375,9 @@ class PlaylistDns {
   /// before). Its host becomes the playlist's ([connect]).
   String? streamChoiceFor(Channel channel) {
     final host = _noteStreamHost(channel);
-    return switch (choiceFor(channel.playlistId)) {
-      PlaylistDnsChoice.cloudflare => 'cloudflare',
-      PlaylistDnsChoice.google => 'google',
-      PlaylistDnsChoice.system => host != null && _missed(host) ? 'auto' : null,
-    };
+    final choice = choiceFor(channel.playlistId);
+    if (choice.isSystem) return host != null && _missed(host) ? 'auto' : null;
+    return choice.header;
   }
 
   String? _noteStreamHost(Channel channel) {
@@ -350,9 +530,13 @@ class PlaylistDns {
       String host, PlaylistDnsChoice choice) async {
     final cached = _answers[host];
     if (cached != null && cached.$2.isAfter(DateTime.now())) return cached.$1;
-    final order = choice == PlaylistDnsChoice.google
-        ? const [PlaylistDnsChoice.google, PlaylistDnsChoice.cloudflare]
-        : const [PlaylistDnsChoice.cloudflare, PlaylistDnsChoice.google];
+    // The chosen service, then Cloudflare / Google if it can't answer.
+    final order = <PlaylistDnsChoice>{
+      if (!choice.isSystem) choice,
+      if (choice == PlaylistDnsChoice.google) PlaylistDnsChoice.google,
+      PlaylistDnsChoice.cloudflare,
+      PlaylistDnsChoice.google,
+    }.toList();
     for (final service in order) {
       try {
         final (addresses, ttl) = await (debugAsk ?? _ask)(service, host);
@@ -367,8 +551,22 @@ class PlaylistDns {
     return const [];
   }
 
-  /// DNS over HTTPS (JSON) to the service's own address: no lookup for it.
+  /// Asks [service] for [host]: Cloudflare / Google over DNS-over-HTTPS
+  /// JSON at their own address (as before); the other encrypted services
+  /// over DNS-over-HTTPS (RFC 8484) at their known address; a plain one over
+  /// UDP.
   static Future<(List<InternetAddress>, Duration)> _ask(
+      PlaylistDnsChoice service, String host) async {
+    if (service == PlaylistDnsChoice.cloudflare ||
+        service == PlaylistDnsChoice.google) {
+      return _askJson(service, host);
+    }
+    final s = service.server;
+    if (s == null) return (const <InternetAddress>[], const Duration(minutes: 1));
+    return s.plain ? _askUdp(s, host) : _askWire(s, host);
+  }
+
+  static Future<(List<InternetAddress>, Duration)> _askJson(
       PlaylistDnsChoice service, String host) async {
     final name = Uri.encodeQueryComponent(host);
     final uri = Uri.parse(service == PlaylistDnsChoice.google
@@ -390,6 +588,83 @@ class PlaylistDns {
       return dohAnswer(body);
     } finally {
       client.close(force: true);
+    }
+  }
+
+  static final _rand = Random();
+
+  /// DNS over UDP to a plain address.
+  static Future<(List<InternetAddress>, Duration)> _askUdp(
+      DnsServer s, String host) async {
+    final server = InternetAddress(s.ips.first);
+    final socket = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0);
+    try {
+      final id = _rand.nextInt(0xffff);
+      final query = dnsQuery(host, id);
+      final done = Completer<Uint8List>();
+      socket.listen((e) {
+        if (e != RawSocketEvent.read) return;
+        final d = socket.receive();
+        if (d == null || d.data.length < 2) return;
+        if (((d.data[0] << 8) | d.data[1]) != id) return;
+        if (!done.isCompleted) done.complete(d.data);
+      });
+      for (var attempt = 0; attempt < 2 && !done.isCompleted; attempt++) {
+        socket.send(query, server, s.port);
+        try {
+          return dnsAnswer(await done.future.timeout(const Duration(seconds: 3)));
+        } on TimeoutException {
+          // once more
+        }
+      }
+      throw const SocketException('No DNS answer');
+    } finally {
+      socket.close();
+    }
+  }
+
+  /// DNS over HTTPS (RFC 8484, GET) at the service's known address, its
+  /// certificate checked for its own name.
+  static Future<(List<InternetAddress>, Duration)> _askWire(
+      DnsServer s, String host) async {
+    final uri = Uri.parse(s.doh!);
+    final q = base64Url.encode(dnsQuery(host, 0)).replaceAll('=', '');
+    final path = '${uri.path.isEmpty ? '/' : uri.path}'
+        '${uri.query.isEmpty ? '?' : '?${uri.query}&'}dns=$q';
+    final port = uri.hasPort ? uri.port : 443;
+    final raw = s.ips.isEmpty
+        ? await Socket.connect(uri.host, port, timeout: const Duration(seconds: 5))
+        : await Socket.connect(s.ips.first, port, timeout: const Duration(seconds: 5));
+    SecureSocket? tls;
+    try {
+      tls = await SecureSocket.secure(raw, host: uri.host)
+          .timeout(const Duration(seconds: 6));
+      tls.add(ascii.encode('GET $path HTTP/1.0\r\nHost: ${uri.host}\r\n'
+          'Accept: application/dns-message\r\nUser-Agent: VesperTV\r\n'
+          'Connection: close\r\n\r\n'));
+      await tls.flush();
+      final bytes = BytesBuilder(copy: false);
+      await for (final chunk in tls.timeout(const Duration(seconds: 6))) {
+        bytes.add(chunk);
+        if (bytes.length > 65536) break;
+      }
+      final all = bytes.toBytes();
+      var split = -1;
+      for (var k = 0; k + 3 < all.length; k++) {
+        if (all[k] == 13 && all[k + 1] == 10 && all[k + 2] == 13 && all[k + 3] == 10) {
+          split = k;
+          break;
+        }
+      }
+      if (split < 0) throw const HttpException('No DNS answer');
+      final head = latin1.decode(all.sublist(0, split));
+      if (!head.startsWith(RegExp(r'HTTP/1\.[01] 200'))) {
+        throw HttpException(head.split('\r\n').first);
+      }
+      return dnsAnswer(Uint8List.fromList(all.sublist(split + 4)));
+    } finally {
+      tls?.destroy();
+      raw.destroy();
     }
   }
 
@@ -426,8 +701,8 @@ class PlaylistDns {
     final dns = instance;
     dns._installed = true;
     dns._isolatePlaylist = route.playlistId;
-    final choice = PlaylistDnsChoice.values.asNameMap()[route.dns];
-    if (choice != null && choice != PlaylistDnsChoice.system) {
+    final choice = PlaylistDnsChoice.parse(route.dns);
+    if (choice != null && !choice.isSystem) {
       dns._choices = {route.playlistId: choice};
     }
     final tunnel = route.tunnel;
