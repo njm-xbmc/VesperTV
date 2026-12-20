@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:window_manager/window_manager.dart';
 
+import 'services/stream_dashboard/stream_dashboard.dart';
 import 'services/music/music_car.dart';
 import 'services/music/music_library.dart';
 import 'services/music/music_now_playing_apple.dart';
@@ -56,6 +57,7 @@ import 'screens/walkthrough/walkthrough_store.dart';
 import 'screens/from_another_device_screen.dart';
 import 'screens/startup_profile_screen.dart';
 import 'services/app_log.dart';
+import 'services/app_storage.dart';
 import 'services/audio_track_preferences.dart';
 import 'services/apple_tv_comeback.dart'
     show AppleTvComeback, appleTvRelaunchDue;
@@ -68,6 +70,8 @@ import 'services/remote_assist/assist_host.dart';
 import 'services/remote_buttons.dart';
 import 'services/channel_numbers.dart';
 import 'services/startup_jobs.dart';
+import 'services/streaming_sort_job.dart';
+import 'services/watch_providers.dart';
 import 'services/user_activity.dart';
 import 'services/key_flood_log.dart';
 import 'services/startup_quiet.dart';
@@ -80,6 +84,7 @@ import 'services/app_preferences.dart';
 import 'services/archive_posters.dart';
 import 'services/dispatcharr.dart';
 import 'services/tuliprox.dart';
+import 'services/app_front.dart';
 import 'services/tv_pip.dart';
 import 'services/stream_badges.dart';
 import 'services/my_live_styles.dart';
@@ -115,6 +120,7 @@ import 'widgets/sleep_timer_picker.dart';
 import 'widgets/tv_canvas.dart';
 import 'services/ci_tour.dart';
 import 'services/playlist_manager.dart';
+import 'services/playlists_here.dart';
 import 'services/playlist_session.dart';
 import 'services/storage_service.dart';
 import 'services/game_reminders.dart';
@@ -130,6 +136,7 @@ import 'services/sports_goal_background.dart' show sportsGoalBackgroundMain;
 import 'widgets/game_reminder_overlay.dart';
 import 'widgets/goals_alert_overlay.dart';
 import 'widgets/top_notice_overlay.dart';
+import 'widgets/vpn_helper_prompt.dart';
 import 'widgets/channel_number_overlay.dart';
 import 'widgets/native_video_hole.dart';
 import 'services/viewer_profile_service.dart';
@@ -142,7 +149,7 @@ import 'utils/splash_greeting.dart';
 import 'utils/tv_theme.dart';
 import 'widgets/desktop_live_resume_hint.dart';
 import 'widgets/live_resume_hint.dart';
-import 'widgets/splash_stars.dart';
+import 'widgets/splash_scene.dart';
 import 'l10n/l10n.dart';
 import 'services/archive_playback_preferences.dart';
 import 'services/archive_service.dart';
@@ -163,6 +170,10 @@ import 'services/subtitle_delay.dart';
 import 'services/vesper_ai/mcp_bridge.dart';
 import 'services/play_on_tv/play_on_tv.dart';
 import 'screens/play_on_tv/play_on_tv_host.dart';
+import 'screens/vesper_remote/remote_tv_host.dart';
+import 'screens/vesper_remote/remote_launch.dart';
+import 'screens/vesper_remote/remote_shortcut.dart';
+import 'screens/vesper_remote/vesper_remote_screen.dart';
 import 'services/hub_remote.dart';
 import 'services/vesper_ai/vesper_ai.dart';
 import 'services/vesper_ai/vesper_tools.dart';
@@ -180,20 +191,26 @@ import 'utils/alpha_build.dart';
 import 'services/playlist_dns.dart';
 import 'services/playlist_wireguard.dart';
 import 'widgets/wireguard_down_dialog.dart';
+import 'services/news/news_service.dart';
+import 'widgets/breaking_news_overlay.dart';
+import 'services/app_purchase.dart';
+import 'services/app_reset.dart';
+import 'screens/purchase/paywall_screen.dart';
 
 @pragma('vm:entry-point')
 void sportsPhoneGoalMain() => sportsGoalBackgroundMain();
 
 // AppLog keeps print/errors for Settings > Send log; the binding must be
 // initialized inside its zone (same zone as runApp).
-Future<void> main() =>
-    AppLog.capture(_main, setup: isAppleTv ? _appleTvSetup : null);
+Future<void> main() => AppLog.capture(_main, setup: _launchSetup);
 
-/// Apple TV: writable folders and settings storage before anything opens a
-/// file (`services/apple_tv_storage.dart`).
-Future<void> _appleTvSetup() async {
+/// Before anything opens a file: Settings > Help > Reset VesperTV's erase
+/// (computers, iPhone, Apple TV; services/app_reset.dart), then on Apple TV
+/// the writable folders and settings storage (services/apple_tv_storage.dart).
+Future<void> _launchSetup() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await AppleTvStorage.install();
+  await AppReset.wipeIfMarked();
+  if (isAppleTv) await AppleTvStorage.install();
 }
 
 Future<void> _main() async {
@@ -355,7 +372,7 @@ class NoxIptvApp extends StatefulWidget {
 }
 
 class _NoxIptvAppState extends State<NoxIptvApp>
-    with SingleTickerProviderStateMixin, WindowListener {
+    with WindowListener {
   late final StorageService _storage;
   late final CatalogDatabase _catalogDb;
   late final AppPreferences _preferences;
@@ -374,6 +391,16 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   AppLifecycleListener? _comebackLifecycle;
   bool _ready = false;
 
+  /// Vesper Remote's shortcut started this launch (Android): the remote page
+  /// alone, nothing else started (see [_remoteOnlyLaunch]). This launch only:
+  /// never saved, Open on never touched.
+  bool _remoteOnly = false;
+  AppLifecycleListener? _remoteOnlyLifecycle;
+
+  /// A remote shortcut tapped before the app was ready (the splash, Who's
+  /// watching?): the page opens once it is.
+  bool _remotePending = false;
+
   /// Black over the app while the launch / a warm return opens the last
   /// channel full screen: the TV home showed for a moment first, TiviMate
   /// goes straight to the channel (owner, 2026-11-19). Dropped once the
@@ -384,11 +411,26 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   /// launch and a warm return), and the media_kit player (Apple TV,
   /// computers, iPhone) at [launch] only: it has no warm exit, and a computer
   /// quits after AppExit.beforeWarm.
+  /// Launch with profiles selector as this device applies it: with one
+  /// profile shown here (Profiles on this device) there is nothing to
+  /// choose, so no Who's watching (a locked profile still asks: its own
+  /// check, `lockActive`). Every reader of the setting goes through this,
+  /// [ProfileGate] too.
+  bool get _launchWithProfiles =>
+      profileSelectorApplies(
+          _preferences.launchWithProfiles, _viewerProfileService);
+
+  /// This launch came back from a play in another app ([ExternalPlayer
+  /// .takeColdReturn]): no channel resumes over the title the viewer just
+  /// watched.
+  bool _backFromExternal = false;
+
   bool _fullscreenResumePlanned({bool launch = false}) =>
       // media_kit: Apple TV only for now (box test 2026-11-28); computers
       // and iPhone keep the resume after the live lists until tried there.
       (Platform.isAndroid || (launch && isAppleTv)) &&
-      !_preferences.launchWithProfiles &&
+      !_backFromExternal &&
+      !_launchWithProfiles &&
       _profileSelection == null &&
       !_preferences.sportsMode &&
       !_preferences.hideLiveTv &&
@@ -438,7 +480,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           ? 'early resume is Apple TV only: after the live lists'
           : 'not this player';
     }
-    if (_preferences.launchWithProfiles || _profileSelection != null) {
+    if (_launchWithProfiles || _profileSelection != null) {
       return "Who's watching first";
     }
     if (_preferences.sportsMode) return 'Sports Mode';
@@ -490,6 +532,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     // The application Navigator must exist before startup playback can push.
     await WidgetsBinding.instance.endOfFrame;
     if (selection != null && !selection.isCompleted) selection.complete();
+    // A remote shortcut tapped while Who's watching? showed.
+    if (_remotePending) _openRemoteFromShortcut();
     final sameViewer = _resumeIfViewer != null &&
         _resumeIfViewer == _storage.getActiveViewerId();
     final resume = _resumeAfterSelection || sameViewer;
@@ -709,7 +753,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     if (!_ready ||
         _profileSelection != null ||
         _relaunching ||
-        _preferences.launchWithProfiles) {
+        _launchWithProfiles) {
       return;
     }
     debugPrint('Relaunch: Menu left the app: built again from '
@@ -752,9 +796,9 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     if (!due) return;
     debugPrint('Relaunch: back after ${away.inSeconds} s '
         '(${byMenu ? 'left with Menu' : 'away a long time'}): opens like a '
-        'launch (${_preferences.launchWithProfiles ? "Who's watching, then " : ''}'
+        'launch (${_launchWithProfiles ? "Who's watching, then " : ''}'
         '${_preferences.effectiveStartSection})');
-    if (_preferences.launchWithProfiles) {
+    if (_launchWithProfiles) {
       unawaited(_returnToProfiles());
       return;
     }
@@ -989,15 +1033,6 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   final String _splashStatus = tr('Starting...');
   String? _bootstrapError;
 
-  /// Drives the cold-start splash's "firing up" pulse (logo breathing
-  /// scale + glow) — purely cosmetic, tied to however long [_bootstrap]
-  /// actually takes rather than padding out a fixed extra delay. Most
-  /// launches only see this for a moment; it just looks intentional
-  /// instead of a bare spinner for however long that moment is.
-  late final AnimationController _splashController = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1400),
-  )..repeat(reverse: true);
 
   @override
   void initState() {
@@ -1074,7 +1109,6 @@ class _NoxIptvAppState extends State<NoxIptvApp>
 
   @override
   void dispose() {
-    _splashController.dispose();
     _startupRoutes.dispose();
     final selection = _profileSelection;
     if (selection != null && !selection.isCompleted) selection.complete();
@@ -1087,6 +1121,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     _relaunchLifecycle?.dispose();
     _vesperLifecycle?.dispose();
     _playOnTvLifecycle?.dispose();
+    _remoteOnlyLifecycle?.dispose();
     PlayOnTv.instance.pause();
     _launcherLifecycle?.dispose();
     _comebackLifecycle?.dispose();
@@ -1314,12 +1349,54 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   /// animation playing out fully even though the actual boot is quick.
   static const _minSplashDuration = Duration(milliseconds: 2600);
 
+  /// Vesper Remote's shortcut on an Android phone (owner, 2026-12-15:
+  /// "pad usable in about 1 s"): the remote page alone, straight away. Only
+  /// storage, the preferences (theme, language) and Play on TV's identity
+  /// are set up: no splash, no playlists, catalog, guide or channel, no
+  /// startup routes. Nothing is saved for it: Settings > Open on and the
+  /// start section's crash guard are never touched, so the next normal
+  /// launch opens on the viewer's own choice. Back, or the app leaving the
+  /// screen, closes it (a full exit: a warm one would bring this same
+  /// remote-only page back on the next launcher tap).
+  Future<bool> _remoteOnlyLaunch(DateTime started) async {
+    if (!await RemoteShortcut.takeLaunch()) return false;
+    // vespertv://remote on a TV box (adb, another app): the usual start.
+    if (await DeviceTypeService.isTelevision()) return false;
+    final up = await RemoteLaunch.prepare(_storage);
+    _preferences = up.prefs;
+    _cloudSync = up.sync;
+    _remoteOnlyLifecycle = AppLifecycleListener(onHide: AppExit.full);
+    debugPrint('VesperRemote: remote-only start from the shortcut, page in '
+        '${DateTime.now().difference(started).inMilliseconds} ms '
+        '(Open on untouched)');
+    if (mounted) setState(() => _remoteOnly = true);
+    return true;
+  }
+
+  /// A remote shortcut while the app runs: the remote page over what's
+  /// open (music keeps playing, Back returns there). Never twice.
+  void _openRemoteFromShortcut() {
+    if (_remoteOnly || VesperRemoteScreen.isOpen) return;
+    final nav = _navigatorKey.currentState;
+    if (!_ready || _profileSelection != null || nav == null) {
+      _remotePending = true;
+      return;
+    }
+    _remotePending = false;
+    debugPrint('VesperRemote: opened from the shortcut over the app');
+    unawaited(nav.push(MaterialPageRoute<void>(
+        builder: (_) => const VesperRemoteScreen(fromShortcut: true))));
+  }
+
   Future<void> _bootstrap() async {
     setState(() => _bootstrapError = null);
     final started = DateTime.now();
     try {
       _storage = StorageService();
       await _storage.init();
+      // News (Android + computers; never in an App Store build).
+      if (!kAppStoreBinary) NewsService.instance = NewsService(_storage);
+      if (Platform.isAndroid && await _remoteOnlyLaunch(started)) return;
       // A playlist's DNS (Settings > Playlist Manager > DNS, PlaylistDns):
       // its loads, guides and streams; every other connection unchanged.
       // Android, Apple TV and iPhone (mpv / AetherEngine through
@@ -1441,6 +1518,15 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       _playlistManager = PlaylistManager(_storage, _catalogDb);
       desktopPlaylistOff = _playlistManager.isPlaylistOffForViewer;
       desktopChannelLocked = _playlistManager.isChannelLocked;
+      // App Store builds on iPhone / iPad / Apple TV: the subscription
+      // (AppPurchase). The gate in openDesktopStream shows the paywall.
+      if (AppPurchase.required) {
+        AppPurchase.instance.showPaywall = () {
+          final nav = _navigatorKey.currentState;
+          if (nav != null) unawaited(PaywallScreen.open(nav));
+        };
+        unawaited(AppPurchase.instance.start());
+      }
       desktopLiveAudio = (player, channel) async {
         if (!AudioTrackPreferences.hasOwnChoice(_storage, channel)) return;
         try {
@@ -1552,13 +1638,26 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       }).catchError((Object _) {}));
       _playbackService = PlaybackService(_storage, _playlistManager)
         ..catchupGuide = ((live) => _epgService.getPrograms(live.epgId));
+      _playlistManager.playbackBusy =
+          () => _playbackService.isPlayingSomething;
       // Settings > Playback > external player (Android).
       ExternalPlayer.instance.attach(_storage, _playbackService);
       if (RecordingService.supported) {
         PlaybackService.confirmOpen = _confirmOpen;
         _playbackService.addListener(_reportPlayback);
         PlaybackService.openUrlFor = _recordingTapUrl;
-        RecordingService.instance.prepareProgramme = _prepareProgrammeRecording;
+        RecordingService.instance
+          ..prepareProgramme = _prepareProgrammeRecording
+          // How many recordings' extra minutes fit beside each other.
+          ..connectionsOf = (id) {
+            final p =
+                _playlistManager.profiles.where((p) => p.id == id).firstOrNull;
+            return p == null
+                ? null
+                : p.unlimitedConnections
+                    ? 99
+                    : p.maxConnections ?? 1;
+          };
       }
       _parentalPin = ParentalPin(_storage);
       _archiveService = ArchiveService(_storage)
@@ -1623,7 +1722,12 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         }
       });
       _lockLifecycle = AppLifecycleListener(
-          onHide: () => _leftAt ??= DateTime.now(), onResume: _relockIfDue);
+          onHide: () {
+            // A play VesperTV handed to another app (Vimu, VLC...): not the
+            // viewer leaving, the profile stays unlocked when it comes back.
+            if (!ExternalPlayer.away) _leftAt ??= DateTime.now();
+          },
+          onResume: _relockIfDue);
       // Apple TV: tvOS keeps the app alive, so it never launched again and
       // Startup > Open on never applied (owner, 2026-11-28: "Because the
       // app never fully closed, we can never launch on home screen").
@@ -1640,11 +1744,22 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       // reload as a profile switch, no network); the rest waits for the
       // next launch. Their notifications mean the user may have changed
       // something worth sending.
+      // A profile shared to this TV from another home came or went.
+      _cloudSync.onProfilesChanged =
+          () => unawaited(_viewerProfileService.reloadProfiles());
       _cloudSync.onApplied = (keys) {
         _playlistManager.applyActiveViewer();
         unawaited(_playbackService.reloadForViewer());
         _preferences.reloadPaletteForViewer();
         if (keys.any(isHistoryKey)) _archiveService.historyChanged();
+        // Update content at a set time is one household setting.
+        if (keys.contains(AppConstants.keyContentUpdateTime)) {
+          unawaited(ContentUpdates.schedule(_storage));
+        }
+        // The mother ship changed Profiles on this device.
+        if (keys.any((k) => k.startsWith(AppConstants.keySyncDevicePrefix))) {
+          _viewerProfileService.reloadHiddenHere();
+        }
       };
       _cloudSync.startAutomatic();
       if (syncBehindLaunch) {
@@ -1659,6 +1774,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       _playlistManager.addListener(_cloudSync.noteLocalChange);
       _archiveService.addListener(_cloudSync.noteLocalChange);
       _playbackService.addListener(_cloudSync.noteLocalChange);
+      // Profiles on this device lives in this device's sync entry.
+      _viewerProfileService.addListener(_cloudSync.noteLocalChange);
       _syncLifecycle = AppLifecycleListener(onResume: () {
         _cloudSync.onResumed();
         Tuliprox.instance.onResumed();
@@ -1742,6 +1859,31 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           }
         };
         MusicPlayer.notice = (message) => TopNotice.show(message);
+        // The stream dashboard on a phone (Settings > Advanced > Data pool
+        // overlay, the player's Stream info): what it follows.
+        final dash = StreamDashboard.instance;
+        dash.mainPlayer = () {
+          final c = _playbackService.controller;
+          final ch = _playbackService.currentChannel;
+          if (c == null || ch == null) return null;
+          final name = _playlistManager.profiles
+              .where((p) => p.id == ch.playlistId)
+              .firstOrNull
+              ?.name;
+          return DashboardPlayer(
+              key: 'main', channel: ch, controller: c, playlistName: name);
+        };
+        dash.overlayOn = () => _preferences.dataOverlay;
+        _preferences.addListener(dash.ensureCollecting);
+        dash.ensureCollecting();
+        // A VPN blocked: offer the VPN helper (Android, never App Store).
+        MusicPlayer.vpnHelperPrompt = () async {
+          final ctx = _navigatorKey.currentContext;
+          if (kAppStoreBinary || ctx == null || !Platform.isAndroid) {
+            return false;
+          }
+          return showMusicVpnHelperPrompt(ctx);
+        };
         MusicPlayer.openNowPlaying = () {
           final nav = _navigatorKey.currentState;
           if (nav != null) unawaited(openNowPlayingOn(nav));
@@ -1783,9 +1925,39 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         unawaited(_autoResumeLastChannel());
       };
 
+      // Own Movies / TV Shows groups by streaming service (my_groups tab
+      // movies / series): TMDB's watch providers, cached on this device, and
+      // the sort an AI starts. A sort a restart stopped carries on once the
+      // launch settled.
+      final watchProviders = WatchProviders.instance ??=
+          WatchProviders(apiKey: _storage.getTmdbApiKey);
+      final sortJob = StreamingSortJob.instance ??= StreamingSortJob(
+          playlist: _playlistManager,
+          storage: _storage,
+          providers: watchProviders)
+        ..attachLifecycle();
+      void resumeSort() {
+        unawaited(watchProviders.prune());
+        unawaited(sortJob.resumeSaved());
+      }
+
+      if (StartupJobs.settled.value) {
+        resumeSort();
+      } else {
+        void onSettled() {
+          if (!StartupJobs.settled.value) return;
+          StartupJobs.settled.removeListener(onSettled);
+          resumeSort();
+        }
+
+        StartupJobs.settled.addListener(onSettled);
+      }
+
       // Vesper AI: one toolbox for the voice / typed commands, the viewer's
       // own AI and linked AI apps (lib/services/vesper_ai/).
       VesperAi.instance.attach(VesperToolbox(
+        watchProviders: watchProviders,
+        sortJob: sortJob,
         playlist: _playlistManager,
         playback: _playbackService,
         epg: _epgService,
@@ -1862,9 +2034,41 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         hub:
             AppVesperHub(navigatorKey: _navigatorKey, archive: _archiveService),
       );
+      // A computer may be minimized when a phone asks: it comes to the
+      // front first (nothing to do elsewhere).
       PlayOnTv.instance
-        ..handler = playOnTvHost.handle
-        ..askAllow = playOnTvHost.askAllow
+        ..handler = (message, {required via}) async {
+          await DesktopWindow.raise();
+          return playOnTvHost.handle(message, via: via);
+        }
+        ..askAllow = (phone) async {
+          await DesktopWindow.raise();
+          return playOnTvHost.askAllow(phone);
+        }
+        // Vesper Remote (dev-notes/vesper-remote.md): a phone's remote
+        // drives this TV through the same server and allowed phones.
+        ..askRemote = (phone) async {
+          await DesktopWindow.raise();
+          return playOnTvHost.askAllowRemote(phone);
+        }
+        ..remoteHost = PlayOnTv.remoteHere
+            ? AppRemoteTvHost(
+                navigatorKey: _navigatorKey,
+                playback: _playbackService,
+                prefs: _preferences,
+                epg: _epgService,
+                profileName: () => _viewerProfileService.active.name,
+                // mpv's volume after Mute: the viewer's own.
+                restoreVolume: () => _storage.getDesktopMuted()
+                    ? 0
+                    : _storage.getDesktopVolume(),
+                // The phone's Volume - / +: kept as the player's own
+                // (the bar's slider, remembered per device).
+                saveVolume: (v) {
+                  unawaited(_storage.setDesktopMuted(false));
+                  unawaited(_storage.setDesktopVolume(v));
+                })
+            : null
         // The splash, Who's watching? and a locked profile's PIN: no
         // question and nothing played until a profile is in.
         ..ready = (() =>
@@ -1877,9 +2081,19 @@ class _NoxIptvAppState extends State<NoxIptvApp>
               '{phone} wants to play something. Pick a profile first.',
               {'phone': phone.isEmpty ? tr('Phone') : phone}));
         }
+        // Through a profile's own sync: only for that profile (the TV's
+        // profile is never switched from a phone).
+        ..onOtherProfile = (phone, profile) {
+          TopNotice.show(tr(
+              '{phone} wants to play for {profile}. Switch to {profile} first.',
+              {
+                'phone': phone.isEmpty ? tr('Phone') : phone,
+                'profile': profile.isEmpty ? tr('another profile') : profile,
+              }));
+        }
         ..attach(_storage, _cloudSync);
       _playOnTvLifecycle = AppLifecycleListener(
-        onHide: PlayOnTv.instance.pause,
+        onHide: PlayOnTv.instance.hidden,
         onShow: PlayOnTv.instance.resume,
       );
 
@@ -1951,6 +2165,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       // TV boxes: the player options row's PiP (a window over other apps).
       // Registered after the relock's listener: back in the app, Who's
       // watching comes first and the stream never shows before its PIN.
+      // Send log: who brings VesperTV back to the front (AppFront).
+      AppFront.instance.attach();
       if (TvPip.supported) {
         TvPip.instance
           ..attach(_playbackService, _storage)
@@ -2156,11 +2372,26 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       // A locked profile in use: Who's watching, its PIN to go back in.
       final locked = _viewerProfileService.lockActive();
       if (locked) debugPrint("ProfileLock: locked profile, Who's watching");
-      if (_preferences.launchWithProfiles || locked) {
+      // VesperTV was killed while another app played a title it handed
+      // over (Shield + Vimu): that play is recorded now, and the viewer it
+      // was for carries on without Who's watching (a locked profile still
+      // asks its PIN).
+      final back = Platform.isAndroid
+          ? await ExternalPlayer.instance.takeColdReturn(_storage)
+          : null;
+      final backHere = back != null && back.viewer == _storage.getActiveViewerId();
+      if (backHere) {
+        await ExternalPlayer.instance.applyColdReturn(back, _storage);
+        _backFromExternal = true;
+      } else if (back != null) {
+        debugPrint('ExternalPlayer: back for another profile: not applied');
+      }
+      if (!mounted) return;
+      if ((_launchWithProfiles && !backHere) || locked) {
         _profileSelection = Completer<void>();
       }
       ProfileGate.register(
-          enabled: () => _preferences.launchWithProfiles,
+          enabled: () => _launchWithProfiles,
           show: _returnToProfiles);
       final selection = _profileSelection;
       _coverForResume(launch: true);
@@ -2226,6 +2457,17 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       }
       if (!mounted) return;
       PerfDiagnostics.mark('ui');
+      // Vesper Remote's shortcuts (phones): the app icon's long press, a
+      // tap while the app runs, and an iPhone launch from its quick action,
+      // which opens the remote over the usual start (Open on untouched).
+      if (RemoteShortcut.here) {
+        RemoteShortcut.listen(_openRemoteFromShortcut);
+        unawaited(RemoteShortcut.publish());
+        if (_remotePending || await RemoteShortcut.takeLaunch()) {
+          WidgetsBinding.instance
+              .addPostFrameCallback((_) => _openRemoteFromShortcut());
+        }
+      }
       StartupQuiet.uiShown();
       StartupJobs.begin();
       UserActivity.begin();
@@ -2353,6 +2595,13 @@ class _NoxIptvAppState extends State<NoxIptvApp>
             MusicPlayer.instance.playing || MusicPlayer.instance.buffering;
         BoxInUse.recordingNow = () => RecordingService.instance.items
             .any((e) => e.state == RecState.recording);
+        // Storage care: leftovers, poster files, the low-space notice and
+        // (opt-in) compaction while idle; a minute after the launch settles.
+        AppStorage.attach(
+            storage: _storage,
+            catalog: _catalogDb,
+            guide: _epgService,
+            playlists: _playlistManager);
         ContentUpdates.attachApp(
           storage: _storage,
           refreshGuide: () =>
@@ -2360,6 +2609,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           syncPlaylists: (stop) =>
               _playlistManager.runDueCatalogSync(
                   stop: stop, early: true, closedApp: true),
+          syncAllPlaylists: (stop) => _playlistManager.runDueCatalogSync(
+              stop: stop, early: true, closedApp: true, all: true),
         );
         // No-op for most launches (no key set, or already refreshed this
         // week) — see PlaylistManager.refreshWhatsNewTmdbIfDue's doc
@@ -2393,7 +2644,9 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     // playlist); the splash pre-load runs them all together.
     final loads = <Future<void> Function()>[];
     for (final profile in _playlistManager.profiles
-        .where((p) => p.enabled && _playlistManager.catalogInDbFor(p.id))) {
+        .where((p) =>
+            PlaylistsHere.used(_storage, p) &&
+            _playlistManager.catalogInDbFor(p.id))) {
       final vodNames = _playlistManager.vodGroups
           .where((g) => g.playlistId == profile.id && !g.isHidden)
           .map((g) => g.title)
@@ -2501,8 +2754,10 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   /// already moved on to another channel keeps it.
   Future<void> _checkResumedStillVisible(String id,
       {bool mediaKit = false}) async {
+    // Only what this viewer sees is searched below: the other profiles'
+    // lists load after it (PlaylistManager.ensureLiveChannelsLoaded).
     await PerfDiagnostics.task(
-        'liveList', _playlistManager.ensureLiveChannelsLoaded);
+        'liveList', _playlistManager.ensureShownLiveChannelsLoaded);
     PerfDiagnostics.mark('liveList');
     final visible =
         _playlistManager.visibleChannels(category: 'tv').any((c) => c.id == id);
@@ -2543,6 +2798,12 @@ class _NoxIptvAppState extends State<NoxIptvApp>
 
     _startupLog('resume asked (${usesMediaKit ? 'media_kit' : 'Android'}, '
         'cover ${_resumeCover.value ? 'up' : 'down'})');
+    if (_backFromExternal) {
+      _backFromExternal = false;
+      _earlyResume = null;
+      skipped('back from a play in another app');
+      return;
+    }
     // Started before the UI (_bootstrap): open the player on it.
     final early = _earlyResume;
     _earlyResume = null;
@@ -2695,8 +2956,10 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         return;
       }
     }
+    // Only what this viewer sees is searched below: the other profiles'
+    // lists load after it (PlaylistManager.ensureLiveChannelsLoaded).
     await PerfDiagnostics.task(
-        'liveList', _playlistManager.ensureLiveChannelsLoaded);
+        'liveList', _playlistManager.ensureShownLiveChannelsLoaded);
     PerfDiagnostics.mark('liveList');
     if (_episodeNotificationOpened ||
         LauncherChannels.instance.openedRecently) {
@@ -2767,7 +3030,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   DateTime? _oldestLastFullSyncAt() {
     DateTime? oldest;
     for (final profile
-        in _playlistManager.profiles.where((p) => p.enabled && p.isXtream)) {
+        in _playlistManager.shownProfiles.where((p) => p.isXtream)) {
       final at = _storage.getLastFullSyncAt(profile.id);
       if (at == null) return null;
       if (oldest == null || at.isBefore(oldest)) oldest = at;
@@ -2787,30 +3050,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     );
   }
 
-  /// The splash pulse runs only while the splash shows. Left repeating, its
-  /// ticker asked for a frame at every vsync for as long as the app ran, so
-  /// every screen was redrawn ~60 times a second with nothing changing: the
-  /// Homatics' GPU stayed busy and the guide scrolled choppily (2026-11-12).
-  void _syncSplashPulse(bool splash) {
-    if (splash == _splashController.isAnimating) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (splash && !_splashController.isAnimating) {
-        _splashController.repeat(reverse: true);
-      } else if (!splash && _splashController.isAnimating) {
-        _splashController.stop();
-      }
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
-    _syncSplashPulse(_bootstrapError == null &&
-        !_ready &&
-        !_b2bPending &&
-        !_newUserPromptPending &&
-        !_syncPromptPending &&
-        !_syncing);
     if (_bootstrapError != null) {
       return MaterialApp(
         debugShowCheckedModeBanner: false,
@@ -2838,6 +3079,16 @@ class _NoxIptvAppState extends State<NoxIptvApp>
             ),
           ),
         ),
+      );
+    }
+
+    // Vesper Remote's shortcut (Android): the remote alone, no splash, no
+    // providers (nothing but storage, preferences and Play on TV is up).
+    if (_remoteOnly) {
+      return MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: _appTheme(_preferences.palette, false),
+        home: const VesperRemoteScreen(fromShortcut: true),
       );
     }
 
@@ -2872,77 +3123,41 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           body: Stack(
             fit: StackFit.expand,
             children: [
-              const SplashStars(),
-              Center(
-                child: AnimatedBuilder(
-                  animation: _splashController,
-                  builder: (context, child) {
-                    // 0..1..0 over the controller's duration — eased so the
-                    // pulse breathes rather than bouncing linearly.
-                    final t =
-                        Curves.easeInOut.transform(_splashController.value);
-                    final scale = 0.94 + (t * 0.12); // 0.94 .. 1.06
-                    final glow = 0.25 + (t * 0.45); // 0.25 .. 0.70
-                    return Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            boxShadow: GlassBlur.shadows([
-                              BoxShadow(
-                                color: const Color(0xFFF0C75E)
-                                    .withValues(alpha: glow),
-                                blurRadius: 40,
-                                spreadRadius: 6,
-                              ),
-                            ]),
-                          ),
-                          child: Transform.scale(
-                            scale: scale,
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(28),
-                              child: Image.asset(
-                                'assets/icon/icon_flat.png',
-                                width: 120,
-                                height: 120,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-                        ShaderMask(
-                          blendMode: BlendMode.srcIn,
-                          shaderCallback: (bounds) => const LinearGradient(
-                            colors: [Color(0xFFF0C75E), Color(0xFFC9781A)],
-                          ).createShader(bounds),
-                          child: const Text(
-                            kAppDisplayName,
-                            style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 28,
-                                fontWeight: FontWeight.bold),
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        // A small kind word on every cold start (owner's
-                        // wish), a different one each launch.
-                        Text(SplashGreeting.text,
-                            style: const TextStyle(
-                                color: Color(0xFFF0C75E),
-                                fontSize: 16,
-                                fontStyle: FontStyle.italic)),
-                        const SizedBox(height: 20),
-                        ValueListenableBuilder<String?>(
-                          valueListenable: PlaylistSession.startupNote,
-                          builder: (context, note, _) => Text(
-                              note ?? _splashStatus,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(color: Colors.white70)),
-                        ),
-                      ],
-                    );
-                  },
+              SplashScene(
+                below: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ShaderMask(
+                      blendMode: BlendMode.srcIn,
+                      shaderCallback: (bounds) => const LinearGradient(
+                        colors: [Color(0xFFF6E2A8), Color(0xFFF0C75E), Color(0xFFC9781A)],
+                      ).createShader(bounds),
+                      child: const Text(
+                        kAppDisplayName,
+                        style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 30,
+                            letterSpacing: 1.2,
+                            fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    // A small kind word on every cold start (owner's
+                    // wish), a different one each launch.
+                    Text(SplashGreeting.text,
+                        style: const TextStyle(
+                            color: Color(0xFFF0C75E),
+                            fontSize: 16,
+                            fontStyle: FontStyle.italic)),
+                    const SizedBox(height: 20),
+                    ValueListenableBuilder<String?>(
+                      valueListenable: PlaylistSession.startupNote,
+                      builder: (context, note, _) => Text(
+                          note ?? _splashStatus,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Colors.white70)),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -3124,6 +3339,9 @@ class _NoxIptvAppState extends State<NoxIptvApp>
                   const ProgrammeReminderOverlay(),
                   const ProviderExpiryOverlay(),
                   const GoalsAlertOverlay(),
+                  if (!kAppStoreBinary)
+                    BreakingNewsOverlay(
+                        storage: _storage, navigatorKey: _navigatorKey),
                 ],
                 const TopNoticeOverlay(),
                 if (!AppPreferences.musicOnly) const ChannelNumberOverlay(),

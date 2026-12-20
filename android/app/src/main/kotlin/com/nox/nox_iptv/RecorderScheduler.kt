@@ -132,6 +132,8 @@ class BootReceiver : BroadcastReceiver() {
         SportsNotifications.arm(context)
         EpisodeAlertsWork.enqueue(context)
         RecorderScheduler.arm(context)
+        // Playlist Manager > Update content at a set time.
+        ContentTimeAlarm.arm(context)
         // The box may still be on its firmware's date: the jobs' waits are checked again later.
         WorkClock.checkAfterBoot(context)
         // Settings > Startup > Open by itself (finishes the broadcast when done; last).
@@ -155,6 +157,12 @@ class RecorderBridge(private val activity: Activity) {
                 }
                 "stop" -> {
                     RecorderService.stop(ctx, call.argument<String>("id")!!)
+                    result.success(null)
+                }
+                "ends" -> {
+                    call.argument<Map<String, Number>>("ends")?.forEach { (id, at) ->
+                        RecorderService.active[id]?.moveEnd(at.toLong())
+                    }
                     result.success(null)
                 }
                 "active" -> result.success(

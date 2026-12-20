@@ -83,6 +83,21 @@ typedef XmltvParseResult = ({
   bool complete
 });
 
+/// Longest programme picture address kept (anything longer is dropped).
+const _maxImageUrl = 1000;
+
+/// A programme's picture address as stored: web links only (http / https),
+/// at most [_maxImageUrl] characters; null otherwise.
+String? programmeImageUrl(String raw) {
+  final url = raw.trim();
+  if (url.isEmpty || url.length > _maxImageUrl) return null;
+  final lower = url.toLowerCase();
+  if (!lower.startsWith('https://') && !lower.startsWith('http://')) {
+    return null;
+  }
+  return url;
+}
+
 /// Parses XMLTV timestamps such as `20240101120000 +0000`.
 DateTime parseXmltvTime(String raw) {
   final cleaned = raw.trim();
@@ -167,6 +182,14 @@ Future<XmltvParseResult> parseXmltv(
   String? currentTextTag;
   String? title;
   String? desc;
+  // The programme's own picture ([programmeImageUrl]): an XMLTV 1.1
+  // <image type="backdrop|still"> first (16:9, the slots' shape), then its
+  // <icon src> (Teamarr's game posters), then any other <image> (a poster).
+  String? imageWide;
+  String? icon;
+  String? imageOther;
+  String? imageType;
+  String? imageText;
   String? catalogChannelId;
   String? catalogDisplayName;
   String? catalogLogo;
@@ -218,6 +241,7 @@ Future<XmltvParseResult> parseXmltv(
         stopMs: stopMs,
         title: cleanTitle,
         description: cleanDesc,
+        image: imageWide ?? icon ?? imageOther,
       ));
     } catch (_) {
       // Unparseable timestamp — skip this one programme, keep going.
@@ -268,6 +292,9 @@ Future<XmltvParseResult> parseXmltv(
         stopRaw = null;
         title = null;
         desc = null;
+        imageWide = null;
+        icon = null;
+        imageOther = null;
         currentTextTag = null;
         for (final attr in event.attributes) {
           switch (attr.name) {
@@ -292,6 +319,19 @@ Future<XmltvParseResult> parseXmltv(
             catalogChannelId = normalizeEpgId(attr.value);
           }
         }
+      } else if (event.name == 'icon' && parent == 'programme') {
+        for (final attr in event.attributes) {
+          if (attr.name == 'src') icon ??= programmeImageUrl(attr.value);
+        }
+      } else if (event.name == 'image' &&
+          parent == 'programme' &&
+          !event.isSelfClosing) {
+        imageType = null;
+        imageText = '';
+        currentTextTag = 'image';
+        for (final attr in event.attributes) {
+          if (attr.name == 'type') imageType = attr.value.trim().toLowerCase();
+        }
       } else if (event.name == 'icon' && parent == 'channel') {
         for (final attr in event.attributes) {
           if (attr.name == 'src' && catalogLogo == null) {
@@ -312,6 +352,11 @@ Future<XmltvParseResult> parseXmltv(
         title = (title ?? '') + event.value;
       } else if (currentTextTag == 'desc') {
         desc = (desc ?? '') + event.value;
+      } else if (currentTextTag == 'image') {
+        final text = imageText;
+        if (text != null && text.length < _maxImageUrl) {
+          imageText = text + event.value;
+        }
       } else if (currentTextTag == 'display-name' &&
           catalogDisplayName == null) {
         // First <display-name> only — a channel can list several
@@ -322,6 +367,17 @@ Future<XmltvParseResult> parseXmltv(
     } else if (event is XmlEndElementEvent) {
       if (event.name == 'title' || event.name == 'desc') {
         currentTextTag = null;
+      } else if (event.name == 'image' && currentTextTag == 'image') {
+        currentTextTag = null;
+        final url = programmeImageUrl(imageText ?? '');
+        if (url != null) {
+          if (imageType == 'backdrop' || imageType == 'still') {
+            imageWide ??= url;
+          } else {
+            imageOther ??= url;
+          }
+        }
+        imageText = null;
       } else if (event.name == 'display-name') {
         currentTextTag = null;
       } else if (event.name == 'programme') {

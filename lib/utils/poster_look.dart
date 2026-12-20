@@ -165,6 +165,12 @@ class PosterLook {
   /// Wide cards (Posters: Wide) are this much taller than the posters.
   static const double wideStyleScale = 1.1;
 
+  /// The TV home's rows on a portrait phone draw wide cards at this much
+  /// of their size: about 1.8 across a 390 px screen at size 100 % (a whole
+  /// 235 px card + its gap showed one and a sliver). The Posters page's
+  /// preview draws them the same.
+  static const double phoneWideRowFit = 0.85;
+
   double get width => baseWidth * scale * widthFactor;
   double get posterHeight => basePosterHeight * scale * heightFactor;
 
@@ -180,6 +186,41 @@ class PosterLook {
       basePosterHeight * scale * wideStyleScale * 16 / 9 * widthFactor;
   double get wideStyleHeight =>
       wideStylePosterHeight + titleHeight * wideStyleScale;
+
+  /// Where a grid of wide cards uses [phoneWideGrid]: a portrait phone
+  /// (under 600 wide, taller than wide), or a [handheld] one on its side
+  /// (shortest side under 500). Never a TV box or a computer (pass
+  /// handheld false there): their grids stay as they were.
+  static bool phoneWideGridScreen(ui.Size size, {required bool handheld}) =>
+      (size.width < 600 && size.height > size.width) ||
+      (handheld && size.shortestSide < 500);
+
+  /// A phone's grid of wide cards (Posters: Wide; Expand catalog, Media
+  /// Hub's Expand catalog; [phoneWideGridScreen]). Elsewhere these grids
+  /// count their columns as SliverGridDelegateWithMaxCrossAxisExtent does
+  /// and squeeze each card into its cell; a 390 px phone has room for one
+  /// whole 16:9 card, which the delegate squeezed narrower under the same
+  /// height. Here: as many columns as the delegate's count, at least
+  /// [minColumns], and [fit] = the factor the wide sizes are drawn at so
+  /// each card fills its cell at its own shape. [width] = the line's room,
+  /// [cardWidth] = the wide card's width, [gap] = its own padding,
+  /// [spacing] = between cells.
+  static ({int columns, double fit}) phoneWideGrid({
+    required double width,
+    required double cardWidth,
+    required double gap,
+    required double spacing,
+    int minColumns = 2,
+  }) {
+    if (width <= 0 || cardWidth <= 0) return (columns: minColumns, fit: 1);
+    final columns =
+        math.max(minColumns, (width / (cardWidth + gap + spacing)).ceil());
+    final cell = (width - spacing * (columns - 1)) / columns;
+    return (
+      columns: columns,
+      fit: math.max(0.2, (cell - gap) / cardWidth),
+    );
+  }
 
   static int _clamp(int step, int length) => step.clamp(0, length - 1);
 

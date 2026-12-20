@@ -163,6 +163,7 @@ public final class FloatingPlayerService extends Service {
     if (i == null) i = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
     if (i != null) {
       i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+      i.putExtra(FloatingPlayer.FROM_EXTRA, "pip_notification");
     }
     return i;
   }

@@ -9,11 +9,14 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:provider/provider.dart';
 
+import '../services/channel_name_events.dart';
+
 import '../models/channel.dart';
 import '../services/box_in_use.dart';
 import '../services/archive_playback_sources.dart';
 import '../services/live_sources.dart';
 import '../widgets/live_buffer_picker.dart';
+import '../widgets/player_swipes.dart';
 import '../widgets/live_source_drawer.dart';
 import '../widgets/episode_drawer.dart';
 import '../widgets/skip_step_picker.dart';
@@ -29,6 +32,7 @@ import '../services/playback_service.dart';
 import '../services/playing_game.dart';
 import '../services/sports_channel_matcher.dart' show SportsChannelPicks;
 import '../services/remote_buttons.dart';
+import '../services/vesper_remote/remote_mpv.dart';
 import '../services/channel_numbers.dart';
 import '../services/playlist_edits.dart' show ProbeResult;
 import '../services/play_on_tv/play_on_tv.dart';
@@ -235,7 +239,7 @@ class _DesktopLiveHistory {
 }
 
 class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
-    implements ChannelNumberTarget {
+    implements ChannelNumberTarget, RemotePlayerTarget, RemoteMpvScreen {
   // Not final: a stream AetherEngine can't open goes to a new mpv player
   // ([_useMpv]).
   late Player _player;
@@ -660,6 +664,25 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     });
   }
 
+  /// The iPhone's swipes over the picture, as Android phones'
+  /// (PlayerSwipes): up / down = the next / previous channel, left / right =
+  /// the player's volume (iOS lets no app set the phone's own), a swipe right
+  /// from the left fifth = the side panel. Apple TV / computers: none.
+  late final _swipeVolume = _MpvSwipeVolume(this);
+
+  Widget _withSwipes(Widget child) {
+    if (!_touch) return child;
+    return PlayerSwipes(
+      onZap: _zapChannel,
+      volume: _swipeVolume,
+      onPanelSwipe:
+          _isLive && !_inCatchup && !_panelOpen ? () => _openPanel() : null,
+      onPanelClose: _closePanel,
+      panelOpen: _panelOpen,
+      child: child,
+    );
+  }
+
   void _openPanel({bool favourites = false}) {
     if (!_isLive) return;
     _stopZapHud();
@@ -865,6 +888,55 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
               }
             },
     ));
+  }
+
+  // ------------------------------- Vesper Remote (Apple TV and computers)
+  // RemotePlayerTarget + RemoteMpvScreen: what the phone's buttons do here
+  // (registered on those only, initState).
+
+  /// A phone drives this computer: its arrows and OK reach a movie's bar as
+  /// a TV remote's do (a mouse and keyboard stay as they were).
+  bool get _phoneRemote => PlayOnTv.instance.remoteSessions > 0;
+
+  @override
+  void lastChannel() {
+    if (_isLive && !_inCatchup) _lastChannel();
+  }
+
+  @override
+  void zap(int step) => _zapChannel(step);
+
+  @override
+  void skip(int step) => _skip(SkipStep.tap * step);
+
+  @override
+  void showInfo() => _showBarFocused();
+
+  @override
+  void showOptions() => _tvRemote ? _openTvOptions() : _showBarFocused();
+
+  @override
+  void cycleFit() => _cycleFit();
+
+  @override
+  void openMultiview() => unawaited(_openMultiview());
+
+  @override
+  void close() => unawaited(Navigator.of(context).maybePop());
+
+  @override
+  Channel get remoteChannel => _currentChannel;
+
+  @override
+  Player get remotePlayer => _player;
+
+  @override
+  bool get remoteInCatchup => _inCatchup;
+
+  @override
+  void remoteRecall() {
+    // Without an options row (a computer), only a live channel has Recall.
+    if (_tvRemote || (_isLive && !_inCatchup)) _pressOptionTile('recall');
   }
 
   /// Remote Right on a live channel: the channel watched before it.
@@ -1230,6 +1302,9 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     // A keyboard's (or remote's) number keys on a live channel, when
     // Settings > Your provider's channel numbers is on.
     ChannelNumberKeys.instance.register(this);
+    // Vesper Remote on Apple TV and computers: the phone's Info, Options,
+    // Recall, CH+ / CH-, now-on card and mute reach this player.
+    if (isAppleTv || isDesktop) RemoteButtons.instance.registerPlayer(this);
     if (_tv) {
       // Remote: the bar shows the channel for 3 s, then the picture.
       _controlsVisible = false;
@@ -2291,6 +2366,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
   void dispose() {
     _dropLastPicture('the player closed', rebuild: false);
     ChannelNumberKeys.instance.unregister(this);
+    RemoteButtons.instance.unregisterPlayer(this);
     BoxInUse.playerScreens--;
     if (isAppleTv) GlassBlur.videoScreenClosed();
     _comeback?.dispose();
@@ -3281,6 +3357,16 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                 tooltip: tr('Next episode'),
                 onPressed: () => _switchTo(_nextEpisode!),
               ),
+            // Picture mode (Fit, Stretched, Crop, zooms): computers had none,
+            // only Apple TV's options row and the iPhone's top bar (r/VesperTV,
+            // 2026-12-16: bars on a 3:2 laptop after 1.0.74's stretch was fixed).
+            IconButton(
+              icon: Icon(context.watch<AppPreferences>().videoFit.icon,
+                  color: Colors.white),
+              tooltip: '${tr('Picture')}: '
+                  '${tr(context.watch<AppPreferences>().videoFit.label)} (Z)',
+              onPressed: _cycleFit,
+            ),
             if (context.watch<AppPreferences>().dataPool)
               IconButton(
                 icon: Icon(Icons.analytics_outlined,
@@ -3949,7 +4035,10 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(friendlyPlaybackError(error),
+                // An event channel opened before its event: when it starts.
+                Text(
+                    eventNotStartedMessage(_currentChannel.name, error) ??
+                        friendlyPlaybackError(error),
                     textAlign: TextAlign.center,
                     style: const TextStyle(color: Colors.white)),
                 const SizedBox(height: 12),
@@ -4783,7 +4872,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
               _fileInfoRequests.value++;
               // A remote has no other way into the bar: OK opens it too
               // (below).
-              if (!_tv) return KeyEventResult.handled;
+              if (!_tv && !_phoneRemote) return KeyEventResult.handled;
             }
             if (event is KeyDownEvent &&
                 event.logicalKey == LogicalKeyboardKey.arrowRight &&
@@ -4824,6 +4913,12 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                 event.logicalKey == LogicalKeyboardKey.keyO &&
                 context.read<AppPreferences>().dataOverlay) {
               context.read<AppPreferences>().toggleDataOverlayShown();
+              return KeyEventResult.handled;
+            }
+            // Z = the next picture mode (the bar's picture button).
+            if (event is KeyDownEvent &&
+                event.logicalKey == LogicalKeyboardKey.keyZ) {
+              _cycleFit();
               return KeyEventResult.handled;
             }
             // M = mute / unmute, like most desktop players.
@@ -4900,6 +4995,26 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                 return KeyEventResult.handled;
               }
             }
+            // A phone's arrows on a computer's movie / episode: Up / Down =
+            // the bar, Left / Right = a skip, like its Rewind / Fast forward.
+            if (!_tv &&
+                _phoneRemote &&
+                event is! KeyUpEvent &&
+                _rootFocus.hasPrimaryFocus &&
+                (!_isLive || _inCatchup) &&
+                !_panelOpen &&
+                !_scheduleOpen) {
+              final arrow = _arrowOf(event.logicalKey);
+              if (arrow == PlayerArrow.up || arrow == PlayerArrow.down) {
+                if (event is KeyDownEvent) _showBarFocused();
+                return KeyEventResult.handled;
+              }
+              if (arrow != null) {
+                _skip(SkipStep.tap * (arrow == PlayerArrow.left ? -1 : 1));
+                _flashControls();
+                return KeyEventResult.handled;
+              }
+            }
             final zap = _zapKeys[event.logicalKey];
             if (zap != null &&
                 event is! KeyUpEvent &&
@@ -4917,7 +5032,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
             }
             if (event is KeyDownEvent &&
                 !_touch &&
-                (_isLive || _tv) &&
+                (_isLive || _tv || _phoneRemote) &&
                 _rootFocus.hasPrimaryFocus &&
                 !_panelOpen &&
                 !_scheduleOpen &&
@@ -4957,7 +5072,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
               // have started since this channel was looked up.
               if (_controlsVisible) _checkGame();
             },
-            child: Stack(
+            child: _withSwipes(Stack(
               fit: StackFit.expand,
               children: [
                 // NoVideoControls — Video defaults to its own built-in
@@ -5261,7 +5376,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                     ),
                   ),
               ],
-            ),
+            )),
           ),
         ),
       ),
@@ -5302,6 +5417,33 @@ class _LiveRemainingLabel extends StatelessWidget {
 /// request, 2026-10-20). Volume and mute are remembered on this PC; mute
 /// is volume 0 on the player, so the slider shows 0 while muted and
 /// unmuting goes back to the saved level.
+/// The player's own volume for the iPhone's left / right swipes: the same
+/// level and saved value as the computers' volume slider.
+class _MpvSwipeVolume implements PlayerSwipeVolume {
+  _MpvSwipeVolume(this._screen);
+  final _DesktopPlayerScreenState _screen;
+  int? _saved;
+
+  @override
+  Future<double?> read() async {
+    final storage = _screen.context.read<StorageService>();
+    if (storage.getDesktopMuted()) return 0;
+    return (_screen._player.state.volume / 100).clamp(0.0, 1.0);
+  }
+
+  @override
+  void set(double level) {
+    final v = (level * 100).clamp(0.0, 100.0);
+    unawaited(_screen._player.setVolume(v));
+    final percent = v.round();
+    if (percent == _saved) return;
+    _saved = percent;
+    final storage = _screen.context.read<StorageService>();
+    unawaited(storage.setDesktopMuted(false));
+    unawaited(storage.setDesktopVolume(v));
+  }
+}
+
 class _DesktopVolume extends StatelessWidget {
   const _DesktopVolume({required this.player});
 

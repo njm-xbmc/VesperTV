@@ -24,6 +24,15 @@ class BakedBackdrop extends StatefulWidget {
   /// The image's size relative to the widget's logical size.
   static const double scale = 1 / 8;
 
+  /// The image [layers] give over [size] (shared, not to be disposed): what
+  /// a [BakedBackdrop] of that size shows, for a picture painted with it.
+  static ui.Image imageFor(List<Decoration> layers, Size size) =>
+      _BakedBackdropState._bake(layers, size, _keyOf(layers, size));
+
+  static String _keyOf(List<Decoration> layers, Size size) =>
+      '${Object.hashAll(layers)}|'
+      '${size.width.round()}x${size.height.round()}';
+
   @override
   State<BakedBackdrop> createState() => _BakedBackdropState();
 }
@@ -40,14 +49,14 @@ class _BakedBackdropState extends State<BakedBackdrop> {
     super.dispose();
   }
 
-  ui.Image _bake(Size size, String key) {
+  static ui.Image _bake(List<Decoration> layers, Size size, String key) {
     final cached = _cache[key];
     if (cached != null) return cached;
     final w = (size.width * BakedBackdrop.scale).ceil().clamp(8, 512);
     final h = (size.height * BakedBackdrop.scale).ceil().clamp(8, 512);
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder)..scale(w / size.width, h / size.height);
-    for (final layer in widget.layers) {
+    for (final layer in layers) {
       final painter = layer.createBoxPainter();
       painter.paint(canvas, Offset.zero, ImageConfiguration(size: size));
       painter.dispose();
@@ -67,13 +76,12 @@ class _BakedBackdropState extends State<BakedBackdrop> {
     return LayoutBuilder(builder: (context, constraints) {
       final size = constraints.biggest;
       if (!size.isFinite || size.isEmpty) return const SizedBox.shrink();
-      final key = '${Object.hashAll(widget.layers)}|'
-          '${size.width.round()}x${size.height.round()}';
+      final key = BakedBackdrop._keyOf(widget.layers, size);
       if (key != _key) {
         _key = key;
         _image?.dispose();
         // Our own handle: the cache may drop its one while we still draw.
-        _image = _bake(size, key).clone();
+        _image = _bake(widget.layers, size, key).clone();
       }
       return RawImage(
         image: _image,

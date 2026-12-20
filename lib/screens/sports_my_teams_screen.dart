@@ -314,9 +314,18 @@ class _SportsMyTeamsScreenState extends State<SportsMyTeamsScreen>
         team: team,
         followed: true,
         canPickChannel: true,
+        ownRow: widget.follows.hasRow(t),
         preferredChannelName: channel?.name ??
             (preferred == null ? null : tr('Saved channel is unavailable')));
     if (!mounted || storage.viewerGeneration != viewer || action == null) {
+      return;
+    }
+    if (action == SportsTeamAction.ownRow) {
+      await widget.follows.setRow(t, !widget.follows.hasRow(t));
+      if (mounted) {
+        setState(() {});
+        _focusTeam(_selected);
+      }
       return;
     }
     if (action == SportsTeamAction.preferredChannel) {

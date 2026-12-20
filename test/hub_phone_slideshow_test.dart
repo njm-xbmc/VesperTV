@@ -133,7 +133,10 @@ void main() {
     final spot = tester.widget<HubSpotlight>(slideshow());
     expect(spot.compact, isTrue);
     expect(spot.height, inInclusiveRange(240, 340));
-    expect(find.text('Film 1'), findsWidgets);
+    // The first slide is today's shuffle's.
+    expect(spot.items.map((m) => m.name),
+        unorderedEquals(['Film 1', 'Film 2', 'Film 3']));
+    expect(find.text(spot.items.first.name), findsWidgets);
     // In the rows' list: it scrolls away with them.
     expect(find.ancestor(of: slideshow(), matching: find.byType(ListView)),
         findsWidgets);

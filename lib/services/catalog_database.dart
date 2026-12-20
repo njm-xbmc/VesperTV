@@ -12,6 +12,8 @@ import '../models/xtream_series.dart';
 import '../utils/adult_groups.dart';
 import '../utils/title_search.dart';
 import 'app_database_open.dart';
+import 'db_busy.dart';
+import 'db_maintenance.dart';
 import 'perf_diagnostics.dart';
 
 /// A catalog title as What's New's matching needs it.
@@ -46,6 +48,16 @@ typedef TitleCandidate = ({
 /// providers can both have, say, a "Sports" category; every query/write
 /// below is scoped by `(category_name, playlist_id)` together, not name
 /// alone.
+/// A title in short ([CatalogDatabase.categoryBriefs]): its row id, id,
+/// name, the provider's TMDB id (a number) and year.
+typedef CatalogBrief = ({
+  int key,
+  String id,
+  String name,
+  int? tmdbId,
+  int? year,
+});
+
 class CatalogDatabase {
   CatalogDatabase({String? databasePath, this.resetOnFailure = true})
       : _databasePath = databasePath;
@@ -85,9 +97,25 @@ class CatalogDatabase {
   Future<Database>? _opening;
 
   Future<Database> get _database {
-    final existing = _db;
-    if (existing != null) return Future.value(existing);
-    return _opening ??= _openOnce().whenComplete(() => _opening = null);
+    final existing = _tracked;
+    if (existing != null && identical(_trackedOf, _db)) {
+      return Future.value(existing);
+    }
+    final db = _db;
+    if (db != null) return Future.value(_track(db));
+    return _opening ??=
+        _openOnce().then(_track).whenComplete(() => _opening = null);
+  }
+
+  /// [_db] with its calls recorded for `MainStall:`'s `catalog busy[...]`
+  /// ([DbBusy]); every call goes to [_db] unchanged.
+  Database? _tracked;
+  Database? _trackedOf;
+
+  Database _track(Database db) {
+    if (identical(_trackedOf, db)) return _tracked!;
+    _trackedOf = db;
+    return _tracked = DbBusy.track('catalog', db);
   }
 
   Future<Database> _openOnce() async {
@@ -133,6 +161,10 @@ class CatalogDatabase {
         } catch (e) {
           debugPrint('CatalogDatabase: busy_timeout skipped: $e');
         }
+        // The write-ahead log stayed at the biggest write it ever held
+        // (19-23 MB on computers, measured 2026-12-18): cut back at each
+        // reset ([afterBigWrite] empties it after a content update).
+        await DbMaintenance.limitJournal(db);
       },
       onCreate: (db, version) async {
         await db.execute('''
@@ -425,6 +457,16 @@ class CatalogDatabase {
         debugPrint('CatalogDatabase: $index not checked: $e');
       }
     }
+    for (final MapEntry(key: table, value: index) in _tmdbIndexes.entries) {
+      try {
+        final has = await db.rawQuery(
+            "SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = ?",
+            [index]);
+        if (has.isNotEmpty) _indexedForTmdb.add(table);
+      } catch (e) {
+        debugPrint('CatalogDatabase: $index not checked: $e');
+      }
+    }
     return db;
   }
 
@@ -432,6 +474,21 @@ class CatalogDatabase {
     'vod_channels': 'idx_vod_search',
     'series_items': 'idx_series_search',
   };
+
+  /// A title link's lookup by TMDB id ([idsWithTmdb]; Vesper Home opening a
+  /// movie): without it every link read the whole table, 11-15 s on the
+  /// owner's Homatics (2026-12-18). Made only once a link asks ([idsWithTmdb]
+  /// starts it after its answer, never during a write pass), dropped with
+  /// the search indexes through a big write: built with them it cost every
+  /// device 16-19 s more after each playlist of an Update Content (owner's
+  /// box, LOG-VRSNLL), used or not.
+  static const _tmdbIndexes = {
+    'vod_channels': 'idx_vod_tmdb',
+    'series_items': 'idx_series_tmdb',
+  };
+
+  /// The tables whose TMDB index this instance made or found.
+  final Set<String> _indexedForTmdb = {};
 
   /// The tables whose search index exists.
   final Set<String> _indexedForSearch = {};
@@ -465,6 +522,9 @@ class CatalogDatabase {
     }
   }
 
+  /// A content update's write pass is going on.
+  bool get bulkWriting => _bulkPasses > 0;
+
   /// The last open pass ending makes the indexes again.
   Future<void> endBulkWrite() async {
     if (--_bulkPasses > 0) return;
@@ -473,6 +533,67 @@ class CatalogDatabase {
     _searchDropped = false;
     _searchBuildWanted = false;
     if (build) await buildSearchIndexes();
+    afterBigWrite();
+  }
+
+  /// [writeGeneration] when the log was last emptied.
+  int _emptiedAt = 0;
+
+  /// The pending [afterBigWrite], tests.
+  @visibleForTesting
+  Future<void>? debugAfterBigWrite;
+
+  /// After a big write (a content update's end, an M3U import, a playlist's
+  /// rows deleted): the write-ahead log goes into the file and is emptied,
+  /// on the database's own thread, never waiting for a reader. Nothing when
+  /// nothing was written since the last time.
+  void afterBigWrite() {
+    if (writeGeneration == _emptiedAt) return;
+    _emptiedAt = writeGeneration;
+    debugAfterBigWrite = () async {
+      try {
+        await DbMaintenance.truncateWal(await _database, label: 'catalog');
+      } catch (e) {
+        debugPrint('CatalogDatabase: log not emptied: $e');
+      }
+    }();
+  }
+
+  // ---- size ---------------------------------------------------------------
+
+  /// The file's size, its log and its free pages (Storage page, Send log).
+  Future<DbFileStats> fileStats() async {
+    final db = await _database;
+    return DbMaintenance.stats(db, db.path);
+  }
+
+  /// SQLite's VACUUM (Storage page): see [DbMaintenance.compact].
+  Future<(CompactOutcome, DbFileStats, DbFileStats)> compact(
+      {required int freeStorage,
+      bool force = false,
+      bool copyInMemory = false}) async {
+    final db = await _database;
+    return DbMaintenance.compact(db, db.path,
+        label: 'catalog',
+        freeStorage: freeStorage,
+        force: force,
+        copyInMemory: copyInMemory);
+  }
+
+  /// Movie, show and M3U episode rows per playlist id (Storage page: the
+  /// turned-off playlists' share).
+  Future<Map<String, int>> rowsPerPlaylist() async {
+    final db = await _database;
+    final out = <String, int>{};
+    for (final table in ['vod_channels', 'series_items', 'm3u_episodes']) {
+      final rows = await db.rawQuery(
+          'SELECT playlist_id, COUNT(*) AS n FROM $table GROUP BY playlist_id');
+      for (final r in rows) {
+        final id = r['playlist_id'] as String;
+        out[id] = (out[id] ?? 0) + (r['n'] as int? ?? 0);
+      }
+    }
+    return out;
   }
 
   /// Before [rows] rows are written.
@@ -489,7 +610,8 @@ class CatalogDatabase {
     _searchDrops++;
     _searchBuild = null;
     _indexedForSearch.clear();
-    for (final index in _searchIndexes.values) {
+    _indexedForTmdb.clear();
+    for (final index in [..._searchIndexes.values, ..._tmdbIndexes.values]) {
       try {
         await db.execute('DROP INDEX IF EXISTS $index');
       } catch (e) {
@@ -531,6 +653,34 @@ class CatalogDatabase {
       // Search works without; tried again at the next search.
       debugPrint('CatalogSearch: index not built: $e');
     }
+  }
+
+  Future<void>? _tmdbBuild;
+
+  /// Makes the TMDB id indexes a title link reads, once, after a link asked
+  /// for one (never during a write pass; a drop meanwhile = not kept).
+  Future<void> _buildTmdbIndexes() {
+    if (_bulkPasses > 0 || _searchDropped) return Future.value();
+    return _tmdbBuild ??= () async {
+      try {
+        final db = await _database;
+        for (final MapEntry(key: table, value: index) in _tmdbIndexes.entries) {
+          if (_indexedForTmdb.contains(table)) continue;
+          if (_bulkPasses > 0 || _searchDropped) return;
+          final drops = _searchDrops;
+          final watch = Stopwatch()..start();
+          await db
+              .execute('CREATE INDEX IF NOT EXISTS $index ON $table(tmdb_id)');
+          if (drops != _searchDrops) return;
+          _indexedForTmdb.add(table);
+          debugPrint('CatalogSearch: index built in '
+              '${watch.elapsedMilliseconds} ms ($index)');
+        }
+      } catch (e) {
+        debugPrint('CatalogSearch: TMDB index not built: $e');
+      }
+    }()
+        .whenComplete(() => _tmdbBuild = null);
   }
 
   /// Movie + show rows stored for [playlistId].
@@ -1180,6 +1330,7 @@ class CatalogDatabase {
         }
       }
     });
+    afterBigWrite();
     return (gone.fold<int>(0, (n, g) => n + g.$2), gone.length);
   }
 
@@ -1633,6 +1784,25 @@ class CatalogDatabase {
   }
 
   /// See [getVodByIds]'s doc comment — same idea for series.
+  /// Row ids of the movies (or, [series], the shows) carrying TMDB id
+  /// [tmdbId], at most [limit]: a `vespertv://title` link (TitleLink).
+  /// `idx_vod_tmdb` / `idx_series_tmdb` once made (see [_tmdbIndexes]);
+  /// before that one scan.
+  Future<List<String>> idsWithTmdb(String tmdbId,
+      {bool series = false, int limit = 20}) async {
+    final db = await _database;
+    final rows = await db.query(series ? 'series_items' : 'vod_channels',
+        columns: ['id'],
+        where: 'tmdb_id = ?',
+        whereArgs: [tmdbId],
+        limit: limit);
+    // Asked once: the next links read the index (made after this answer).
+    if (!_indexedForTmdb.contains(series ? 'series_items' : 'vod_channels')) {
+      unawaited(_buildTmdbIndexes());
+    }
+    return [for (final r in rows) r['id'] as String];
+  }
+
   Future<List<XtreamSeries>> getSeriesByIds(List<String> ids) async {
     if (ids.isEmpty) return [];
     final db = await _database;
@@ -1656,8 +1826,21 @@ class CatalogDatabase {
   static const _inAllGroups = 'EXISTS (SELECT 1 FROM $_allGroupsTable g '
       'WHERE g.p = playlist_id AND g.c = category_name)';
 
+  /// An own Movies / TV Shows group's Expand catalog (`UserVodGroups`):
+  /// only these titles of the groups ([setAllCatalogGroups]' `ids`).
+  static const _allIdsTable = 'all_catalog_ids';
+  bool _allIdsOn = false;
+
+  /// [_inAllGroups], and the own group's titles when one is open.
+  String _inAll(String table) => _allIdsOn
+      ? '$_inAllGroups AND $table.id IN (SELECT id FROM $_allIdsTable)'
+      : _inAllGroups;
+
   /// The groups (category names by playlist id) the All catalog shows.
-  Future<void> setAllCatalogGroups(Map<String, List<String>> groups) async {
+  /// [ids]: only these titles of them (an own group's Expand catalog: tens
+  /// of thousands after a streaming-service sort, written 400 a statement).
+  Future<void> setAllCatalogGroups(Map<String, List<String>> groups,
+      {List<String>? ids}) async {
     final db = await _database;
     await db.execute('CREATE TEMP TABLE IF NOT EXISTS $_allGroupsTable '
         '(p TEXT NOT NULL, c TEXT NOT NULL, PRIMARY KEY (p, c)) WITHOUT ROWID');
@@ -1670,6 +1853,91 @@ class CatalogDatabase {
       }
     });
     await batch.commit(noResult: true);
+    _allIdsOn = false;
+    if (ids == null) return;
+    await db.execute('CREATE TEMP TABLE IF NOT EXISTS $_allIdsTable '
+        '(id TEXT PRIMARY KEY) WITHOUT ROWID');
+    await db.rawDelete('DELETE FROM $_allIdsTable');
+    for (var at = 0; at < ids.length; at += 10000) {
+      final part = db.batch();
+      final end = math.min(at + 10000, ids.length);
+      for (var from = at; from < end; from += 400) {
+        final chunk = ids.sublist(from, math.min(from + 400, end));
+        part.rawInsert(
+            'INSERT OR IGNORE INTO $_allIdsTable (id) VALUES '
+            '${List.filled(chunk.length, '(?)').join(',')}',
+            chunk);
+      }
+      await part.commit(noResult: true);
+    }
+    _allIdsOn = true;
+  }
+
+  /// Per category of [playlistIds]: its titles and how many carry a TMDB id
+  /// (an AI's streaming-service sort counts and estimates with it). One
+  /// pass over the table.
+  Future<List<({String playlistId, String category, int total, int withTmdb})>>
+      categoryTitleCounts(
+          {required bool series, required List<String> playlistIds}) async {
+    if (playlistIds.isEmpty) return const [];
+    final db = await _database;
+    final table = series ? 'series_items' : 'vod_channels';
+    final rows = await db.rawQuery(
+        'SELECT playlist_id AS p, category_name AS c, count(*) AS n, '
+        "sum(CASE WHEN tmdb_id IS NOT NULL AND tmdb_id NOT IN ('', '0') "
+        'THEN 1 ELSE 0 END) AS t FROM $table WHERE playlist_id IN '
+        '(${List.filled(playlistIds.length, '?').join(', ')}) '
+        'GROUP BY playlist_id, category_name',
+        playlistIds);
+    return [
+      for (final r in rows)
+        (
+          playlistId: r['p'] as String,
+          category: r['c'] as String,
+          total: r['n'] as int,
+          withTmdb: (r['t'] as int?) ?? 0,
+        )
+    ];
+  }
+
+  /// One category's titles in short (an AI's listing, the streaming-service
+  /// sort), in saved order: after row id [afterKey], skipping [offset], at
+  /// most [limit].
+  Future<List<CatalogBrief>> categoryBriefs({
+    required bool series,
+    required String playlistId,
+    required String category,
+    int afterKey = 0,
+    int offset = 0,
+    required int limit,
+  }) async {
+    final db = await _database;
+    final table = series ? 'series_items' : 'vod_channels';
+    final rows = await db.rawQuery(
+        'SELECT rowid AS k, id, name, tmdb_id, provider_year, release_date '
+        'FROM $table WHERE playlist_id = ? AND category_name = ? '
+        'AND rowid > ? ORDER BY rowid LIMIT ? OFFSET ?',
+        [playlistId, category, afterKey, limit, offset]);
+    return [
+      for (final r in rows)
+        (
+          key: r['k'] as int,
+          id: r['id'] as String,
+          name: r['name'] as String,
+          tmdbId: _tmdbNumber(r['tmdb_id']),
+          year: r['provider_year'] as int? ??
+              (r['release_date'] is int
+                  ? DateTime.fromMillisecondsSinceEpoch(
+                          r['release_date'] as int)
+                      .year
+                  : null),
+        )
+    ];
+  }
+
+  static int? _tmdbNumber(Object? raw) {
+    final n = int.tryParse('${raw ?? ''}'.trim());
+    return n == null || n <= 0 ? null : n;
   }
 
   /// The row ids of every title in [setAllCatalogGroups]' groups, in
@@ -1699,7 +1967,7 @@ class CatalogDatabase {
     await db.execute('CREATE TEMP TABLE $_allKeysTable '
         '(pos INTEGER PRIMARY KEY, k INTEGER NOT NULL)');
     await db.execute('INSERT INTO $_allKeysTable (k) '
-        'SELECT rowid FROM $table WHERE $_inAllGroups ORDER BY $order');
+        'SELECT rowid FROM $table WHERE ${_inAll(table)} ORDER BY $order');
     final total = Sqflite.firstIntValue(
             await db.rawQuery('SELECT count(*) FROM $_allKeysTable')) ??
         0;
@@ -1775,7 +2043,7 @@ class CatalogDatabase {
     while (true) {
       final rows = await db.rawQuery(
           'SELECT rowid AS k, name, provider_year, release_date FROM $table '
-          'WHERE rowid > ? AND $_inAllGroups ORDER BY rowid LIMIT 5000',
+          'WHERE rowid > ? AND ${_inAll(table)} ORDER BY rowid LIMIT 5000',
           [after]);
       if (rows.isEmpty) break;
       final names = [for (final r in rows) r['name'] as String];
@@ -2002,6 +2270,16 @@ class CatalogDatabase {
     }
     await _deleteInChunks(db, 'vod_channels', playlistId);
     await _deleteInChunks(db, 'series_items', playlistId);
+    // What its categories were made from: nothing to compare with now.
+    for (final table in ['category_sigs', 'prune_pending']) {
+      try {
+        await db
+            .delete(table, where: 'playlist_id = ?', whereArgs: [playlistId]);
+      } catch (_) {
+        // The table isn't there (an older file, or never made).
+      }
+    }
+    afterBigWrite();
   }
 
   static Future<void> _deleteInChunks(
@@ -2024,6 +2302,7 @@ class CatalogDatabase {
     await _db?.close();
     _db = null;
     _indexedForSearch.clear();
+    _indexedForTmdb.clear();
   }
 }
 

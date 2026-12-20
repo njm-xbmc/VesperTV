@@ -48,18 +48,35 @@ class VoiceInput {
   @visibleForTesting
   static bool? debugNative;
 
+  /// Tests: asks the platform again whether it can listen.
+  @visibleForTesting
+  void debugReset() {
+    _available = null;
+    _stream = null;
+  }
+
   /// A platform that reads replies aloud: the voice bridge, or Apple TV's
   /// speech-only one.
   static bool get _speaks => _native || isAppleTv;
 
+  /// Public: News "Read it" shows only where the device can speak.
+  static bool get speaks => _speaks;
+
+  /// Native speech events (`finished news <id>`...): NewsSpeech.
+  void Function(Object? event)? onSpeech;
+
   bool _handlerSet = false;
   void _ensureHandler() {
-    if (_handlerSet || !(Platform.isAndroid || isAppleTv)) return;
+    if (_handlerSet || !_speaks) return;
     _handlerSet = true;
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'assist' && await takeAssist()) onAssist?.call();
-      // Apple TV's synthesizer: started / finished / cancelled (Send log).
-      if (call.method == 'speech') debugPrint('Speech: ${call.arguments}');
+      // The synthesizer: started / finished / cancelled (Send log), and a
+      // News story's end.
+      if (call.method == 'speech') {
+        debugPrint('Speech: ${call.arguments}');
+        onSpeech?.call(call.arguments);
+      }
       return null;
     });
   }
@@ -177,6 +194,24 @@ class VoiceInput {
       if (answer != null) debugPrint('Speech: $answer');
     } catch (e) {
       debugPrint('Speech: speak failed: $e');
+    }
+  }
+
+  /// A News story read aloud ([parts] under Android's limit, NewsSpeech):
+  /// queued natively; its end comes back as `finished news <id>` ([onSpeech]).
+  /// False when the device refused.
+  Future<bool> speakNews(List<String> parts,
+      {required String lang, required int id}) async {
+    if (!_speaks || parts.isEmpty) return false;
+    _ensureHandler();
+    try {
+      final answer = await _channel.invokeMethod<Object?>(
+          'speakNews', {'parts': parts, 'lang': lang, 'id': id});
+      if (answer != null) debugPrint('Speech: $answer');
+      return true;
+    } catch (e) {
+      debugPrint('Speech: speakNews failed: $e');
+      return false;
     }
   }
 

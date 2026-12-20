@@ -14,6 +14,14 @@ const Map<String, String> kEl = {
       'Ο σύνδεσμος αντιγράφηκε',
   'Channel not found for this link':
       'Δεν βρέθηκε κανάλι για αυτόν τον σύνδεσμο',
+  'Title not found for this link':
+      'Δεν βρέθηκε τίτλος για αυτόν τον σύνδεσμο',
+  "Titles opened from other apps":
+      "Τίτλοι που ανοίγουν από άλλες εφαρμογές",
+  "When another app (a launcher such as Vesper Home) opens a movie or show that both Media Hub and your playlists have: ask each time, or open its Media Hub page or its playlist page right away. A title only one of them has opens there.":
+      "Όταν μια άλλη εφαρμογή (ένας launcher όπως το Vesper Home) ανοίγει μια ταινία ή σειρά που έχουν και το Media Hub και οι λίστες σας: ερώτηση κάθε φορά, ή άνοιγμα αμέσως της σελίδας της στο Media Hub ή της σελίδας της στη λίστα. Ένας τίτλος που τον έχει μόνο το ένα από τα δύο ανοίγει εκεί.",
+  "My playlists":
+      "Οι λίστες μου",
   'Opening this link on an Android device with VesperTV plays this channel. Use it in a remote or automation app.':
       'Αν ανοίξετε αυτόν τον σύνδεσμο σε συσκευή Android με VesperTV, παίζει αυτό το κανάλι. Χρησιμοποιήστε τον σε εφαρμογή τηλεχειρισμού ή αυτοματισμού.',
   "New episodes": "Νέα επεισόδια",
@@ -1943,11 +1951,11 @@ const Map<String, String> kEl = {
   "Failed": "Απέτυχε",
   "Live channel": "Ζωντανό κανάλι",
   "Start early: {min} min": "Έναρξη νωρίτερα: {min} λεπτά",
-  "Before the game's scheduled start":
-      "Πριν την προγραμματισμένη έναρξη του αγώνα",
+  "Before a show's or game's scheduled start":
+      "Πριν από την προγραμματισμένη έναρξη μιας εκπομπής ή ενός αγώνα",
   "Keep recording: {min} min": "Συνέχιση εγγραφής: {min} λεπτά",
-  "After the scheduled end, for overtime and delays":
-      "Μετά το προγραμματισμένο τέλος, για παράταση και καθυστερήσεις",
+  "After a show's or game's scheduled end, for overtime and late programmes. Ends sooner when another recording needs the connection.":
+      "Μετά την προγραμματισμένη λήξη μιας εκπομπής ή ενός αγώνα, για παρατάσεις και καθυστερήσεις. Τελειώνει νωρίτερα όταν μια άλλη εγγραφή χρειάζεται τη σύνδεση.",
   "Space for recordings: {gb} GB": "Χώρος για εγγραφές: {gb} GB",
   "{used} used. Recording stops when this is full or the storage has less than 1 GB left.":
       "{used} σε χρήση. Η εγγραφή σταματά όταν γεμίσει ή μείνει λιγότερο από 1 GB.",
@@ -4379,8 +4387,8 @@ const Map<String, String> kEl = {
       "Ταχύτητα λήψης",
   "How fast the provider sends it (last 5 s)":
       "Πόσο γρήγορα το στέλνει ο πάροχος (τελευταία 5 δευτ.)",
-  "Stream needs":
-      "Απαιτεί η ροή",
+  "Bitrate":
+      "Ρυθμός bit",
   "The bitrate the stream plays at":
       "Ο ρυθμός bit με τον οποίο παίζει η ροή",
   "Data used":
@@ -4578,6 +4586,7 @@ const Map<String, String> kEl = {
   "Cloudflare's speed test is pausing this connection after too many tests. Try again in {n} min.":
       "Το τεστ ταχύτητας της Cloudflare έχει βάλει σε παύση αυτή τη σύνδεση μετά από πάρα πολλά τεστ. Δοκιμάστε ξανά σε {n} λεπτά.",
   "Media Hub rows": "Σειρές του Media Hub",
+  "Your categories": "Οι κατηγορίες σας",
   "No trailer found for this title.":
       "Δεν βρέθηκε τρέιλερ για αυτόν τον τίτλο.",
   "On digital {date}": "Ψηφιακά από {date}",
@@ -6111,6 +6120,8 @@ const Map<String, String> kEl = {
   "Same episode":
       "Ίδιο επεισόδιο",
   // Movies / TV Shows: their own search (2026-12-12).
+  'Show results in a grid': 'Εμφάνιση αποτελεσμάτων σε πλέγμα',
+  'Show results in rows': 'Εμφάνιση αποτελεσμάτων σε σειρές',
   "Search Movies":
       "Αναζήτηση ταινιών",
   "Search TV Shows":
@@ -6155,6 +6166,1055 @@ const Map<String, String> kEl = {
       "Αυτή η συσκευή δεν έχει σελίδα για να επιτρέψει την εμφάνιση πάνω από άλλες εφαρμογές, οπότε το PiP δεν μπορεί να λειτουργήσει.",
   "VesperTV PiP":
       "VesperTV PiP",
+  "Voice typing didn't work. Try again, or type.":
+      "Η φωνητική πληκτρολόγηση δεν λειτούργησε. Δοκιμάστε ξανά ή πληκτρολογήστε.",
+  "VesperTV's keyboard types with the remote: letters, numbers and symbols, and its microphone key types what you say. You can change it in Settings > Advanced > Device fixes.":
+      "Το πληκτρολόγιο του VesperTV γράφει με το τηλεχειριστήριο: γράμματα, αριθμούς και σύμβολα, και το πλήκτρο μικροφώνου του γράφει ό,τι λέτε. Μπορείτε να το αλλάξετε στις Ρυθμίσεις > Για προχωρημένους > Διορθώσεις συσκευής.",
+  "Letters, numbers, symbols, and a microphone key where the box can type by voice":
+      "Γράμματα, αριθμοί, σύμβολα και πλήκτρο μικροφώνου, αν η συσκευή υποστηρίζει φωνητική πληκτρολόγηση",
+  "Letters, numbers and symbols. Fire TV gives apps no voice typing: for the remote's microphone, keep the TV keyboard":
+      "Γράμματα, αριθμοί και σύμβολα. Το Fire TV δεν δίνει φωνητική πληκτρολόγηση στις εφαρμογές: για το μικρόφωνο του τηλεχειριστηρίου, κρατήστε το πληκτρολόγιο της τηλεόρασης",
+  // Frost theme (2026-12-14).
+  "Frost theme": "Θέμα παγωμένου γυαλιού",
+  "Frosted glass panels over a soft glow in your theme colours, or over your Home wallpaper. Just for this profile.":
+      "Πάνελ από θαμπό γυαλί πάνω σε μια απαλή λάμψη στα χρώματα του θέματός σας ή πάνω στην ταπετσαρία της αρχικής. Μόνο για αυτό το προφίλ.",
+  "Remote: {phone}":
+      "Τηλεχειριστήριο: {phone}",
+  "Allow {phone} to control VesperTV on this TV?":
+      "Να επιτραπεί στο {phone} να χειρίζεται το VesperTV σε αυτή την τηλεόραση;",
+  "Connecting to {tv}…":
+      "Σύνδεση με {tv}…",
+  "{tv} didn't allow this phone":
+      "Το {tv} δεν επέτρεψε αυτό το τηλέφωνο",
+  "{tv} is asking about another phone. Try again.":
+      "Το {tv} ρωτά ήδη για άλλο τηλέφωνο. Δοκιμάστε ξανά.",
+  "Pick a profile on {tv} first":
+      "Επιλέξτε πρώτα ένα προφίλ στο {tv}",
+  "Turn on Play on TV on {tv}":
+      "Ενεργοποιήστε την «Αναπαραγωγή στην τηλεόραση» στο {tv}",
+  "Not on the same Wi-Fi as {tv}":
+      "Δεν είναι στο ίδιο Wi-Fi με το {tv}",
+  "Add to Home screen":
+      "Προσθήκη στην αρχική οθόνη",
+  "This phone's home screen doesn't take shortcuts":
+      "Η αρχική οθόνη αυτού του τηλεφώνου δεν δέχεται συντομεύσεις",
+  "Choose a TV":
+      "Επιλογή τηλεόρασης",
+  "No TV found on this Wi-Fi. Open VesperTV on your TV.":
+      "Δεν βρέθηκε τηλεόραση σε αυτό το Wi-Fi. Ανοίξτε το VesperTV στην τηλεόρασή σας.",
+  "Sections":
+      "Ενότητες",
+  "Edit order":
+      "Αλλαγή σειράς",
+  "Options":
+      "Επιλογές",
+  "Recall":
+      "Πρόσφατα",
+  "Round trip":
+      "Μετ' επιστροφής",
+  "Press to TV":
+      "Πάτημα → TV",
+  "Keep at least two tabs":
+      "Κρατήστε τουλάχιστον δύο καρτέλες",
+  "The same order as the tabs on the TV. Drag a tab under \"In More\" to put it in More.":
+      "Η ίδια σειρά με τις καρτέλες της τηλεόρασης. Σύρετε μια καρτέλα κάτω από το «Στο Περισσότερα» για να μπει στο Περισσότερα.",
+  "In More":
+      "Στο Περισσότερα",
+  "Nothing is playing on the TV":
+      "Δεν παίζει τίποτα στην τηλεόραση",
+  "Arrows and OK":
+      "Βέλη και OK",
+  "Type for the TV":
+      "Πληκτρολόγηση για την τηλεόραση",
+  "Typing on the TV":
+      "Πληκτρολόγηση στην τηλεόραση",
+  "Drive VesperTV on your TV from this phone":
+      "Χειριστείτε το VesperTV στην τηλεόρασή σας από αυτό το τηλέφωνο",
+  "Enter the TV's address":
+      "Εισαγωγή διεύθυνσης τηλεόρασης",
+  "Full screen on the TV":
+      "Πλήρης οθόνη στην τηλεόραση",
+  "Add this page to your Home screen to keep the remote one tap away.":
+      "Προσθέστε αυτή τη σελίδα στην αρχική οθόνη για να έχετε το τηλεχειριστήριο με ένα άγγιγμα.",
+  "Can't reach the TV. Is VesperTV open on it? If its address changed, scan its QR code again.":
+      "Δεν είναι δυνατή η σύνδεση με την τηλεόραση. Είναι ανοιχτό το VesperTV; Αν άλλαξε η διεύθυνσή της, σαρώστε ξανά τον κωδικό QR.",
+  "Scan the QR code on your TV: Settings > Backup & devices > Vesper Remote.":
+      "Σαρώστε τον κωδικό QR στην τηλεόρασή σας: Ρυθμίσεις > Αντίγραφα και συσκευές > Vesper Remote.",
+  "This TV no longer knows this phone. Scan the QR code on the TV again.":
+      "Αυτή η τηλεόραση δεν αναγνωρίζει πια αυτό το τηλέφωνο. Σαρώστε ξανά τον κωδικό QR στην τηλεόραση.",
+  "This is another TV. Scan the QR code on the TV you want to use.":
+      "Αυτή είναι άλλη τηλεόραση. Σαρώστε τον κωδικό QR στην τηλεόραση που θέλετε να χρησιμοποιήσετε.",
+  "Vesper Remote uses the Play on TV switch, which is off on this TV.":
+      "Το Vesper Remote χρησιμοποιεί τον διακόπτη Αναπαραγωγή στην τηλεόραση, που είναι κλειστός σε αυτή την τηλεόραση.",
+  "Turn on Play on TV":
+      "Ενεργοποίηση: Αναπαραγωγή στην τηλεόραση",
+  "Connect this TV to Wi-Fi to use Vesper Remote.":
+      "Συνδέστε αυτή την τηλεόραση στο Wi-Fi για να χρησιμοποιήσετε το Vesper Remote.",
+  "Scan with your phone's camera: it becomes this TV's remote, no app needed.":
+      "Σαρώστε με την κάμερα του τηλεφώνου σας: γίνεται το τηλεχειριστήριο αυτής της τηλεόρασης, χωρίς εφαρμογή.",
+  "Your phone and this TV on the same Wi-Fi. Add the page to the phone's Home screen to keep it.":
+      "Το τηλέφωνο και αυτή η τηλεόραση στο ίδιο Wi-Fi. Προσθέστε τη σελίδα στην αρχική οθόνη του τηλεφώνου για να την κρατήσετε.",
+  "Vesper Remote uses the Play on TV switch, which is off on this computer.":
+      "Το Vesper Remote χρησιμοποιεί τον διακόπτη Αναπαραγωγή στην τηλεόραση, που είναι κλειστός σε αυτόν τον υπολογιστή.",
+  "Connect this computer to your home network to use Vesper Remote.":
+      "Συνδέστε αυτόν τον υπολογιστή στο οικιακό σας δίκτυο για να χρησιμοποιήσετε το Vesper Remote.",
+  "Scan with your phone's camera: it becomes this computer's remote, no app needed.":
+      "Σαρώστε με την κάμερα του τηλεφώνου σας: γίνεται το τηλεχειριστήριο αυτού του υπολογιστή, χωρίς εφαρμογή.",
+  "Your phone and this computer on the same home network. Add the page to the phone's Home screen to keep it.":
+      "Το τηλέφωνο και αυτός ο υπολογιστής στο ίδιο οικιακό δίκτυο. Προσθέστε τη σελίδα στην αρχική οθόνη του τηλεφώνου για να την κρατήσετε.",
+  "Windows may ask the first time: allow VesperTV on private networks.":
+      "Τα Windows μπορεί να ρωτήσουν την πρώτη φορά: επιτρέψτε το VesperTV σε ιδιωτικά δίκτυα.",
+  "Each code is new: every phone keeps its own. Play on TV > Forget allowed phones removes them.":
+      "Κάθε κωδικός είναι νέος: κάθε τηλέφωνο κρατά τον δικό του. Αναπαραγωγή στην τηλεόραση > Ξεχάστε τα επιτρεπόμενα κινητά τους αφαιρεί.",
+  "Your phone as the remote: scan a code, no app needed":
+      "Το τηλέφωνό σας ως τηλεχειριστήριο: σαρώστε έναν κωδικό, χωρίς εφαρμογή",
+  // Setup through a phone (General).
+  "A PIN for the TV (4 digits): it keeps the kids profile closed":
+      "Ένας κωδικός PIN για την τηλεόραση (4 ψηφία): κρατά κλειστό το παιδικό προφίλ",
+  "A child watches too: add a kids profile":
+      "Βλέπει και ένα παιδί: προσθέστε παιδικό προφίλ",
+  "Add a playlist first.":
+      "Προσθέστε πρώτα μια λίστα.",
+  "Add the playlist":
+      "Προσθήκη της λίστας",
+  "All set!":
+      "Όλα έτοιμα!",
+  "Basic or Advanced":
+      "Βασική ή Προχωρημένη",
+  "Checking the playlist…":
+      "Έλεγχος της λίστας…",
+  "Checking with your provider…":
+      "Έλεγχος με τον πάροχό σας…",
+  "Connect this TV to Wi-Fi first.":
+      "Συνδέστε πρώτα αυτή την τηλεόραση στο Wi-Fi.",
+  "Done with groups":
+      "Τέλος με τις ομάδες",
+  "EPG (XMLTV) URL (optional)":
+      "URL EPG (XMLTV) (προαιρετικό)",
+  "Each choice shows on the TV at once.":
+      "Κάθε επιλογή εμφανίζεται αμέσως στην τηλεόραση.",
+  "Enjoy VesperTV. Everything is in Settings on the TV.":
+      "Καλή διασκέδαση με το VesperTV. Όλα βρίσκονται στις Ρυθμίσεις της τηλεόρασης.",
+  "Finish":
+      "Τέλος",
+  "Finish closes the setup on the TV. Everything stays in Settings there.":
+      "Το Τέλος κλείνει τη ρύθμιση στην τηλεόραση. Όλα μένουν στις Ρυθμίσεις.",
+  "Hide the groups you never watch: a shorter guide, faster on small boxes. Nothing is deleted.":
+      "Κρύψτε τις ομάδες που δεν βλέπετε ποτέ: πιο σύντομος οδηγός, πιο γρήγορος σε μικρά box. Δεν διαγράφεται τίποτα.",
+  "It opens in a new tab. Come back to this one when you are done.":
+      "Ανοίγει σε νέα καρτέλα. Επιστρέψτε σε αυτήν όταν τελειώσετε.",
+  "M3U playlist URL":
+      "URL λίστας M3U",
+  "Open the groups page":
+      "Άνοιγμα της σελίδας ομάδων",
+  "Pick at least one league.":
+      "Επιλέξτε τουλάχιστον ένα πρωτάθλημα.",
+  "Scan the QR code on the TV: its setup walkthrough > Set up through my phone.":
+      "Σαρώστε τον κωδικό QR στην τηλεόραση: ο οδηγός ρύθμισής της > Ρύθμιση μέσω του κινητού μου.",
+  "Scan with your phone's camera, on the same Wi-Fi. The whole setup is on the phone, and each step happens here at once.":
+      "Σαρώστε με την κάμερα του κινητού σας, στο ίδιο Wi-Fi. Όλη η ρύθμιση γίνεται στο κινητό και κάθε βήμα εφαρμόζεται εδώ αμέσως.",
+  "Set up through my phone":
+      "Ρύθμιση μέσω του κινητού μου",
+  "Set up through your phone":
+      "Ρύθμιση μέσω του κινητού σας",
+  "Setup through your phone uses the Play on TV switch, which is off on this device.":
+      "Η ρύθμιση μέσω του κινητού σας χρησιμοποιεί τον διακόπτη Αναπαραγωγή στην τηλεόραση, που είναι απενεργοποιημένος σε αυτή τη συσκευή.",
+  "Something went wrong. Try again.":
+      "Κάτι πήγε στραβά. Δοκιμάστε ξανά.",
+  "The PIN is 4 digits.":
+      "Το PIN είναι 4 ψηφία.",
+  "The TV and this page change at once.":
+      "Η τηλεόραση και αυτή η σελίδα αλλάζουν ταυτόχρονα.",
+  "The TV did not answer. Try again.":
+      "Η τηλεόραση δεν απάντησε. Δοκιμάστε ξανά.",
+  "The TV's PIN":
+      "Το PIN της τηλεόρασης",
+  "The child's name":
+      "Το όνομα του παιδιού",
+  "The leagues you follow: live scores and the channel for each game.":
+      "Τα πρωταθλήματα που ακολουθείτε: ζωντανά σκορ και το κανάλι για κάθε αγώνα.",
+  "The setup is closed on {tv}. Pick Set up through my phone on its first setup page to go on.":
+      "Η ρύθμιση έχει κλείσει στο {tv}. Επιλέξτε Ρύθμιση μέσω του κινητού μου στην πρώτη της σελίδα ρύθμισης για να συνεχίσετε.",
+  "Type a name.":
+      "Πληκτρολογήστε ένα όνομα.",
+  "Use the remote instead":
+      "Χρήση του τηλεχειριστηρίου",
+  "What VesperTV shows when it starts.":
+      "Τι δείχνει το VesperTV όταν ξεκινά.",
+  "What the kids profile can watch is picked on the TV: Settings > Profiles.":
+      "Τι μπορεί να δει το παιδικό προφίλ επιλέγεται στην τηλεόραση: Ρυθμίσεις > Προφίλ.",
+  "What your provider gave you: an Xtream Codes login or an M3U link. VesperTV comes with no channels.":
+      "Αυτό που σας έδωσε ο πάροχός σας: σύνδεση Xtream Codes ή σύνδεσμος M3U. Το VesperTV δεν περιλαμβάνει κανάλια.",
+  "Your name":
+      "Το όνομά σας",
+  "Your phone":
+      "Το κινητό σας",
+  "skipped":
+      "παραλείφθηκε",
+  "{phone} is setting up this TV. Each step shows here.":
+      "Το {phone} ρυθμίζει αυτή την τηλεόραση. Κάθε βήμα εμφανίζεται εδώ.",
+  // News (lib/services/news/).
+  "Adds a News tab: headlines from public news feeds for your country and region (Settings > News).":
+      "Προσθέτει καρτέλα Ειδήσεις: τίτλοι από δημόσιες ροές ειδήσεων της χώρας και της περιοχής σας (Ρυθμίσεις > Ειδήσεις).",
+  "Adds a News tab: headlines, summaries and pictures from public news feeds (no full articles). OK on a story shows a code to read it on your phone and the live channels from your playlists that carry it.":
+      "Προσθέτει καρτέλα Ειδήσεις: τίτλοι, περιλήψεις και εικόνες από δημόσιες ροές (όχι ολόκληρα άρθρα). Το OK σε μια είδηση δείχνει κωδικό για να τη διαβάσετε στο τηλέφωνο και τα ζωντανά κανάλια των λιστών σας που τη μεταδίδουν.",
+  "Adds your state, province or region's local news. A region with no outlet of its own reads Google News for that place.":
+      "Προσθέτει τις τοπικές ειδήσεις της πολιτείας, επαρχίας ή περιοχής σας. Μια περιοχή χωρίς δικό της μέσο διαβάζει το Google News για εκείνο το μέρος.",
+  "BREAKING":
+      "ΕΚΤΑΚΤΟ",
+  "Breaking news":
+      "Έκτακτες ειδήσεις",
+  "Climate":
+      "Κλίμα",
+  "Economy":
+      "Οικονομία",
+  "Entertainment":
+      "Ψυχαγωγία",
+  "Gaming":
+      "Βιντεοπαιχνίδια",
+  "Headlines from public news feeds, by country and region.":
+      "Τίτλοι από δημόσιες ροές ειδήσεων, ανά χώρα και περιοχή.",
+  "Health":
+      "Υγεία",
+  "Play/Pause: read it or watch it live":
+      "Αναπαραγωγή/Παύση: διαβάστε την ή δείτε τη ζωντανά",
+  "National":
+      "Εθνικά",
+  "News tab":
+      "Καρτέλα Ειδήσεις",
+  "No channel for this story in your playlists.":
+      "Κανένα κανάλι για αυτή την είδηση στις λίστες σας.",
+  "No stories here right now.":
+      "Καμία είδηση εδώ αυτή τη στιγμή.",
+  "Not on a Kids profile":
+      "Όχι σε προφίλ Παιδιών",
+  "OK: read the story · Hold OK: hide this outlet · Outlets and region: Settings > News":
+      "OK: διαβάστε την είδηση · Παρατεταμένο OK: απόκρυψη αυτού του μέσου · Μέσα και περιοχή: Ρυθμίσεις > Ειδήσεις",
+  "Outlets":
+      "Μέσα",
+  "Politics":
+      "Πολιτική",
+  "Region":
+      "Περιοχή",
+  "Scan to read the whole story on your phone":
+      "Σαρώστε για να διαβάσετε όλη την είδηση στο τηλέφωνο",
+  "Science":
+      "Επιστήμη",
+  "Tech":
+      "Τεχνολογία",
+  "This device's country":
+      "Η χώρα αυτής της συσκευής",
+  "Top stories":
+      "Κύριες ειδήσεις",
+  "Topics":
+      "Θέματα",
+  "Where":
+      "Πού",
+  "While VesperTV is open, a small pop-up at the top left when three or more of your outlets put the same story at the top within half an hour. It never takes the remote.":
+      "Όσο το VesperTV είναι ανοιχτό, ένα μικρό παράθυρο πάνω αριστερά όταν τρία ή περισσότερα από τα μέσα σας βάζουν την ίδια είδηση στην κορυφή μέσα σε μισή ώρα. Δεν παίρνει ποτέ το τηλεχειριστήριο.",
+  "Whole country":
+      "Όλη η χώρα",
+  "just now":
+      "μόλις τώρα",
+  "{n} h ago":
+      "πριν από {n} ώ",
+  "{n} min ago":
+      "πριν από {n} λεπ.",
+  "{outlet} hidden. Settings > News brings it back.":
+      "Το {outlet} κρύφτηκε. Ρυθμίσεις > Ειδήσεις το επαναφέρει.",
+  // The App Store subscription (lib/services/app_purchase.dart).
+  "VesperTV subscription":
+      "Συνδρομή VesperTV",
+  "Watch your own playlists, guide, Media Hub and Sports Trak on your iPhone, iPad and Apple TV.":
+      "Δείτε τις δικές σας λίστες, τον οδηγό, το Media Hub και το Sports Trak σε iPhone, iPad και Apple TV.",
+  "Loading prices…":
+      "Φόρτωση τιμών…",
+  "The App Store didn't answer. Check the network and try again.":
+      "Το App Store δεν απάντησε. Ελέγξτε το δίκτυο και δοκιμάστε ξανά.",
+  "Start the free trial":
+      "Έναρξη δωρεάν δοκιμής",
+  "{trial}, then {renewal}.":
+      "{trial}, μετά {renewal}.",
+  "Subscribe for {renewal}":
+      "Συνδρομή για {renewal}",
+  "Lifetime for {price}":
+      "Εφ' όρου ζωής για {price}",
+  "Lifetime: pay once, no renewals.":
+      "Εφ' όρου ζωής: μία πληρωμή, χωρίς ανανεώσεις.",
+  "Restore Purchases":
+      "Επαναφορά αγορών",
+  "Manage subscription":
+      "Διαχείριση συνδρομής",
+  "Terms of Use":
+      "Όροι χρήσης",
+  "Privacy Policy":
+      "Πολιτική απορρήτου",
+  "Thank you! Enjoy VesperTV.":
+      "Ευχαριστούμε! Απολαύστε το VesperTV.",
+  "Waiting for approval. VesperTV opens up once it is approved.":
+      "Αναμονή έγκρισης. Το VesperTV ανοίγει μόλις εγκριθεί.",
+  "Nothing to restore on this Apple Account.":
+      "Δεν υπάρχει τίποτα για επαναφορά σε αυτόν τον λογαριασμό Apple.",
+  "On Apple TV: Settings > Users and Accounts > your account > Subscriptions.":
+      "Στο Apple TV: Ρυθμίσεις > Χρήστες και λογαριασμοί > ο λογαριασμός σας > Συνδρομές.",
+  "Scan to read it on your phone":
+      "Σαρώστε για να το διαβάσετε στο τηλέφωνο",
+  "Payment is charged to your Apple Account. The subscription renews automatically unless it is cancelled at least 24 hours before the end of the period. Manage or cancel it in your Apple Account settings.":
+      "Η πληρωμή χρεώνεται στον λογαριασμό Apple σας. Η συνδρομή ανανεώνεται αυτόματα εκτός αν ακυρωθεί τουλάχιστον 24 ώρες πριν από το τέλος της περιόδου. Διαχειριστείτε ή ακυρώστε τη στις ρυθμίσεις του λογαριασμού Apple σας.",
+  "{n}-day free trial":
+      "Δωρεάν δοκιμή {n} ημερών",
+  "{n}-week free trial":
+      "Δωρεάν δοκιμή {n} εβδομάδων",
+  "{n}-month free trial":
+      "Δωρεάν δοκιμή {n} μηνών",
+  "{n}-year free trial":
+      "Δωρεάν δοκιμή {n} ετών",
+  "{price} a year":
+      "{price} τον χρόνο",
+  "{price} a month":
+      "{price} τον μήνα",
+  "{price} a week":
+      "{price} την εβδομάδα",
+  "Not subscribed":
+      "Χωρίς συνδρομή",
+  "Lifetime: thank you!":
+      "Εφ' όρου ζωής: ευχαριστούμε!",
+  "Subscribed":
+      "Με συνδρομή",
+  "Free trial until {date}":
+      "Δωρεάν δοκιμή έως {date}",
+  "Subscribed until {date}":
+      "Συνδρομή έως {date}",
+  "Videos play with the VesperTV subscription. Start the free trial with Subscription below, or later from Settings > Help.":
+      "Τα βίντεο παίζουν με τη συνδρομή VesperTV. Ξεκινήστε τη δωρεάν δοκιμή με το Συνδρομή παρακάτω, ή αργότερα από Ρυθμίσεις > Βοήθεια.",
+  "Subscription":
+      "Συνδρομή",
+  "Purchases are turned off on this device (Screen Time).":
+      "Οι αγορές είναι απενεργοποιημένες σε αυτή τη συσκευή (Χρόνος επί οθόνης).",
+  "Open Settings > your name > Subscriptions.":
+      "Ανοίξτε Ρυθμίσεις > το όνομά σας > Συνδρομές.",
+  "Regions in {country}":
+      "Περιοχές: {country}",
+  "Adds this state, province or region's local news. Pick as many as you like. A region with no outlet of its own reads Google News for that place.":
+      "Προσθέτει τις τοπικές ειδήσεις αυτής της πολιτείας, επαρχίας ή περιοχής. Επιλέξτε όσες θέλετε. Μια περιοχή χωρίς δικό της μέσο διαβάζει το Google News για εκείνο το μέρος.",
+  "Regions in other countries":
+      "Περιοχές άλλων χωρών",
+  "Add a region from another country":
+      "Προσθήκη περιοχής άλλης χώρας",
+  "For a region across a border: its local news joins your feed, your country stays the main one.":
+      "Για μια περιοχή πέρα από τα σύνορα: οι τοπικές της ειδήσεις προστίθενται, η χώρα σας μένει η κύρια.",
+  "Read the full story":
+      "Διαβάστε όλη την είδηση",
+  "This story can't be shown here, scan to read it on your phone.":
+      "Αυτή η είδηση δεν μπορεί να εμφανιστεί εδώ, σαρώστε για να τη διαβάσετε στο τηλέφωνο.",
+  "Read on {outlet}":
+      "Διαβάστε στο {outlet}",
+  "PiP window style":
+      "Στυλ παραθύρου PiP",
+  "How the player's PiP plays over other apps. Automatic: VesperTV's own window when the box allows Display over other apps, else Android's picture in picture. Google TV's home screen hides VesperTV's window: pick Android's picture in picture there.":
+      "Πώς παίζει το PiP του προγράμματος αναπαραγωγής πάνω από άλλες εφαρμογές. Αυτόματο: το παράθυρο του VesperTV όταν η συσκευή επιτρέπει την Εμφάνιση πάνω από άλλες εφαρμογές, αλλιώς το picture-in-picture του Android. Η αρχική οθόνη του Google TV κρύβει το παράθυρο του VesperTV: εκεί επιλέξτε το picture-in-picture του Android.",
+  "VesperTV's window":
+      "Το παράθυρο του VesperTV",
+  "Android's picture in picture":
+      "Το picture-in-picture του Android",
+  "This box doesn't offer it":
+      "Αυτή η συσκευή δεν το προσφέρει",
+  "On this box: {style}.":
+      "Σε αυτή τη συσκευή: {style}.",
+  "No PiP":
+      "Χωρίς PiP",
+  "Profiles on this device":
+      "Προφίλ σε αυτή τη συσκευή",
+  "The profile in use stays on this device. Switch to another one first.":
+      "Το προφίλ σε χρήση μένει σε αυτή τη συσκευή. Αλλάξτε πρώτα σε άλλο.",
+  "At least one profile stays on this device.":
+      "Τουλάχιστον ένα προφίλ μένει σε αυτή τη συσκευή.",
+  "Choose the profiles this device offers in \"Who is watching?\" and on Home. The others stay in the sync: their favourites and watch history keep syncing, and they can be shown here again at any time. A profile made on another device shows here from the next start.":
+      "Επιλέξτε τα προφίλ που προσφέρει αυτή η συσκευή στο «Ποιος βλέπει;» και στην Αρχική. Τα άλλα μένουν στον συγχρονισμό: τα αγαπημένα και το ιστορικό τους συνεχίζουν να συγχρονίζονται και μπορούν να εμφανιστούν ξανά εδώ οποτεδήποτε. Ένα προφίλ που δημιουργήθηκε σε άλλη συσκευή εμφανίζεται εδώ στην επόμενη εκκίνηση.",
+  "Not on this device":
+      "Όχι σε αυτή τη συσκευή",
+  "Show here":
+      "Εμφάνιση εδώ",
+  "It is deleted on every device in sync, also where it is not shown.":
+      "Διαγράφεται σε όλες τις συγχρονισμένες συσκευές, ακόμη κι όπου δεν εμφανίζεται.",
+  "Show \"{name}\" on this device?":
+      "Εμφάνιση του «{name}» σε αυτή τη συσκευή;",
+  "This profile is not on this device. Show it here to switch to it.":
+      "Αυτό το προφίλ δεν είναι σε αυτή τη συσκευή. Εμφανίστε το εδώ για να αλλάξετε σε αυτό.",
+  "Show on this device":
+      "Εμφάνιση σε αυτή τη συσκευή",
+  "The profile in use stays on this device.":
+      "Το προφίλ σε χρήση μένει σε αυτή τη συσκευή.",
+  "Off: not in \"Who is watching?\" or on Home here. It keeps syncing.":
+      "Ανενεργό: όχι στο «Ποιος βλέπει;» ούτε στην Αρχική εδώ. Συνεχίζει να συγχρονίζεται.",
+  "Read it":
+      "Ανάγνωση φωναχτά",
+  "Stop reading":
+      "Διακοπή ανάγνωσης",
+  "Volume up":
+      "Αύξηση έντασης",
+  "Volume down":
+      "Μείωση έντασης",
+  "Muted":
+      "Σίγαση",
+  'Box volume':
+      "Ένταση της συσκευής",
+  'VesperTV volume':
+      "Ένταση του VesperTV",
+  "VesperTV's volume: {n}%":
+      "Ένταση του VesperTV: {n}%",
+  "VesperTV's sound is off":
+      "Ο ήχος του VesperTV είναι κλειστός",
+  'Show on its own row': 'Εμφάνιση σε δική της σειρά',
+  'Its games of the next 7 days in {tab}, every competition':
+      'Οι αγώνες της τις επόμενες 7 ημέρες στο {tab}, σε όλες τις διοργανώσεις',
+  'Touch pad': 'Επιφάνεια αφής',
+  'D-pad': 'Πλήκτρα κατεύθυνσης',
+  'Swipe to move, tap for OK': 'Σύρετε για κίνηση, πατήστε για OK',
+  "This channel's protection (DRM) couldn't be opened on this device, so its picture can't play. Check that your playlist's keys for it are current; if another app plays it here, please report it with a photo of the technical details below.":
+      "Η προστασία (DRM) αυτού του καναλιού δεν μπόρεσε να ανοίξει σε αυτή τη συσκευή, οπότε η εικόνα του δεν μπορεί να παιχτεί. Ελέγξτε ότι τα κλειδιά της λίστας σας για αυτό είναι ενημερωμένα· αν άλλη εφαρμογή το παίζει εδώ, αναφέρετέ το με μια φωτογραφία των τεχνικών λεπτομερειών παρακάτω.",
+  'This event starts at {time}.': 'Αυτή η εκδήλωση ξεκινά στις {time}.',
+  'This event starts tomorrow at {time}.': 'Αυτή η εκδήλωση ξεκινά αύριο στις {time}.',
+  'This event starts on {date} at {time}.': 'Αυτή η εκδήλωση ξεκινά {date} στις {time}.',
+  // Update content at a set time (ContentUpdateTime).
+  'Update content at a set time': 'Ενημέρωση σε συγκεκριμένη ώρα',
+  'Every playlist and the guide update at this time each day, on every device of your sync (a few minutes apart). Off: only on the schedule above.': 'Κάθε λίστα και ο οδηγός ενημερώνονται αυτή την ώρα κάθε μέρα, σε όλες τις συσκευές του συγχρονισμού σας (με λίγα λεπτά διαφορά). Ανενεργό: μόνο με το παραπάνω πρόγραμμα.',
+  'No set time': 'Χωρίς συγκεκριμένη ώρα',
+  // Sync: what each device syncs, the mother ship.
+  "Its profiles show here once it has synced with this version of VesperTV.": "Τα προφίλ της εμφανίζονται εδώ μόλις συγχρονιστεί με αυτή την έκδοση του VesperTV.",
+  "Your playlists, their guides, channel links and content updates.": "Οι λίστες σας, οι οδηγοί τους, οι συνδέσεις καναλιών και οι ενημερώσεις περιεχομένου.",
+  "Favourites & groups": "Αγαπημένα και ομάδες",
+  "Favourites, hidden and own groups, group colours and channel order.": "Αγαπημένα, κρυφές και δικές σας ομάδες, χρώματα ομάδων και σειρά καναλιών.",
+  "Where you stopped, Continue Watching, the watch list and recent searches.": "Πού σταματήσατε, Συνέχεια παρακολούθησης, η λίστα παρακολούθησης και οι πρόσφατες αναζητήσεις.",
+  "The look, tabs, Home rows, the guide and every setting not listed here.": "Η εμφάνιση, οι καρτέλες, οι σειρές της Αρχικής, ο οδηγός και κάθε ρύθμιση που δεν αναφέρεται εδώ.",
+  "Audio and subtitle choices, the player, Multiview and startup.": "Επιλογές ήχου και υποτίτλων, η αναπαραγωγή, το Multiview και η εκκίνηση.",
+  "Media Hub sources, rows and favourites, and your TMDB key.": "Πηγές, σειρές και αγαπημένα του Media Hub, και το κλειδί TMDB σας.",
+  "Leagues, My Teams, channel picks and alerts.": "Πρωταθλήματα, Οι ομάδες μου, επιλογές καναλιών και ειδοποιήσεις.",
+  "Your music library and V-Musik settings.": "Η μουσική σας βιβλιοθήκη και οι ρυθμίσεις του V-Musik.",
+  "Locked by the mother ship.": "Κλειδωμένο από το μητρικό σκάφος.",
+  "Locked by the mother ship ({name}).": "Κλειδωμένο από το μητρικό σκάφος ({name}).",
+  "Only the mother ship can change another device.": "Μόνο το μητρικό σκάφος μπορεί να αλλάξει άλλη συσκευή.",
+  "Sync {part} again": "Συγχρονισμός ξανά: {part}",
+  "This device's own {part} will be replaced by the synced one.": "Ό,τι έχει αυτή η συσκευή στο «{part}» θα αντικατασταθεί από τη συγχρονισμένη έκδοση.",
+  "The own {part} of {device} will be replaced by the synced one.": "Ό,τι έχει το {device} στο «{part}» θα αντικατασταθεί από τη συγχρονισμένη έκδοση.",
+  "At least one profile stays on {device}.": "Τουλάχιστον ένα προφίλ μένει στο {device}.",
+  "Make this the mother ship": "Κάντε το μητρικό σκάφος",
+  "The mother ship can change what every device syncs and lock it. Each device can still change its own unless it is locked.": "Το μητρικό σκάφος μπορεί να αλλάξει τι συγχρονίζει κάθε συσκευή και να το κλειδώσει. Κάθε συσκευή μπορεί ακόμα να αλλάξει τα δικά της, εκτός αν είναι κλειδωμένη.",
+  "What this device syncs": "Τι συγχρονίζει αυτή η συσκευή",
+  "What {device} syncs": "Τι συγχρονίζει το {device}",
+  "A part that is off keeps the device's own copy: it isn't sent to your other devices and their changes don't arrive there. Profiles, the parental PIN and sync itself always sync.": "Ένα μέρος που είναι ανενεργό κρατά το αντίγραφο της συσκευής: δεν στέλνεται στις άλλες συσκευές σας και οι αλλαγές τους δεν φτάνουν εκεί. Τα προφίλ, το PIN γονικού ελέγχου και ο ίδιος ο συγχρονισμός συγχρονίζονται πάντα.",
+  "This device is the mother ship": "Αυτή η συσκευή είναι το μητρικό σκάφος",
+  "Favourites, groups and history then only match playlists added the same way on each device.": "Τα αγαπημένα, οι ομάδες και το ιστορικό τότε ταιριάζουν μόνο με λίστες που προστέθηκαν με τον ίδιο τρόπο σε κάθε συσκευή.",
+  "Profiles on {device}": "Προφίλ στο {device}",
+  "Lock this device's choices": "Κλείδωμα των επιλογών αυτής της συσκευής",
+  "It can't change them itself.": "Δεν μπορεί να τις αλλάξει μόνη της.",
+  "Mother ship": "Μητρικό σκάφος",
+  "Keeps its own: {parts}": "Κρατά τα δικά της: {parts}",
+  // Settings > Sync, its own category (2026-12-17).
+  "Sync is off":
+      "Ο συγχρονισμός είναι ανενεργός",
+  "Sync is full":
+      "Ο συγχρονισμός είναι πλήρης",
+  "Syncing…":
+      "Συγχρονισμός…",
+  "The last sync didn't go through":
+      "Ο τελευταίος συγχρονισμός δεν ολοκληρώθηκε",
+  "Waiting for the internet":
+      "Αναμονή για σύνδεση στο διαδίκτυο",
+  "In sync · {time}":
+      "Συγχρονισμένο · {time}",
+  "Every device on this sync. Remove one you no longer use.":
+      "Όλες οι συσκευές αυτού του συγχρονισμού. Αφαιρέστε όποια δεν χρησιμοποιείτε πια.",
+  "Who uses VesperTV on this device?":
+      "Ποιος χρησιμοποιεί το VesperTV σε αυτή τη συσκευή;",
+  "Send this device's changes and get the others' now.":
+      "Στείλτε τώρα τις αλλαγές αυτής της συσκευής και λάβετε των άλλων.",
+  "Add a device":
+      "Προσθήκη συσκευής",
+  "Show a code to type or scan on the other device.":
+      "Εμφανίστε έναν κωδικό για πληκτρολόγηση ή σάρωση στην άλλη συσκευή.",
+  "What this device syncs and which profiles it shows.":
+      "Τι συγχρονίζει αυτή η συσκευή και ποια προφίλ εμφανίζει.",
+  "Where the sync is stored, the recovery code, reset and stop.":
+      "Πού αποθηκεύεται ο συγχρονισμός, ο κωδικός ανάκτησης, επαναφορά και διακοπή.",
+  "Answer one question to start syncing.":
+      "Απαντήστε σε μία ερώτηση για να ξεκινήσει ο συγχρονισμός.",
+  "Just me":
+      "Μόνο εγώ",
+  "Only you use VesperTV here. Your setup follows you to your other devices.":
+      "Μόνο εσείς χρησιμοποιείτε το VesperTV εδώ. Οι ρυθμίσεις σας σας ακολουθούν στις άλλες συσκευές σας.",
+  "My household":
+      "Το νοικοκυριό μου",
+  "Several people use VesperTV here. Everyone's profiles follow to your other devices.":
+      "Πολλά άτομα χρησιμοποιούν το VesperTV εδώ. Τα προφίλ όλων πηγαίνουν στις άλλες συσκευές σας.",
+  "Turn off a part this device keeps to itself.":
+      "Απενεργοποιήστε ένα μέρος που αυτή η συσκευή κρατά για τον εαυτό της.",
+  "Which profiles this device shows.":
+      "Ποια προφίλ εμφανίζει αυτή η συσκευή.",
+  "Where the sync is stored":
+      "Πού αποθηκεύεται ο συγχρονισμός",
+  "The way back in if you lose all your devices. Keep it somewhere safe.":
+      "Ο τρόπος επιστροφής αν χάσετε όλες τις συσκευές σας. Φυλάξτε τον σε ασφαλές μέρος.",
+  "Every other device stops syncing until you add it again.":
+      "Όλες οι άλλες συσκευές σταματούν τον συγχρονισμό μέχρι να τις προσθέσετε ξανά.",
+  "I have a code from another device":
+      "Έχω κωδικό από άλλη συσκευή",
+  "Another device already syncs: join it with its code.":
+      "Μια άλλη συσκευή συγχρονίζεται ήδη: συνδεθείτε με τον κωδικό της.",
+  "On the other device, open Settings > Sync > I have a code from another device.":
+      "Στην άλλη συσκευή, ανοίξτε Ρυθμίσεις > Συγχρονισμός > Έχω κωδικό από άλλη συσκευή.",
+  "This code works for one device, once. Create a new code to add another device.":
+      "Αυτός ο κωδικός ισχύει για μία συσκευή, μία φορά. Δημιουργήστε νέο κωδικό για να προσθέσετε άλλη συσκευή.",
+  "Sync is on. Your recovery code is in Settings > Sync > Advanced.":
+      "Ο συγχρονισμός είναι ενεργός. Ο κωδικός ανάκτησης βρίσκεται στις Ρυθμίσεις > Συγχρονισμός > Για προχωρημένους.",
+  "This device can change what every device syncs.":
+      "Αυτή η συσκευή μπορεί να αλλάξει τι συγχρονίζει κάθε συσκευή.",
+  "Keep your playlists, favourites, settings and where you stopped the same on every device. No account needed.":
+      "Κρατήστε τις λίστες, τα αγαπημένα, τις ρυθμίσεις και το σημείο όπου σταματήσατε ίδια σε κάθε συσκευή. Χωρίς λογαριασμό.",
+  "Press OK to sync now.":
+      "Πατήστε OK για συγχρονισμό τώρα.",
+  "Both devices stay up to date. On the other device: Settings > Sync > Add a device, then enter its code here.":
+      "Και οι δύο συσκευές μένουν ενημερωμένες. Στην άλλη συσκευή: Ρυθμίσεις > Συγχρονισμός > Προσθήκη συσκευής και μετά πληκτρολογήστε τον κωδικό εδώ.",
+  "Sync keeps your playlists, favourites, settings and where you stopped the same on every device you link. Add one later with its code in Settings > Sync.":
+      "Ο συγχρονισμός κρατά τις λίστες, τα αγαπημένα, τις ρυθμίσεις και το σημείο όπου σταματήσατε ίδια σε κάθε συνδεδεμένη συσκευή. Προσθέστε μία αργότερα με τον κωδικό της στις Ρυθμίσεις > Συγχρονισμός.",
+  // Settings > Sync > Profiles (2026-12-17).
+  "a device":
+      "μια συσκευή",
+  "Update VesperTV on {names} first":
+      "Ενημερώστε πρώτα το VesperTV σε: {names}",
+  "Syncs with the household":
+      "Συγχρονίζεται με το νοικοκυριό",
+  "Its own sync · not synced yet on this device":
+      "Δικός του συγχρονισμός · δεν έχει συγχρονιστεί ακόμα σε αυτή τη συσκευή",
+  "Its own sync · {time}":
+      "Δικός του συγχρονισμός · {time}",
+  "Its own sync":
+      "Δικός του συγχρονισμός",
+  "Its own sync · on 1 device":
+      "Δικός του συγχρονισμός · σε 1 συσκευή",
+  "Its own sync · on {n} devices":
+      "Δικός του συγχρονισμός · σε {n} συσκευές",
+  "Each person's favourites, history and look, and the devices they use.":
+      "Τα αγαπημένα, το ιστορικό και η εμφάνιση κάθε ατόμου, και οι συσκευές που χρησιμοποιεί.",
+  "Sync {name} with the household again":
+      "Συγχρονισμός του {name} ξανά με το νοικοκυριό",
+  "{name}'s favourites, history and look go back into the household's sync. Their own sync ends on every device.":
+      "Τα αγαπημένα, το ιστορικό και η εμφάνιση του {name} επιστρέφουν στον συγχρονισμό του νοικοκυριού. Ο δικός του συγχρονισμός τελειώνει σε κάθε συσκευή.",
+  "Give {name} their own sync":
+      "Δώστε στο {name} δικό του συγχρονισμό",
+  "{name}'s favourites, history and look will sync on their own. {name}'s devices join it by themselves.":
+      "Τα αγαπημένα, το ιστορικό και η εμφάνιση του {name} θα συγχρονίζονται χωριστά. Οι συσκευές του {name} συνδέονται μόνες τους.",
+  "The devices {name} uses, and what each one syncs for them.":
+      "Οι συσκευές που χρησιμοποιεί το {name} και τι συγχρονίζει η καθεμία γι' αυτό.",
+  "Their settings go back into the household's sync.":
+      "Οι ρυθμίσεις του επιστρέφουν στον συγχρονισμό του νοικοκυριού.",
+  "Their favourites, history and look sync on their own.":
+      "Τα αγαπημένα, το ιστορικό και η εμφάνισή του συγχρονίζονται χωριστά.",
+  "{name}'s devices":
+      "Συσκευές του {name}",
+  "The devices that show {name}. OK on one: what it syncs for {name}.":
+      "Οι συσκευές που εμφανίζουν το {name}. OK σε μία: τι συγχρονίζει για το {name}.",
+  "this device":
+      "αυτή τη συσκευή",
+  "Off for everyone on this device":
+      "Ανενεργό για όλους σε αυτή τη συσκευή",
+  "Change this on that device, or from the mother ship":
+      "Αλλάξτε το σε εκείνη τη συσκευή ή από το μητρικό σκάφος",
+  "{name}'s own {part} on {device} will be replaced by the synced one.":
+      "Το δικό του {part} του {name} σε {device} θα αντικατασταθεί από το συγχρονισμένο.",
+  "Remove {name} from this device":
+      "Αφαίρεση του {name} από αυτή τη συσκευή",
+  "Remove {name} from {device}":
+      "Αφαίρεση του {name} από {device}",
+  "{name} no longer shows on {device}. Their settings stay in the sync and on their other devices.":
+      "Το {name} δεν εμφανίζεται πια σε {device}. Οι ρυθμίσεις του μένουν στον συγχρονισμό και στις άλλες συσκευές του.",
+  "{name} on {device}":
+      "{name} σε {device}",
+  "A part that is off keeps {name}'s own copy on {device}: it isn't sent to {name}'s other devices and their changes don't arrive there.":
+      "Ένα μέρος που είναι ανενεργό κρατά το δικό αντίγραφο του {name} σε {device}: δεν στέλνεται στις άλλες συσκευές του {name} και οι αλλαγές τους δεν φτάνουν εκεί.",
+  // Settings > Sync > Profiles: sharing (2026-12-17).
+  "Shared profile":
+      "Κοινόχρηστο προφίλ",
+  "Shared from another home":
+      "Κοινοποιήθηκε από άλλο σπίτι",
+  "Change {name}'s key":
+      "Αλλαγή κλειδιού του {name}",
+  "Every TV {name} was shared to stops getting {name}'s favourites and history. {name}'s own devices keep working.":
+      "Κάθε τηλεόραση στην οποία κοινοποιήθηκε το {name} σταματά να λαμβάνει τα αγαπημένα και το ιστορικό του {name}. Οι συσκευές του {name} συνεχίζουν να λειτουργούν.",
+  "Remove from this TV":
+      "Αφαίρεση από αυτή την τηλεόραση",
+  "{name} leaves this TV. Nothing changes in {name}'s own home.":
+      "Το {name} φεύγει από αυτή την τηλεόραση. Τίποτα δεν αλλάζει στο σπίτι του {name}.",
+  "Its settings here go with it. Nothing changes in its own home.":
+      "Οι ρυθμίσεις του εδώ φεύγουν μαζί του. Τίποτα δεν αλλάζει στο σπίτι του.",
+  "Share on another TV":
+      "Κοινοποίηση σε άλλη τηλεόραση",
+  "Show a code for a TV in another home: only {name} goes there.":
+      "Εμφανίστε έναν κωδικό για τηλεόραση άλλου σπιτιού: μόνο το {name} πηγαίνει εκεί.",
+  "Stops sharing with every other home's TV at once.":
+      "Σταματά αμέσως την κοινοποίηση σε τηλεοράσεις άλλων σπιτιών.",
+  "Remove {name} from that TV":
+      "Αφαίρεση του {name} από εκείνη την τηλεόραση",
+  "That TV stops getting {name}'s favourites and history. Sharing again needs a new code.":
+      "Εκείνη η τηλεόραση σταματά να λαμβάνει τα αγαπημένα και το ιστορικό του {name}. Για νέα κοινοποίηση χρειάζεται νέος κωδικός.",
+  "Shared to another home":
+      "Κοινοποιήθηκε σε άλλο σπίτι",
+  "Add a profile from another home":
+      "Προσθήκη προφίλ από άλλο σπίτι",
+  "Someone shared their profile with this TV: type its code.":
+      "Κάποιος κοινοποίησε το προφίλ του σε αυτή την τηλεόραση: πληκτρολογήστε τον κωδικό.",
+  "On the other TV: Settings > Sync > Add a profile from another home, then type this code.":
+      "Στην άλλη τηλεόραση: Ρυθμίσεις > Συγχρονισμός > Προσθήκη προφίλ από άλλο σπίτι και μετά πληκτρολογήστε αυτόν τον κωδικό.",
+  "Switch to {name}":
+      "Αλλαγή σε {name}",
+  "{name} is on this TV now.":
+      "Το {name} είναι τώρα σε αυτή την τηλεόραση.",
+  "That profile is already on {max} devices. Remove it from one of them first.":
+      "Αυτό το προφίλ είναι ήδη σε {max} συσκευές. Αφαιρέστε το πρώτα από μία.",
+  "Your sync is at its limit of {max} devices. Remove one in Devices to make room.":
+      "Ο συγχρονισμός σας έφτασε στο όριο των {max} συσκευών. Αφαιρέστε μία στις Συσκευές για να κάνετε χώρο.",
+  "That code is wrong or has expired. Ask for a new one on the other TV.":
+      "Ο κωδικός είναι λάθος ή έχει λήξει. Ζητήστε νέο στην άλλη τηλεόραση.",
+  "Add the profile":
+      "Προσθήκη του προφίλ",
+  // Settings > Sync > Profiles: Kids PIN and guardians (2026-12-17).
+  "Remove {name}'s PIN":
+      "Αφαίρεση του PIN του {name}",
+  "Leaving {name} then asks this home's PIN only.":
+      "Η έξοδος από το {name} θα ζητά τότε μόνο το PIN αυτού του σπιτιού.",
+  "Give {name} a PIN first: that home doesn't know yours.":
+      "Δώστε πρώτα PIN στο {name}: εκείνο το σπίτι δεν ξέρει το δικό σας.",
+  "Change {name}'s PIN":
+      "Αλλαγή PIN του {name}",
+  "Give {name} their own PIN":
+      "Δώστε στο {name} δικό του PIN",
+  "Asked when leaving {name}, on every TV. This home's PIN works too.":
+      "Ζητείται κατά την έξοδο από το {name}, σε κάθε τηλεόραση. Λειτουργεί και το PIN αυτού του σπιτιού.",
+  "Guardians":
+      "Κηδεμόνες",
+  "a profile":
+      "ένα προφίλ",
+  "None yet":
+      "Κανένας ακόμα",
+  "Remove {name} as a guardian":
+      "Αφαίρεση του {name} από κηδεμόνα",
+  "{name} then needs the PIN to open {kid}'s page.":
+      "Το {name} θα χρειάζεται τότε το PIN για να ανοίξει τη σελίδα του {kid}.",
+  "A guardian can change what {name} may see, {name}'s PIN and key, on any TV, without the PIN.":
+      "Ένας κηδεμόνας μπορεί να αλλάξει τι βλέπει το {name}, το PIN και το κλειδί του {name}, σε κάθε τηλεόραση, χωρίς το PIN.",
+  "OK: remove":
+      "OK: αφαίρεση",
+  "Add a guardian":
+      "Προσθήκη κηδεμόνα",
+  "Who looks after {name}?":
+      "Ποιος φροντίζει το {name};",
+  // Settings > Sync > Profiles: an old device in the way (2026-12-17).
+  "Open Sync > Devices":
+      "Άνοιγμα Συγχρονισμός > Συσκευές",
+  // A playlist that belongs to one profile (2026-12-17).
+  "Everyone in this home":
+      "Όλοι σε αυτό το σπίτι",
+  "Just me ({name})":
+      "Μόνο εγώ ({name})",
+  "Belongs to":
+      "Ανήκει σε",
+  "Who is this playlist for?":
+      "Για ποιον είναι αυτή η λίστα;",
+  "A playlist for one person shows only on their profile, and goes with them to their other devices.":
+      "Μια λίστα για ένα άτομο εμφανίζεται μόνο στο προφίλ του και το ακολουθεί στις άλλες συσκευές του.",
+  // Sync words for a person alone (2026-12-17).
+  "Syncs with your devices":
+      "Συγχρονίζεται με τις συσκευές σας",
+  "Sync {name} with the others again":
+      "Συγχρονισμός του {name} ξανά με τα υπόλοιπα",
+  "{name}'s favourites, history and look go back into the main sync. Their own sync ends on every device.":
+      "Τα αγαπημένα, το ιστορικό και η εμφάνιση του {name} επιστρέφουν στον κύριο συγχρονισμό. Ο δικός του συγχρονισμός τελειώνει σε κάθε συσκευή.",
+  "Their settings go back into the main sync.":
+      "Οι ρυθμίσεις του επιστρέφουν στον κύριο συγχρονισμό.",
+  // AI apps add sources (add_source) and keep only some countries.
+  'An AI app wants to add the playlist {name} ({host}).': 'Μια εφαρμογή ΤΝ θέλει να προσθέσει τη λίστα {name} ({host}).',
+  'An AI app wants to add the media server {host}.': 'Μια εφαρμογή ΤΝ θέλει να προσθέσει τον διακομιστή πολυμέσων {host}.',
+  'An AI app wants to sign in to Plex on this TV.': 'Μια εφαρμογή ΤΝ θέλει να συνδεθεί στο Plex σε αυτή την τηλεόραση.',
+  'An AI app wants to add {count} Media Hub add-ons.': 'Μια εφαρμογή ΤΝ θέλει να προσθέσει {count} πρόσθετα στο Media Hub.',
+  'An AI app wants to hide {count} groups of {playlist}.': 'Μια εφαρμογή ΤΝ θέλει να κρύψει {count} ομάδες της λίστας {playlist}.',
+  // Settings > Appearance > Live TV > Search in hidden groups (2026-12-17).
+  "Search in hidden groups": "Αναζήτηση στις κρυφές ομάδες",
+  "Search also finds the channels, movies and shows of the groups you hid. Channels you hid one by one and groups locked with the PIN stay out. Never on a Kids profile. Saved for this viewer.":
+      "Η αναζήτηση βρίσκει και τα κανάλια, τις ταινίες και τις σειρές των ομάδων που έκρυψες. Τα κανάλια που έκρυψες ένα ένα και οι ομάδες κλειδωμένες με το PIN μένουν έξω. Ποτέ σε προφίλ Παιδιών. Αποθηκεύεται για αυτό το προφίλ.",
+  // The Sync page: tabs and cards, How sync works (2026-12-18).
+  "Five short slides, for someone new to sync.":
+      "Πέντε σύντομες διαφάνειες, για όποιον δεν έχει συγχρονίσει ποτέ.",
+  "Start syncing":
+      "Έναρξη συγχρονισμού",
+  "New to sync? See how it works":
+      "Νέος στον συγχρονισμό; Δείτε πώς λειτουργεί",
+  "Your sync":
+      "Ο συγχρονισμός σας",
+  "1 device":
+      "1 συσκευή",
+  "{n} devices":
+      "{n} συσκευές",
+  "1 profile":
+      "1 προφίλ",
+  "Computer":
+      "Υπολογιστής",
+  "Device":
+      "Συσκευή",
+  "VesperTV {version}":
+      "VesperTV {version}",
+  "Needs the newer VesperTV for profile syncs":
+      "Χρειάζεται τη νεότερη έκδοση του VesperTV για τον συγχρονισμό προφίλ",
+  "What it syncs":
+      "Τι συγχρονίζει",
+  "No device limit.":
+      "Χωρίς όριο συσκευών.",
+  "With your devices":
+      "Με τις συσκευές σας",
+  "With the household":
+      "Με το νοικοκυριό",
+  "It syncs with the home that shared it.":
+      "Συγχρονίζεται με το σπίτι που το κοινοποίησε.",
+  "Their favourites, history and look sync on their own, to the devices that show this profile.":
+      "Τα αγαπημένα, το ιστορικό και η εμφάνισή του συγχρονίζονται χωριστά, στις συσκευές που δείχνουν αυτό το προφίλ.",
+  "Their favourites, history and look sync to all your devices.":
+      "Τα αγαπημένα, το ιστορικό και η εμφάνισή του συγχρονίζονται σε όλες τις συσκευές σας.",
+  "Their favourites, history and look sync with the rest of the household.":
+      "Τα αγαπημένα, το ιστορικό και η εμφάνισή του συγχρονίζονται με το υπόλοιπο νοικοκυριό.",
+  "On {devices}":
+      "Σε: {devices}",
+  "Change how {name} syncs":
+      "Αλλαγή συγχρονισμού για {name}",
+  "Where it's kept":
+      "Πού φυλάσσεται",
+  "Recovery":
+      "Ανάκτηση",
+  "How sync works":
+      "Πώς λειτουργεί ο συγχρονισμός",
+  "One setup on every device":
+      "Μία ρύθμιση σε κάθε συσκευή",
+  "Your playlists, favourites and where you stopped watching are the same on each of your devices.":
+      "Οι λίστες, τα αγαπημένα και το σημείο όπου σταματήσατε είναι ίδια σε κάθε συσκευή σας.",
+  "Adding a device":
+      "Προσθήκη συσκευής",
+  "On a device that already syncs, choose Add a device. On the new one, choose I have a code, then type it or scan it.":
+      "Σε μια συσκευή που ήδη συγχρονίζει, επιλέξτε Προσθήκη συσκευής. Στη νέα, επιλέξτε Έχω κωδικό και πληκτρολογήστε ή σαρώστε τον.",
+  "A device can keep parts to itself":
+      "Μια συσκευή μπορεί να κρατά κάποια μέρη για τον εαυτό της",
+  "For example, a phone can keep its own look and still get your playlists and favourites.":
+      "Για παράδειγμα, ένα τηλέφωνο μπορεί να κρατά τη δική του εμφάνιση και να παίρνει τις λίστες και τα αγαπημένα σας.",
+  "A profile syncs with the household, gets its own sync, or is shared with another home.":
+      "Ένα προφίλ συγχρονίζεται με το νοικοκυριό, έχει δικό του συγχρονισμό ή κοινοποιείται σε άλλο σπίτι.",
+  "Private":
+      "Ιδιωτικό",
+  "Everything is locked on your devices before it leaves, and the server only keeps it locked. No account. It is kept on VesperTV's server (up to {max} devices) or on your own Tuliprox or Dispatcharr.":
+      "Όλα κλειδώνουν στις συσκευές σας πριν φύγουν, και ο διακομιστής τα κρατά μόνο κλειδωμένα. Χωρίς λογαριασμό. Φυλάσσονται στον διακομιστή του VesperTV (έως {max} συσκευές) ή στο δικό σας Tuliprox ή Dispatcharr.",
+  // Sync: the profile path in the Profiles tab, why sharing waits (2026-12-18).
+  "Type the 16-digit code shown on the other home's TV (its Settings > Sync > the Profiles tab > Change how … syncs > Share on another TV).":
+      "Πληκτρολογήστε τον 16ψήφιο κωδικό που δείχνει η τηλεόραση του άλλου σπιτιού (Ρυθμίσεις > Συγχρονισμός > καρτέλα Προφίλ > Αλλαγή συγχρονισμού για … > Κοινοποίηση σε άλλη τηλεόραση).",
+  "Sharing and their own sync wait for: {device} (needs the newer VesperTV). Update it or remove it in Devices.":
+      "Η κοινοποίηση και ο δικός του συγχρονισμός περιμένουν: {device} (χρειάζεται τη νεότερη έκδοση του VesperTV). Ενημερώστε τη ή αφαιρέστε τη στις Συσκευές.",
+  "Sharing and their own sync wait for: {devices} (they need the newer VesperTV). Update them or remove them in Devices.":
+      "Η κοινοποίηση και ο δικός του συγχρονισμός περιμένουν: {devices} (χρειάζονται τη νεότερη έκδοση του VesperTV). Ενημερώστε τες ή αφαιρέστε τες στις Συσκευές.",
+  // Settings > Backup & devices > Storage.
+  "Clearing posters & pictures…":
+      "Διαγραφή αφισών και εικόνων…",
+  "Posters & pictures cleared.":
+      "Οι αφίσες και οι εικόνες διαγράφηκαν.",
+  "No turned-off playlist keeps a catalog here.":
+      "Καμία απενεργοποιημένη λίστα δεν κρατά κατάλογο εδώ.",
+  "Free space from turned-off playlists?":
+      "Απελευθέρωση χώρου από απενεργοποιημένες λίστες;",
+  "The movies, shows and channel lists of playlists that are turned off (about {size}) are deleted. Turn one back on and it downloads them again at its next content update.":
+      "Οι ταινίες, οι σειρές και οι λίστες καναλιών των απενεργοποιημένων λιστών (περίπου {size}) διαγράφονται. Αν ενεργοποιήσετε ξανά μία, τα κατεβάζει ξανά στην επόμενη ενημέρωση περιεχομένου.",
+  "Free space":
+      "Απελευθέρωση χώρου",
+  "Freeing space…":
+      "Απελευθέρωση χώρου…",
+  "Turned-off playlists cleared.":
+      "Οι απενεργοποιημένες λίστες άδειασαν.",
+  "Compacting the databases…":
+      "Συμπίεση των βάσεων δεδομένων…",
+  "Not enough free space to compact. Free some space first.":
+      "Δεν υπάρχει αρκετός ελεύθερος χώρος για συμπίεση. Ελευθερώστε πρώτα χώρο.",
+  "The catalog is too big to compact safely on this device. Free space from turned-off playlists instead.":
+      "Ο κατάλογος είναι πολύ μεγάλος για ασφαλή συμπίεση σε αυτή τη συσκευή. Απελευθερώστε αντί γι' αυτό χώρο από τις απενεργοποιημένες λίστες.",
+  "The databases are already compact.":
+      "Οι βάσεις δεδομένων είναι ήδη συμπιεσμένες.",
+  "{size} saved.":
+      "Εξοικονομήθηκαν {size}.",
+  "This device is low on space. The options below can help.":
+      "Αυτή η συσκευή έχει λίγο χώρο. Οι παρακάτω επιλογές μπορούν να βοηθήσουν.",
+  "VesperTV uses {size}.":
+      "Το VesperTV χρησιμοποιεί {size}.",
+  "VesperTV uses {size}. Free on this device: {free}.":
+      "Το VesperTV χρησιμοποιεί {size}. Ελεύθερα σε αυτή τη συσκευή: {free}.",
+  "Movies & shows catalog":
+      "Κατάλογος ταινιών και σειρών",
+  "Posters & pictures":
+      "Αφίσες και εικόνες",
+  "Channel lists":
+      "Λίστες καναλιών",
+  "Live pause copy (while a channel plays)":
+      "Αντίγραφο παύσης ζωντανού (όσο παίζει ένα κανάλι)",
+  "Clear posters & pictures":
+      "Διαγραφή αφισών και εικόνων",
+  "{size}. They download again as they show.":
+      "{size}. Κατεβαίνουν ξανά όταν εμφανίζονται.",
+  "Free space from turned-off playlists":
+      "Απελευθέρωση χώρου από απενεργοποιημένες λίστες",
+  "About {size}. Asks first; their catalog downloads again if you turn one back on.":
+      "Περίπου {size}. Ρωτά πρώτα· ο κατάλογός τους κατεβαίνει ξανά αν ενεργοποιήσετε μία.",
+  "Compact the databases now":
+      "Συμπίεση των βάσεων δεδομένων τώρα",
+  "Rebuilds the catalog and guide files without their free space ({size} free inside them). On a big catalog it can take a minute or two.":
+      "Ξαναφτιάχνει τα αρχεία του καταλόγου και του οδηγού χωρίς τον ελεύθερο χώρο τους ({size} ελεύθερα μέσα τους). Σε μεγάλο κατάλογο μπορεί να πάρει ένα ή δύο λεπτά.",
+  "For small devices (off unless you turn them on)":
+      "Για μικρές συσκευές (ανενεργές αν δεν τις ενεργοποιήσετε)",
+  "Smaller picture cache (about 60 MB)":
+      "Μικρότερη μνήμη εικόνων (περίπου 60 MB)",
+  "Saves up to {size}. Posters you haven't seen in a while download again when they show, so a row can show empty cards for a moment.":
+      "Εξοικονομεί έως {size}. Οι αφίσες που δεν έχετε δει για λίγο κατεβαίνουν ξανά όταν εμφανίζονται, οπότε μια σειρά μπορεί να δείξει κενές κάρτες για μια στιγμή.",
+  "Compact automatically when idle":
+      "Αυτόματη συμπίεση σε αδράνεια",
+  "Keeps the catalog and guide files small. It runs only when VesperTV isn't in use, and only when it takes a few seconds; a longer one is left to Compact the databases now.":
+      "Κρατά μικρά τα αρχεία του καταλόγου και του οδηγού. Εκτελείται μόνο όταν το VesperTV δεν χρησιμοποιείται, και μόνο όταν διαρκεί λίγα δευτερόλεπτα· μια μεγαλύτερη αφήνεται στη Συμπίεση των βάσεων δεδομένων τώρα.",
+  "Shorter TV guide":
+      "Μικρότερος οδηγός TV",
+  "Catch-up channels keep only the last 2 hours of the guide. Their past programmes come back after the next guide update when you turn this off.":
+      "Τα κανάλια catch-up κρατούν μόνο τις τελευταίες 2 ώρες του οδηγού. Τα περασμένα προγράμματά τους επιστρέφουν μετά την επόμενη ενημέρωση του οδηγού όταν το απενεργοποιήσετε.",
+  "Saves about {size}. Catch-up channels keep only the last 2 hours of the guide, so their past programmes show no names. For people who don't use catch-up.":
+      "Εξοικονομεί περίπου {size}. Τα κανάλια catch-up κρατούν μόνο τις τελευταίες 2 ώρες του οδηγού, οπότε τα περασμένα προγράμματά τους δεν έχουν όνομα. Για όσους δεν χρησιμοποιούν το catch-up.",
+  "This device is low on space. {path} can help.":
+      "Αυτή η συσκευή έχει λίγο χώρο. Το {path} μπορεί να βοηθήσει.",
+  "What VesperTV keeps on this device, and room to free":
+      "Τι κρατά το VesperTV σε αυτή τη συσκευή, και χώρος για απελευθέρωση",
+  // Own Movies / TV Shows groups, the streaming-service sort.
+  "An AI app wants to add {count} titles to your group {group}.":
+      "Μια εφαρμογή AI θέλει να προσθέσει {count} τίτλους στην ομάδα σας {group}.",
+  "An AI app wants to remove {count} titles from your group {group}.":
+      "Μια εφαρμογή AI θέλει να αφαιρέσει {count} τίτλους από την ομάδα σας {group}.",
+  "An AI app wants to sort {count} titles into groups by streaming service.":
+      "Μια εφαρμογή AI θέλει να ταξινομήσει {count} τίτλους σε ομάδες ανά υπηρεσία streaming.",
+  "An AI app wants to hide the provider's categories in {tab}.":
+      "Μια εφαρμογή AI θέλει να κρύψει τις κατηγορίες του παρόχου στο {tab}.",
+  "Sorting titles · {n} of {total}":
+      "Ταξινόμηση τίτλων · {n} από {total}",
+  "Other services":
+      "Άλλες υπηρεσίες",
+  "Not on a streaming service":
+      "Σε καμία υπηρεσία streaming",
+  "Show the provider's categories again":
+      "Εμφάνιση ξανά των κατηγοριών του παρόχου",
+  "Stop sorting titles":
+      "Διακοπή ταξινόμησης τίτλων",
+  "{group} deleted. Its titles stay in their categories.":
+      "Η ομάδα {group} διαγράφηκε. Οι τίτλοι της μένουν στις κατηγορίες τους.",
+  "Where-to-watch data by JustWatch (via TMDB), not affiliated with VesperTV.":
+      "Δεδομένα για το πού να δείτε από το JustWatch (μέσω TMDB), χωρίς σχέση με το VesperTV.",
+  // Settings > Help > Reset VesperTV (2026-12-18).
+  "Your backups and your other devices on the sync stay.":
+      "Τα αντίγραφα ασφαλείας και οι άλλες συγχρονισμένες συσκευές σας μένουν.",
+  "Reset VesperTV":
+      "Επαναφορά του VesperTV",
+  "Erase this device and start like a fresh install":
+      "Διαγραφή αυτής της συσκευής και εκκίνηση σαν νέα εγκατάσταση",
+  "Reset VesperTV isn't available on a Kids profile.":
+      "Η επαναφορά του VesperTV δεν είναι διαθέσιμη σε παιδικό προφίλ.",
+  "Reset VesperTV is off while someone helps you through Remote assistance.":
+      "Η επαναφορά του VesperTV είναι ανενεργή όσο κάποιος σας βοηθά μέσω απομακρυσμένης βοήθειας.",
+  "Couldn't erase VesperTV. Nothing was changed.":
+      "Δεν ήταν δυνατή η διαγραφή του VesperTV. Δεν άλλαξε τίποτα.",
+  "Settings, playlists, profiles and their photos":
+      "Ρυθμίσεις, λίστες, προφίλ και οι φωτογραφίες τους",
+  "The TV guide and the movie and show catalogs":
+      "Ο οδηγός TV και οι κατάλογοι ταινιών και σειρών",
+  "Media Hub sources and every sign-in: Trakt, Simkl, Dispatcharr, Tuliprox, V-Musik, WireGuard":
+      "Οι πηγές του Media Hub και κάθε σύνδεση: Trakt, Simkl, Dispatcharr, Tuliprox, V-Musik, WireGuard",
+  "Recordings and downloads on this device, also those in VesperTV's folder on a USB drive or SD card":
+      "Οι εγγραφές και οι λήψεις σε αυτή τη συσκευή, και όσες βρίσκονται στον φάκελο του VesperTV σε USB ή κάρτα SD",
+  "Recordings and downloads kept in VesperTV's own storage":
+      "Οι εγγραφές και οι λήψεις στον χώρο αποθήκευσης του VesperTV",
+  "Saved pictures, caches and the log":
+      "Οι αποθηκευμένες εικόνες, η προσωρινή μνήμη και το αρχείο καταγραφής",
+  "Your backups ({place})":
+      "Τα αντίγραφα ασφαλείας σας ({place})",
+  "Files on a network folder":
+      "Τα αρχεία σε φάκελο δικτύου",
+  "Files on a USB drive or SD card":
+      "Τα αρχεία σε USB ή κάρτα SD",
+  "Your other devices on the sync":
+      "Οι άλλες συγχρονισμένες συσκευές σας",
+  "Close VesperTV and open it again. It starts like a fresh install.":
+      "Κλείστε το VesperTV και ανοίξτε το ξανά. Ξεκινά σαν νέα εγκατάσταση.",
+  "Erases everything VesperTV keeps on this device. It then starts like a fresh install.":
+      "Διαγράφει ό,τι κρατά το VesperTV σε αυτή τη συσκευή. Μετά ξεκινά σαν νέα εγκατάσταση.",
+  "What goes":
+      "Τι διαγράφεται",
+  "What stays":
+      "Τι μένει",
+  "Make a backup first":
+      "Δημιουργήστε πρώτα αντίγραφο ασφαλείας",
+  "Opens Backup & restore":
+      "Ανοίγει τα Αντίγραφα ασφαλείας και επαναφορά",
+  "Also take this device off the sync":
+      "Αφαίρεση και αυτής της συσκευής από τον συγχρονισμό",
+  "Frees its place for another device. Your other devices keep everything.":
+      "Ελευθερώνει τη θέση του για άλλη συσκευή. Οι άλλες συσκευές σας τα κρατούν όλα.",
+  "Erasing...":
+      "Διαγραφή...",
+  "Erase and start fresh":
+      "Διαγραφή και νέα αρχή",
+  "VesperTV starts again on its own.":
+      "Το VesperTV ξεκινά ξανά μόνο του.",
+  "VesperTV closes. Open it again to start fresh.":
+      "Το VesperTV κλείνει. Ανοίξτε το ξανά για νέα αρχή.",
+  "Then close VesperTV and open it again.":
+      "Μετά κλείστε το VesperTV και ανοίξτε το ξανά.",
+  "Erase everything on this device?":
+      "Διαγραφή όλων σε αυτή τη συσκευή;",
+  "This can't be undone.":
+      "Δεν μπορεί να αναιρεθεί.",
+  "Erase":
+      "Διαγραφή",
+  // Settings > Appearance > Look > Deep blue (2026-12-18).
+  "Deep blue":
+      "Βαθύ μπλε",
+  "The original look on a deep night-sky blue with golden stars, and now and then a shooting star. Turns Frost theme and OLED black off. Just for this profile.":
+      "Η αρχική εμφάνιση σε βαθύ μπλε νυχτερινού ουρανού με χρυσά αστέρια και, πού και πού, ένα πεφταστέρι. Απενεργοποιεί το Θέμα παγωμένου γυαλιού και το Μαύρο OLED. Μόνο για αυτό το προφίλ.",
+  "ESPN refused the VPN helper too: in your VPN app, leave VesperTV VPN helper out of the VPN (split tunneling).":
+      "Το ESPN απέρριψε και τον βοηθό VPN: στην εφαρμογή VPN, αφήστε το VesperTV VPN helper εκτός VPN (split tunneling).",
+  "ESPN refused this connection. VPNs are often blocked: try another VPN server, turn the VPN off, or add the VPN helper (Settings > Sports Trak) and leave it out of the VPN.":
+      "Το ESPN απέρριψε αυτή τη σύνδεση. Τα VPN συχνά μπλοκάρονται: δοκιμάστε άλλον διακομιστή VPN, κλείστε το VPN ή προσθέστε τον βοηθό VPN (Ρυθμίσεις > Sports Trak) και αφήστε τον εκτός VPN.",
+  "Your VPN's address is blocked by the scores service. Add the free VesperTV VPN helper: it asks for the scores on your own connection, while VesperTV and your channels stay in the VPN. Then leave it out of the VPN in your VPN app.":
+      "Η υπηρεσία αποτελεσμάτων μπλοκάρει τη διεύθυνση του VPN σας. Προσθέστε τον δωρεάν βοηθό VPN του VesperTV: ζητά τα αποτελέσματα από τη δική σας σύνδεση, ενώ το VesperTV και τα κανάλια σας μένουν στο VPN. Μετά αφήστε τον εκτός VPN στην εφαρμογή VPN.",
+  "Your VPN's address is blocked by the music service. Add the free VesperTV VPN helper: it looks songs up on your own connection, while VesperTV and your music stay in the VPN. Then leave it out of the VPN in your VPN app.":
+      "Η υπηρεσία μουσικής μπλοκάρει τη διεύθυνση του VPN σας. Προσθέστε τον δωρεάν βοηθό VPN του VesperTV: ψάχνει τα τραγούδια από τη δική σας σύνδεση, ενώ το VesperTV και η μουσική σας μένουν στο VPN. Μετά αφήστε τον εκτός VPN στην εφαρμογή VPN.",
+  "Your VPN helper only does scores. Update it so V-Musik can look songs up through it too.":
+      "Ο βοηθός VPN σας κάνει μόνο αποτελέσματα. Ενημερώστε τον ώστε το V-Musik να ψάχνει και τραγούδια μέσω αυτού.",
+  "The VPN helper is installed but still inside the VPN. In your VPN app, leave VesperTV VPN helper out of the VPN: look for split tunneling, apps to bypass or exclude apps.":
+      "Ο βοηθός VPN είναι εγκατεστημένος αλλά ακόμα μέσα στο VPN. Στην εφαρμογή VPN, αφήστε το VesperTV VPN helper εκτός VPN: ψάξτε split tunneling, εφαρμογές παράκαμψης ή εξαίρεση εφαρμογών.",
+  "Add the VPN helper":
+      "Προσθήκη βοηθού VPN",
+  "Update the VPN helper":
+      "Ενημέρωση βοηθού VPN",
+  "Open VPN settings":
+      "Ρυθμίσεις VPN",
+  "Open your VPN app and look for split tunneling (apps to bypass).":
+      "Ανοίξτε την εφαρμογή VPN και ψάξτε το split tunneling (εφαρμογές παράκαμψης).",
+  "Music refused on this VPN":
+      "Η μουσική απορρίφθηκε σε αυτό το VPN",
+  "VPN helper installed":
+      "Ο βοηθός VPN είναι εγκατεστημένος",
+  "ESPN, where Sports Trak gets its scores, and V-Musik's song lookups refuse most VPN servers. The free VesperTV VPN helper is a small separate app: leave it out of your VPN (split tunneling) and those requests skip the VPN, while VesperTV, your channels and your music stay in it. It only does that, only for VesperTV.":
+      "Το ESPN, από όπου το Sports Trak παίρνει τα αποτελέσματα, και οι αναζητήσεις τραγουδιών του V-Musik απορρίπτουν τους περισσότερους διακομιστές VPN. Ο δωρεάν βοηθός VPN του VesperTV είναι μια μικρή ξεχωριστή εφαρμογή: αφήστε τον εκτός VPN (split tunneling) και αυτά τα αιτήματα παρακάμπτουν το VPN, ενώ το VesperTV, τα κανάλια και η μουσική σας μένουν σε αυτό. Κάνει μόνο αυτό, μόνο για το VesperTV.",
+  "The VPN helper is installed. In your VPN app, leave VesperTV VPN helper out of the VPN (split tunneling).":
+      "Ο βοηθός VPN είναι εγκατεστημένος. Στην εφαρμογή VPN, αφήστε το VesperTV VPN helper εκτός VPN (split tunneling).",
+  "A QR code for a phone on the same Wi-Fi: live charts of the stream playing on this TV (download speed against what it needs, buffer, freezes, reconnects, source switches), the last 5, 15 or 60 minutes. The player's Stream info shows the same code.":
+      "Ένας κωδικός QR για ένα τηλέφωνο στο ίδιο Wi-Fi: ζωντανά γραφήματα της ροής που παίζει σε αυτή την τηλεόραση (ταχύτητα λήψης σε σχέση με όσα χρειάζεται, buffer, παγώματα, επανασυνδέσεις, αλλαγές πηγής), για τα τελευταία 5, 15 ή 60 λεπτά. Οι πληροφορίες ροής του player δείχνουν τον ίδιο κωδικό.",
+  "Channel":
+      "Κανάλι",
+  "Connections in use":
+      "Συνδέσεις σε χρήση",
+  "Delivery vs real time":
+      "Παράδοση σε σχέση με πραγματικό χρόνο",
+  "Frozen picture":
+      "Παγωμένη εικόνα",
+  "Live charts of the stream playing here":
+      "Ζωντανά γραφήματα της ροής που παίζει εδώ",
+  "Live charts on your phone (same Wi-Fi)":
+      "Ζωντανά γραφήματα στο τηλέφωνό σας (ίδιο Wi-Fi)",
+  "Longest wait for data (60 s)":
+      "Μεγαλύτερη αναμονή δεδομένων (60 s)",
+  "Nothing is playing on the TV.":
+      "Δεν παίζει τίποτα στην τηλεόραση.",
+  "Nothing yet.":
+      "Τίποτα ακόμα.",
+  "Picture changed":
+      "Η εικόνα άλλαξε",
+  "Rebuffer":
+      "Αναμονή buffer",
+  "Reconnect":
+      "Επανασύνδεση",
+  "Restart loop":
+      "Βρόχος επανεκκίνησης",
+  "Scan the code with a phone on the same Wi-Fi: it shows the stream playing on this TV, live: download speed against what the stream needs, the buffer, waits, freezes, reconnects and source switches, over the last 5, 15 or 60 minutes. Nothing leaves your home network, and it stops by itself 15 minutes after the phone closes it.":
+      "Σαρώστε τον κωδικό με ένα τηλέφωνο στο ίδιο Wi-Fi: δείχνει τη ροή που παίζει σε αυτή την τηλεόραση, ζωντανά: την ταχύτητα λήψης σε σχέση με όσα χρειάζεται η ροή, το buffer, τις αναμονές, τα παγώματα, τις επανασυνδέσεις και τις αλλαγές πηγής, για τα τελευταία 5, 15 ή 60 λεπτά. Τίποτα δεν φεύγει από το δίκτυο του σπιτιού σας, και σταματά μόνο του 15 λεπτά αφού το κλείσει το τηλέφωνο.",
+  "Screen":
+      "Οθόνη",
+  "Source switch":
+      "Αλλαγή πηγής",
+  "Source switch in the stream":
+      "Αλλαγή πηγής μέσα στη ροή",
+  "Stop the dashboard":
+      "Διακοπή του πίνακα",
+  "Stream dashboard":
+      "Πίνακας ροής",
+  "Stream dashboard on your phone":
+      "Πίνακας ροής στο τηλέφωνό σας",
+  "The TV stopped the dashboard. Open it again on the TV.":
+      "Η τηλεόραση σταμάτησε τον πίνακα. Ανοίξτε τον ξανά στην τηλεόραση.",
+  "Time jump":
+      "Άλμα χρόνου",
+  "Waiting for the TV…":
+      "Αναμονή για την τηλεόραση…",
+  "What happened":
+      "Τι έγινε",
+  "Average":
+      "Μέσος όρος",
+  "Highest":
+      "Μέγιστο",
+  "Lowest":
+      "Ελάχιστο",
+  "Compare":
+      "Σύγκριση",
+  "Live charts":
+      "Ζωντανά διαγράμματα",
+  "Longest wait for data":
+      "Μεγαλύτερη αναμονή για δεδομένα",
+  "Played for {time}":
+      "Παιζόταν για {time}",
+  "Switch to another source of this channel to compare them here.":
+      "Αλλάξτε σε άλλη πηγή αυτού του καναλιού για να τις συγκρίνετε εδώ.",
+  "Bits per pixel":
+      "Bit ανά pixel",
+  "Copy {n}":
+      "Αντίγραφο {n}",
+  "Data per pixel per frame: higher = less compressed. Compare it between copies with the same frame rate, or read it with fps.":
+      "Δεδομένα ανά pixel ανά καρέ: υψηλότερο = λιγότερη συμπίεση. Συγκρίνετέ το μεταξύ αντιγράφων με τον ίδιο ρυθμό καρέ ή διαβάστε το μαζί με τα fps.",
+  "{n} min":
+      "{n} λεπ.",
+  "Add {name} to":
+      "Προσθήκη του {name} σε",
+  "Added to {group}":
+      "Προστέθηκε στο {group}",
+  "Already in {group}":
+      "Ήδη στο {group}",
+  "Your own groups are full: remove some titles first.":
+      "Οι δικές σας ομάδες είναι γεμάτες: αφαιρέστε πρώτα μερικούς τίτλους.",
+  "{group} created. Hold OK on a movie or show > Add to group… to add titles.":
+      "Το {group} δημιουργήθηκε. Κρατήστε OK σε μια ταινία ή σειρά > Προσθήκη σε ομάδα… για να προσθέσετε τίτλους.",
+  "These channels can't be moved here.":
+      "Αυτά τα κανάλια δεν μετακινούνται εδώ.",
+  "Favourites are sorted A–Z: pick Revert to original order to move.":
+      "Τα αγαπημένα είναι ταξινομημένα Α–Ω: επιλέξτε Επαναφορά αρχικής σειράς για μετακίνηση.",
+  "The ticked channels aren't in this group.":
+      "Τα επιλεγμένα κανάλια δεν είναι σε αυτή την ομάδα.",
+  "Move {count} channels to":
+      "Μετακίνηση {count} καναλιών σε",
+  "{count} moved to {group}":
+      "{count} μετακινήθηκαν στο {group}",
+  "Hide these groups":
+      "Απόκρυψη αυτών των ομάδων",
+  "{count} groups hidden":
+      "{count} ομάδες κρυμμένες",
+  "Groups are sorted A–Z: switch to Provider order to move.":
+      "Οι ομάδες είναι ταξινομημένες Α–Ω: αλλάξτε σε Σειρά παρόχου για μετακίνηση.",
+  "Switch {tv} to your profile first, then try again.":
+      "Αλλάξτε πρώτα το {tv} στο προφίλ σας και δοκιμάστε ξανά.",
+  "{phone} wants to play for {profile}. Switch to {profile} first.":
+      "Το {phone} θέλει να παίξει κάτι για το {profile}. Αλλάξτε πρώτα στο {profile}.",
+  "another profile":
+      "άλλο προφίλ",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

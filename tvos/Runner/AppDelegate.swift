@@ -5,6 +5,7 @@ import CoreMedia
 import Flutter
 import MediaPlayer
 import TVServices
+import StoreKit
 import UIKit
 
 @main
@@ -30,6 +31,7 @@ import UIKit
     VesperCrashNote.register(engineBridge.pluginRegistry)
     VesperSpeech.register(engineBridge.pluginRegistry)
     VesperNowPlaying.register(engineBridge.pluginRegistry)
+    VesperPurchase.register(engineBridge.pluginRegistry)
   }
 }
 
@@ -754,6 +756,11 @@ final class VesperSpeech: NSObject, AVSpeechSynthesizerDelegate {
   private let synth = AVSpeechSynthesizer()
   private var channel: FlutterMethodChannel?
   private var startedAt: Date?
+  /// The last utterance [speak] started, and the News story being read (Dart
+  /// NewsSpeech): its end goes back as `finished news <id>` / `cancelled news <id>`.
+  private var lastUtterance: AVSpeechUtterance?
+  private var newsUtterance: AVSpeechUtterance?
+  private var newsId = 0
 
   override init() {
     super.init()
@@ -780,6 +787,18 @@ final class VesperSpeech: NSObject, AVSpeechSynthesizerDelegate {
         return
       }
       result(speak(text, lang: args?["lang"] as? String ?? "en-US"))
+    case "speakNews":
+      // Apple's synthesizer takes the whole story at once.
+      let parts = args?["parts"] as? [String] ?? []
+      let text = parts.joined(separator: " ")
+      guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        result(FlutterError(code: "EMPTY", message: "nothing to read", details: nil))
+        return
+      }
+      let line = speak(text, lang: args?["lang"] as? String ?? "en-US")
+      newsId = (args?["id"] as? NSNumber)?.intValue ?? 0
+      newsUtterance = lastUtterance
+      result(line)
     case "stopSpeaking":
       let was = synth.isSpeaking
       synth.stopSpeaking(at: .immediate)
@@ -810,6 +829,7 @@ final class VesperSpeech: NSObject, AVSpeechSynthesizerDelegate {
     }.count
     let utterance = AVSpeechUtterance(string: text)
     utterance.voice = voice
+    lastUtterance = utterance
     synth.speak(utterance)
     let missing = exact == nil ? " (no \(lang) voice)" : ""
     let picked: String
@@ -837,12 +857,20 @@ final class VesperSpeech: NSObject, AVSpeechSynthesizerDelegate {
     _ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance
   ) {
     report("finished after \(seconds()) s")
+    if utterance === newsUtterance {
+      newsUtterance = nil
+      report("finished news \(newsId)")
+    }
   }
 
   func speechSynthesizer(
     _ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance
   ) {
     report("cancelled after \(seconds()) s")
+    if utterance === newsUtterance {
+      newsUtterance = nil
+      report("cancelled news \(newsId)")
+    }
   }
 
   private func seconds() -> String {
@@ -1043,4 +1071,198 @@ final class VesperNowPlaying: NSObject {
     MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
     stopListening()
   }
+}
+
+/// The VesperTV subscription (App Store builds, lib/services/app_purchase.dart,
+/// channel `vespertv/purchase`, dev-notes/apple-purchase.md): StoreKit 2 on the
+/// device, no server. `entitlement` = what this Apple Account owns now
+/// (Transaction.currentEntitlements, verified only), `products` = price,
+/// period and the free trial this account can still have, `buy`, `restore`
+/// (AppStore.sync), `manage` (Apple's sheet; iPhone / iPad only). Transaction
+/// updates (renewals, refunds, a purchase on another device) are finished
+/// and told to Dart as `changed`.
+final class VesperPurchase {
+  static var channel: FlutterMethodChannel?
+  static var updates: Task<Void, Never>?
+
+  static func register(_ registry: FlutterPluginRegistry) {
+    guard let registrar = registry.registrar(forPlugin: "VesperPurchase") else { return }
+    let channel = FlutterMethodChannel(
+      name: "vespertv/purchase", binaryMessenger: registrar.messenger())
+    VesperPurchase.channel = channel
+    listen()
+    channel.setMethodCallHandler { call, result in
+      Task {
+        let answer: Any?
+        switch call.method {
+        case "entitlement":
+          answer = await entitlement((call.arguments as? [String]) ?? [])
+        case "canPay":
+          answer = AppStore.canMakePayments
+        case "environment":
+          answer = await environment()
+        case "products":
+          answer = await products((call.arguments as? [String]) ?? [])
+        case "buy":
+          answer = await buy((call.arguments as? String) ?? "")
+        case "restore":
+          do {
+            try await AppStore.sync()
+            answer = "done"
+          } catch StoreKitError.userCancelled {
+            answer = "cancelled"
+          } catch {
+            NSLog("VesperPurchase: restore failed: \(error)")
+            answer = "failed"
+          }
+        case "manage":
+          answer = await manage()
+        default:
+          answer = FlutterMethodNotImplemented
+        }
+        await MainActor.run { result(answer) }
+      }
+    }
+  }
+
+  static func listen() {
+    guard updates == nil else { return }
+    updates = Task.detached {
+      for await update in Transaction.updates {
+        if case .verified(let transaction) = update {
+          await transaction.finish()
+        }
+        await MainActor.run { VesperPurchase.channel?.invokeMethod("changed", arguments: nil) }
+      }
+    }
+  }
+
+  static func unitName(_ unit: Product.SubscriptionPeriod.Unit) -> String {
+    switch unit {
+    case .day: return "day"
+    case .week: return "week"
+    case .month: return "month"
+    case .year: return "year"
+    @unknown default: return "day"
+    }
+  }
+
+  /// Only VesperTV's own products count ([ids]: yearly, lifetime), never an
+  /// upgraded-away one. A subscription in its billing grace period stays on
+  /// until the grace ends (renewalInfo.gracePeriodExpirationDate).
+  static func entitlement(_ ids: [String]) async -> [String: Any] {
+    var best: [String: Any] = ["active": false]
+    for await result in Transaction.currentEntitlements {
+      guard case .verified(let t) = result, t.revocationDate == nil, !t.isUpgraded,
+        ids.isEmpty || ids.contains(t.productID)
+      else { continue }
+      if t.productType == .nonConsumable {
+        return ["active": true, "product": t.productID, "lifetime": true]
+      }
+      guard t.productType == .autoRenewable else { continue }
+      var sub: [String: Any] = [
+        "active": true, "product": t.productID, "lifetime": false,
+        "trial": t.offerType == .introductory,
+      ]
+      var end = t.expirationDate
+      // The billing grace period only matters once the period has passed.
+      if let e = end, e < Date(), let group = t.subscriptionGroupID,
+        let statuses = try? await Product.SubscriptionInfo.status(for: group)
+      {
+        for status in statuses where status.state == .inGracePeriod {
+          if case .verified(let renewal) = status.renewalInfo,
+            let grace = renewal.gracePeriodExpirationDate, grace > (end ?? .distantPast)
+          {
+            end = grace
+          }
+        }
+      }
+      if let end {
+        sub["expires"] = Int64(end.timeIntervalSince1970 * 1000)
+      }
+      best = sub
+    }
+    return best
+  }
+
+  /// StoreKit's environment, from the verified AppTransaction: "production",
+  /// "sandbox" (TestFlight) or "xcode". When the AppTransaction gives no
+  /// answer (tvOS 26 TestFlight 1320: Purchase "environment unknown" 60 ms
+  /// after launch, the gate stayed shut for the owner), the receipt's file
+  /// name says it: "sandboxReceipt" = TestFlight / sandbox, "receipt" = the
+  /// App Store. Anything else = "unknown|<why>" (Dart logs the why and keeps
+  /// the gate as it is).
+  static func environment() async -> String? {
+    var why = "AppTransaction needs iOS / tvOS 16"
+    if #available(iOS 16.0, tvOS 16.0, *) {
+      do {
+        let shared = try await AppTransaction.shared
+        if case .verified(let transaction) = shared {
+          return transaction.environment.rawValue.lowercased()
+        }
+        why = "app transaction not verified"
+      } catch {
+        why = "app transaction failed: \(error)"
+      }
+    }
+    NSLog("VesperPurchase: \(why)")
+    switch Bundle.main.appStoreReceiptURL?.lastPathComponent {
+    case "sandboxReceipt": return "sandbox"
+    case "receipt": return "production"
+    case let name?: return "unknown|\(why); receipt name \(name)"
+    case nil: return "unknown|\(why); no receipt URL"
+    }
+  }
+
+  static func products(_ ids: [String]) async -> [[String: Any]] {
+    do {
+      var out: [[String: Any]] = []
+      for p in try await Product.products(for: ids) {
+        var item: [String: Any] = [
+          "id": p.id, "price": p.displayPrice, "name": p.displayName,
+          "kind": p.type == .autoRenewable ? "subscription" : "lifetime",
+        ]
+        if let sub = p.subscription {
+          item["periodUnit"] = unitName(sub.subscriptionPeriod.unit)
+          item["periodValue"] = sub.subscriptionPeriod.value
+          if let intro = sub.introductoryOffer, intro.paymentMode == .freeTrial,
+            await sub.isEligibleForIntroOffer
+          {
+            item["trialUnit"] = unitName(intro.period.unit)
+            item["trialValue"] = intro.period.value
+          }
+        }
+        out.append(item)
+      }
+      return out
+    } catch {
+      NSLog("VesperPurchase: products failed: \(error)")
+      return []
+    }
+  }
+
+  static func buy(_ id: String) async -> String {
+    do {
+      guard let product = try await Product.products(for: [id]).first else { return "failed" }
+      switch try await product.purchase() {
+      case .success(let verification):
+        guard case .verified(let transaction) = verification else { return "failed" }
+        await transaction.finish()
+        return "done"
+      case .pending:
+        return "pending"
+      case .userCancelled:
+        return "cancelled"
+      @unknown default:
+        return "failed"
+      }
+    } catch {
+      NSLog("VesperPurchase: buy \(id) failed: \(error)")
+      return "failed"
+    }
+  }
+
+  /// tvOS has no manage sheet: Settings > Users and Accounts (Dart says so).
+  static func manage() async -> Bool { false }
+
 }

@@ -9,6 +9,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../utils/focus_look.dart';
 import '../models/channel.dart';
+import '../services/stream_dashboard/stream_dashboard.dart';
 import '../services/box_in_use.dart';
 import '../services/app_preferences.dart';
 import '../services/channel_copy_fallback.dart';
@@ -31,6 +32,7 @@ import '../widgets/auto_hide_overlay.dart';
 import '../widgets/data_pool_overlay.dart';
 import '../widgets/game_channel_chooser.dart';
 import '../widgets/hold_to_activate.dart';
+import '../widgets/multiview_header_cue.dart';
 import '../widgets/multiview_presets_menu.dart';
 import '../widgets/ink_layer.dart';
 import '../widgets/multiview_bar_button.dart';
@@ -636,6 +638,25 @@ class MultiviewTileError extends StatelessWidget {
 }
 
 class _MultiviewScreenState extends State<MultiviewScreen> {
+  /// The playing screens for the phone's stream dashboard (`tile1`...).
+  List<DashboardPlayer> _dashboardTiles() {
+    if (!mounted) return const [];
+    final profiles = context.read<PlaylistManager>().profiles;
+    return [
+      for (final (i, c) in _cells.indexed)
+        if (c.channel case final ch?)
+          if (c.controller case final ctl?)
+            DashboardPlayer(
+                key: 'tile${i + 1}',
+                channel: ch,
+                controller: ctl,
+                playlistName: profiles
+                    .where((p) => p.id == ch.playlistId)
+                    .firstOrNull
+                    ?.name),
+    ];
+  }
+
   /// The layout's places: 9 in the 9 screens layout, else 4. All 9 cells
   /// stay allocated; cells 4-8 are empty outside 9 screens.
   int get _cellCount => _nine ? multiviewMaxScreens : multiviewLayoutScreens;
@@ -2453,6 +2474,9 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
       }
       final source = rows[picked].$1;
       if (source.url == playing.url) return;
+      StreamDashboard.instance.notePicked(source,
+          index: picked,
+          quality: rows[picked].$2.quality ?? liveSourceQuality(source));
       _lighterTried.add(playing.id);
       debugPrint('Multiview: screen ${index + 1} source -> ${source.name}');
       final note = await playPickedLiveSource(
@@ -2670,6 +2694,8 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
   @override
   void initState() {
     super.initState();
+    // The phone's stream dashboard follows every screen.
+    StreamDashboard.instance.tiles = _dashboardTiles;
     // Keep the screen awake for the whole Multiview session. PlaybackService
     // only does this for the main player, and "Open in Multiview" stops that
     // player first (which releases its wakelock) — a Fire Stick fell into
@@ -2805,6 +2831,9 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
 
   @override
   void dispose() {
+    if (identical(StreamDashboard.instance.tiles, _dashboardTiles)) {
+      StreamDashboard.instance.tiles = () => const [];
+    }
     _active.dispose();
     _barTimer?.cancel();
     _shiftTimer?.cancel();
@@ -3143,25 +3172,11 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
         // TV: the header is hidden on purpose, so a small Up arrow hints
         // it's there. Up from a top-row screen opens it (_onGridKey).
         if (isTv && !_headerShown && _fullscreen == null)
-          Positioned(
+          const Positioned(
             top: 0,
             left: 0,
             right: 0,
-            child: IgnorePointer(
-              child: Center(
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 18, vertical: 2),
-                  decoration: const BoxDecoration(
-                    color: Colors.black54,
-                    borderRadius:
-                        BorderRadius.vertical(bottom: Radius.circular(12)),
-                  ),
-                  child: const Icon(Icons.keyboard_arrow_up,
-                      color: Colors.white70, size: 20),
-                ),
-              ),
-            ),
+            child: IgnorePointer(child: Center(child: MultiviewHeaderCue())),
           ),
         Positioned(
           top: 0,

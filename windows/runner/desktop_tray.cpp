@@ -84,7 +84,16 @@ DesktopTray::DesktopTray(flutter::BinaryMessenger* messenger, HWND window,
 
 DesktopTray::~DesktopTray() {
   RemoveIcon();
-  if (awake_) ::SetThreadExecutionState(ES_CONTINUOUS);
+  if (awake_ || screen_on_) ::SetThreadExecutionState(ES_CONTINUOUS);
+}
+
+// The server's request keeps the system up (the screen still turns off); a
+// remote's keeps the screen on too.
+void DesktopTray::ApplyAwake() {
+  EXECUTION_STATE state = ES_CONTINUOUS;
+  if (awake_) state |= ES_SYSTEM_REQUIRED;
+  if (screen_on_) state |= ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED;
+  ::SetThreadExecutionState(state);
 }
 
 void DesktopTray::HandleCall(
@@ -106,9 +115,12 @@ void DesktopTray::HandleCall(
   } else if (method == "keepAwake") {
     const auto* on = std::get_if<bool>(call.arguments());
     awake_ = on != nullptr && *on;
-    // Only the system sleep: the screen still turns off.
-    ::SetThreadExecutionState(awake_ ? ES_CONTINUOUS | ES_SYSTEM_REQUIRED
-                                     : ES_CONTINUOUS);
+    ApplyAwake();
+    result->Success();
+  } else if (method == "keepScreenOn") {
+    const auto* on = std::get_if<bool>(call.arguments());
+    screen_on_ = on != nullptr && *on;
+    ApplyAwake();
     result->Success();
   } else if (method == "startsWithWindows") {
     result->Success(flutter::EncodableValue(StartsWithWindows()));

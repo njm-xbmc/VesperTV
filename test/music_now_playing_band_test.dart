@@ -322,11 +322,41 @@ void main() {
       expect(overlay(), 0, reason: 'a tap off the buttons hides it');
     });
 
+    testWidgets('no dark box behind the floating controls (art backdrop)',
+        (tester) async {
+      await setUpApp(tv: false);
+      await show(tester, const Size(390, 844));
+      final square =
+          rectOf(tester, find.byKey(const ValueKey('music-art-page')));
+      final boxes = find.descendant(
+          of: find.byType(Scaffold),
+          matching: find.byWidgetPredicate((w) =>
+              w is DecoratedBox &&
+              w.decoration is BoxDecoration &&
+              (w.decoration as BoxDecoration).color != null &&
+              (w.decoration as BoxDecoration).borderRadius ==
+                  BorderRadius.circular(18)));
+      for (final e in boxes.evaluate()) {
+        final r = (e.renderObject as RenderBox).localToGlobal(Offset.zero) &
+            (e.renderObject as RenderBox).size;
+        expect(r.size.width > 300 && r.overlaps(square.deflate(4)), isFalse,
+            reason: 'a scrim the size of the cover sits over the art');
+      }
+    });
+
     testWidgets('other backdrops keep the cover and its overlay',
         (tester) async {
       await setUpApp(tv: false, art: false);
       await show(tester, const Size(390, 844));
       expect(find.byType(MusicArt), findsOneWidget);
+      expect(
+          find.byWidgetPredicate((w) =>
+              w is DecoratedBox &&
+              w.decoration is BoxDecoration &&
+              (w.decoration as BoxDecoration).color ==
+                  Colors.black.withValues(alpha: 0.42)),
+          findsOneWidget,
+          reason: 'the cover keeps its scrim');
     });
 
     for (final size in [const Size(360, 640), const Size(844, 390)]) {

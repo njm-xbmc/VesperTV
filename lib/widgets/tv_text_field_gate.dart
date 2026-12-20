@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../services/app_preferences.dart';
 import '../services/device_defaults.dart';
 import '../services/held_key_swallow.dart';
+import '../services/vesper_ai/voice_input.dart';
 import '../l10n/l10n.dart';
 import '../utils/desktop_platform.dart';
 import '../utils/reveal_on_screen.dart';
@@ -139,9 +140,25 @@ class TvTextFieldGate extends StatefulWidget {
   /// its keyboard was up ([_TvTextFieldGateState._noteStuckKey]).
   static final _stuckKeys = <DateTime>[];
 
-  /// The offer of VesperTV's keyboard was answered Keep (or is on screen):
-  /// not offered again this app run.
+  /// The offer of VesperTV's keyboard is on its way or on screen, or the TV
+  /// keyboard wouldn't close for it: not again this app run. An answer is
+  /// remembered on the device ([AppPreferences.tvKeyboardAsked]).
   static bool _offerDone = false;
+
+  /// Keys in the TV keyboard's first moments after OK reach the app before
+  /// its window has the remote: they say nothing about it.
+  static const openingGrace = Duration(milliseconds: 1500);
+
+  /// A press this soon after the same key's release is the remote
+  /// repeating it (a hold sent as presses, or a stuck key), not a new press.
+  static const burstGap = Duration(milliseconds: 300);
+
+  /// The offer waits for this long without any key from the remote.
+  static const offerQuiet = Duration(milliseconds: 800);
+
+  /// The offer closes by itself (= Keep) when nothing answers it: a remote
+  /// that can't reach it is never left on it.
+  static const offerTimeout = Duration(seconds: 30);
 
   @visibleForTesting
   static void debugResetOffer() {
@@ -245,6 +262,11 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
   @override
   void dispose() {
     _rehide?.cancel();
+    _opening?.cancel();
+    _offerQuiet?.cancel();
+    for (final timer in _justReleased.values) {
+      timer.cancel();
+    }
     widget.focusNode.removeListener(_onFocus);
     if (TvTextFieldGate._editors[widget.focusNode] == this) {
       TvTextFieldGate._editors.remove(widget.focusNode);
@@ -361,6 +383,7 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
   /// A raw handler, not a `Focus.onKeyEvent`: it runs before anything in
   /// the field's own subtree can claim the key.
   bool _onKey(KeyEvent event) {
+    final burst = _noteBurst(event);
     if (event is! KeyDownEvent || !widget.focusNode.hasFocus) return false;
     if (!_canRecover) return false;
     if (!context.read<AppPreferences>().isTelevision) return false;
@@ -371,7 +394,7 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
     if (_typing && _own != null) return false;
     if (_typing) {
       final arrow = _arrows[key];
-      if (arrow != null || ok) _noteStuckKey();
+      if ((arrow != null || ok) && !burst) _noteStuckKey();
       if (arrow != null) {
         // Apple TV: the keyboard is gone ([TvTextFieldGate._fullScreenKeyboard]).
         // Typing ends here, before the screen's own shortcuts see this arrow
@@ -422,6 +445,8 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
     _rehide?.cancel();
     // Stuck keys count within one typing session only.
     TvTextFieldGate._stuckKeys.clear();
+    _opening?.cancel();
+    _opening = Timer(TvTextFieldGate.openingGrace, () {});
     _textAtStart = _fieldText;
     // Apple TV: VesperTV's keyboard types into the read-only field itself,
     // so no input connection opens and tvOS's keyboard never comes up.
@@ -506,14 +531,25 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
   /// keyboard is up; else Android is asked (null = can't tell = nothing).
   /// Never on Fire OS: Back on its keyboard arrives as arrows and
   /// numpadEnter. Nothing else changes for these keys.
+  ///
+  /// Only separate presses count: not a held key's repeats, not a press
+  /// right after the same key's release ([TvTextFieldGate.burstGap]: a hold
+  /// some remotes send as presses, or a stuck key), not one in the TV
+  /// keyboard's first moments ([TvTextFieldGate.openingGrace]). An offer
+  /// that opened in the middle of a stuck Left, with Gboard still up, left
+  /// the remote with nothing to choose (Evilmaggot, onn 4K Pro, 2026-12-14:
+  /// unplugged twice).
   void _noteStuckKey() {
     if (TvTextFieldGate._offerDone ||
         TvTextFieldGate._fullScreenKeyboard ||
         _isFireOs ||
-        _own != null) {
+        _own != null ||
+        _offerQuiet != null ||
+        (_opening?.isActive ?? false)) {
       return;
     }
-    if (context.read<AppPreferences>().tvKeyboard) return;
+    final prefs = context.read<AppPreferences>();
+    if (prefs.tvKeyboard || prefs.tvKeyboardAsked) return;
     final at = DateTime.now();
     if (_keyboardShown) {
       _countStuck(at);
@@ -543,19 +579,127 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
     debugPrint('TextGate: TV keyboard not taking the remote '
         '(${keys.length} keys reached the app while it was up)');
     keys.clear();
-    unawaited(_offerOwnKeyboard());
+    _offerWhenQuiet();
+  }
+
+  /// Releases of the remote's keys a moment ago ([TvTextFieldGate.burstGap]).
+  final _justReleased = <LogicalKeyboardKey, Timer>{};
+
+  /// The TV keyboard's first moments ([TvTextFieldGate.openingGrace]).
+  Timer? _opening;
+
+  /// An offer waiting for a quiet remote ([TvTextFieldGate.offerQuiet]).
+  Timer? _offerQuiet;
+
+  /// Every key event, before anything else: whether this one is the remote
+  /// repeating a key (a repeat, or a press right after the same key's
+  /// release). A waiting offer waits again on any key, and is dropped by a
+  /// repeated one: a held or stuck key isn't the TV keyboard's fault.
+  bool _noteBurst(KeyEvent event) {
+    final key = event.logicalKey;
+    final tracked = _arrows.containsKey(key) ||
+        key == LogicalKeyboardKey.select ||
+        key == LogicalKeyboardKey.gameButtonA;
+    var burst = event is KeyRepeatEvent;
+    if (tracked) {
+      if (event is KeyDownEvent) {
+        final released = _justReleased.remove(key);
+        burst = released?.isActive ?? false;
+        released?.cancel();
+      } else if (event is KeyUpEvent) {
+        _justReleased.remove(key)?.cancel();
+        _justReleased[key] = Timer(TvTextFieldGate.burstGap, () {});
+      }
+    }
+    if (_offerQuiet != null) {
+      if (burst && tracked) {
+        debugPrint("TextGate: no offer of VesperTV's keyboard: "
+            '${_arrows[key]?.name ?? 'OK'} keeps coming (a held or stuck key)');
+        _offerQuiet!.cancel();
+        _offerQuiet = null;
+        TvTextFieldGate._stuckKeys.clear();
+      } else {
+        _waitForQuiet();
+      }
+    }
+    return burst;
+  }
+
+  void _offerWhenQuiet() {
+    if (_offerQuiet != null || TvTextFieldGate._offerDone) return;
+    _waitForQuiet();
+  }
+
+  void _waitForQuiet() {
+    _offerQuiet?.cancel();
+    _offerQuiet = Timer(TvTextFieldGate.offerQuiet, () {
+      _offerQuiet = null;
+      if (!mounted || !_typing || !_canRecover) return;
+      unawaited(_offerOwnKeyboard());
+    });
+  }
+
+  /// No TV keyboard on screen: no inset, and Android doesn't say it's up.
+  Future<bool> _tvKeyboardGone() async {
+    final inset = View.maybeOf(context)?.viewInsets.bottom ?? 0;
+    if (inset > 0) return false;
+    return await TvTextFieldGate._keyboardShown() != true;
+  }
+
+  /// The TV keyboard closes first: typing ends (the input connection closes
+  /// with the next frame), then it's hidden again until Android says it's
+  /// gone. Google TV's Gboard can stay up after the connection closed and
+  /// keep the remote (+568); the field's own hide again later
+  /// ([_hideAgainLater]) never runs under a dialog. Still up after 1 s =
+  /// no offer: a dialog under that keyboard can't be reached.
+  Future<bool> _closeTvKeyboard() async {
+    _stopTyping();
+    await WidgetsBinding.instance.endOfFrame;
+    for (var i = 0; i < 4; i++) {
+      if (!mounted || !_canRecover || _typing) return false;
+      await SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      if (!mounted || !_canRecover || _typing) return false;
+      if (await _tvKeyboardGone()) return true;
+    }
+    return false;
   }
 
   Future<void> _offerOwnKeyboard() async {
     TvTextFieldGate._offerDone = true;
-    HeldKeySwallow.restOfPress(LogicalKeyboardKey.select);
-    _stopTyping();
+    final closed = await _closeTvKeyboard();
+    if (!mounted) return;
+    if (!closed) {
+      debugPrint("TextGate: no offer of VesperTV's keyboard: "
+          "the TV keyboard didn't close");
+      return;
+    }
+    if (!widget.focusNode.hasFocus) {
+      // The remote moved on meanwhile: it works. A later case may offer.
+      TvTextFieldGate._offerDone = false;
+      return;
+    }
+    // The rest of any press still down never reaches the offer.
+    for (final key in HardwareKeyboard.instance.logicalKeysPressed.toList()) {
+      HeldKeySwallow.restOfPress(key);
+    }
+    final prefs = context.read<AppPreferences>();
+    // Says so when its microphone key can type by voice here.
+    final voice = await VoiceInput.instance.available;
+    if (!mounted || !_canRecover || !widget.focusNode.hasFocus) {
+      TvTextFieldGate._offerDone = false;
+      return;
+    }
     final use = await showGlassMenu<bool>(
       context: context,
-      builder: (dialogContext) => GlassMenuDialog(
+      builder: (dialogContext) => _OfferTimeout(
+          child: GlassMenuDialog(
         title: Text(tr("The TV's keyboard isn't taking the remote.")),
-        content: Text(tr(
-            "VesperTV's keyboard types with the remote: letters, numbers and symbols. You can change it in Settings > Advanced > Device fixes.")),
+        content: Text(voice
+            ? tr(
+                "VesperTV's keyboard types with the remote: letters, numbers and symbols, and its microphone key types what you say. You can change it in Settings > Advanced > Device fixes.")
+            : tr(
+                "VesperTV's keyboard types with the remote: letters, numbers and symbols. You can change it in Settings > Advanced > Device fixes.")),
         actions: [
           TextButton(
             autofocus: true,
@@ -567,13 +711,21 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
             child: Text(tr('Keep the TV keyboard')),
           ),
         ],
-      ),
+      )),
     );
-    debugPrint("TextGate: offered VesperTV's keyboard: "
-        '${use == true ? 'used' : 'kept'}');
-    if (use != true || !mounted) return;
+    debugPrint("TextGate: offered VesperTV's keyboard: ${switch (use) {
+      true => 'used',
+      false => 'kept',
+      null => 'closed (Back or no answer)',
+    }}");
+    // Any answer is remembered: never offered again on this device.
+    if (use != true) {
+      prefs.markTvKeyboardAsked();
+      return;
+    }
+    prefs.setTvKeyboard(true);
+    if (!mounted) return;
     HeldKeySwallow.restOfPress(LogicalKeyboardKey.select);
-    context.read<AppPreferences>().setTvKeyboard(true);
     // The dialog gave focus back to the field: typing goes on there, with
     // VesperTV's keyboard.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -714,4 +866,42 @@ class _FieldArrowAction<T extends Intent> extends Action<T> {
     _onInvoke(intent);
     return null;
   }
+}
+
+/// Closes the offer of VesperTV's keyboard by itself after
+/// [TvTextFieldGate.offerTimeout] (= no answer, like Back): a remote that
+/// can't reach it is never left on it.
+class _OfferTimeout extends StatefulWidget {
+  const _OfferTimeout({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_OfferTimeout> createState() => _OfferTimeoutState();
+}
+
+class _OfferTimeoutState extends State<_OfferTimeout> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(TvTextFieldGate.offerTimeout, () {
+      if (!mounted) return;
+      final route = ModalRoute.of(context);
+      if (route == null || !route.isActive) return;
+      debugPrint("TextGate: the offer of VesperTV's keyboard closed itself");
+      final navigator = Navigator.of(context);
+      route.isCurrent ? navigator.pop() : navigator.removeRoute(route);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

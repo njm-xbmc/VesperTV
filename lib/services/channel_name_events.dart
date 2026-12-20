@@ -1,5 +1,8 @@
+import 'package:intl/intl.dart';
+
 import '../l10n/l10n.dart';
 import '../models/epg_program.dart';
+import '../utils/time_format.dart';
 
 /// Guide listings read from a channel's own name, for event channels whose
 /// provider guide has nothing (owner, 2026-11-07: a provider's USA | NBA and
@@ -119,6 +122,25 @@ bool isEventChannelName(String name) {
   if (n.contains('@') && parseChannelNameEvent(n) != null) return true;
   return isIdleEventChannelName(n);
 }
+
+/// A numbered event slot (`TSN+ 05`, `ESPN+ 123: Leafs @ Habs …`, `NBA 01:`,
+/// an announced event, `TSN+ 07: NO EVENT`): Search lists these after the
+/// real networks a query matches (owner, 2026-12-16: "TSN" gave hundreds of
+/// TSN+ slots before TSN 1-5), unless the query names a slot
+/// ([queryNamesEventSlot]).
+bool isEventSlotName(String name) {
+  final n = name.trim();
+  if (_plusNumber.hasMatch(n) || _numberedPrefix.hasMatch(n)) return true;
+  return n.contains('@') && parseChannelNameEvent(n) != null;
+}
+
+/// `TSN+ 05`, `ESPN+123`, `Paramount+ 2`.
+final _plusNumber = RegExp(r'\+\s*\d{1,4}(?!\d)');
+
+/// A query that asks for a slot itself (`TSN+`, `tsn+ 05`, `espn 123`):
+/// nothing is put last.
+bool queryNamesEventSlot(String query) =>
+    query.contains('+') || query.contains(RegExp(r'\d'));
 
 /// A numbered event slot with nothing on: `TSN+ 07: NO EVENT`,
 /// `CA - TSN+ 07 : `. Its guide row says "No game at this time" when the
@@ -343,3 +365,34 @@ class _Zone {
 }
 
 enum _Dst { us, eu, none }
+
+/// An event channel opened before its event (owner's log, 2026-12-16: NHL 02
+/// / NHL 04 answered 404 at 18:33 for their 20:30 / 21:00 ET games; the
+/// provider sends nothing until the event starts): "This event starts at
+/// 8:30 PM" in the viewer's time instead of the 404 error. Null when
+/// [channelName] announces no event ([parseChannelNameEvent]), the event
+/// already started, or [error] isn't "nothing there" (HTTP 404 / 410, an
+/// empty answer).
+String? eventNotStartedMessage(String channelName, String error,
+    {DateTime? now}) {
+  final at = now ?? DateTime.now();
+  final event = parseChannelNameEvent(channelName, now: at);
+  if (event == null || !event.start.isAfter(at)) return null;
+  final status = RegExp(r'HTTP (\d{3})').firstMatch(error)?.group(1);
+  final nothing = status == '404' ||
+      status == '410' ||
+      error.contains('[SOURCE_REPLY:empty');
+  if (!nothing) return null;
+  final start = event.start.toLocal();
+  final local = at.toLocal();
+  final time = TimeFormat.hm.format(start);
+  final days = DateTime(start.year, start.month, start.day)
+      .difference(DateTime(local.year, local.month, local.day))
+      .inDays;
+  if (days <= 0) return tr('This event starts at {time}.', {'time': time});
+  if (days == 1) {
+    return tr('This event starts tomorrow at {time}.', {'time': time});
+  }
+  return tr('This event starts on {date} at {time}.',
+      {'date': DateFormat.MMMEd().format(start), 'time': time});
+}

@@ -91,6 +91,49 @@ void main() {
       expect(_focused, 'spotlight-more');
     });
 
+    // Owner, 2026-12-17 (his phone, Home's What's New): "A swipe motion
+    // should scroll left or right on the what's new titles".
+    testWidgets('a phone: a sideways swipe changes the slide, up / down scrolls',
+        (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final scroll = ScrollController();
+      addTearDown(scroll.dispose);
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: ListView(controller: scroll, children: [
+            HubSpotlight(
+              items: _films(3),
+              height: 300,
+              onPlay: (_) {},
+              onOpen: (_) {},
+            ),
+            const SizedBox(height: 2000),
+          ]),
+        ),
+      ));
+      await tester.pump();
+      final slide = find.byType(HubSpotlight);
+      await tester.drag(slide, const Offset(-120, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Film 2'), findsOneWidget, reason: 'swipe left = next');
+      await tester.drag(slide, const Offset(120, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Film 1'), findsOneWidget,
+          reason: 'swipe right = previous');
+      await tester.drag(slide, const Offset(120, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Film 3'), findsOneWidget, reason: 'wraps around');
+      await tester.drag(slide, const Offset(-15, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Film 3'), findsOneWidget, reason: 'a small slip stays');
+      await tester.drag(slide, const Offset(0, -200));
+      await tester.pumpAndSettle();
+      expect(scroll.offset, greaterThan(100), reason: 'the page scrolls');
+      expect(find.text('Film 3'), findsOneWidget);
+    });
+
     testWidgets('moves on by itself, not while covered', (tester) async {
       await pump(tester);
       await tester.pump(HubSpotlight.advanceEvery);

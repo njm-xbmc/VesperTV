@@ -12,6 +12,7 @@ import '../../../widgets/hold_to_activate.dart';
 import '../../../widgets/mode_button.dart';
 import '../../../widgets/tv_dialog_option.dart';
 import '../../settings/settings_catalog.dart';
+import '../phone_setup_screen.dart';
 import '../walkthrough_card.dart';
 import '../walkthrough_step.dart';
 
@@ -41,6 +42,11 @@ class WelcomeStep extends WalkthroughStep {
           "I'll walk you through adding your playlist, setting it up and setting up the app. Any part can be skipped, and Back goes to the page before."),
       actions: [
         WalkthroughAction(tr("Let's start"), host.next, primary: true),
+        // One QR: the whole walkthrough on the phone, each step here at
+        // once (TV boxes, Apple TV, computers).
+        if (PhoneSetupScreen.offered)
+          WalkthroughAction(tr('Set up through my phone'),
+              () => PhoneSetupScreen.open(context, host)),
         WalkthroughAction(tr('Not now'), host.back),
       ],
       child: prefs == null

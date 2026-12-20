@@ -1,7 +1,7 @@
 name: nox_iptv
 description: "VesperTV - an M3U/EPG IPTV player for Android phones, boxes, and Firesticks."
 publish_to: 'none'
-version: 1.0.77+1299
+version: 1.0.77+1368
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -13,6 +13,8 @@ dependencies:
   video_player_hdr: ^1.2.0
   http: ^1.2.0
   xml: ^6.5.0
+  # News reader view: the article page parsed (lib/services/news/news_reader.dart).
+  html: ^0.15.4
   provider: ^6.1.5+1
   shared_preferences: ^2.2.0
   intl: ^0.20.2
@@ -144,6 +146,7 @@ flutter:
   # the adaptive-icon foreground/background layers composited by hand.
   assets:
     - assets/icon/icon_flat.png
+    - assets/splash/vesper_v.png
     # The phone-side form for Add Playlist > "From my phone" — served by the
     # TV over Wi-Fi; the same file is deployed to the pairing relay.
     - assets/pair/pair.html
@@ -151,6 +154,15 @@ flutter:
     # sends it to the TV over Wi-Fi (PlaylistUploadServer).
     - assets/pair/upload.html
     - assets/editor/editor.html
+    - assets/dashboard/dashboard.html
+    # Vesper Remote on the web: the TV serves this page to the phones on its
+    # Wi-Fi (WebRemotePage; the QR code in Settings > Vesper Remote).
+    - assets/remote/remote.html
+    - assets/remote/setup.html
+    - assets/remote/icon.png
+    # News (Android + computers): the bundled feed bank; vespertv.app/news-feeds.json
+    # (docs/news-feeds.json) is merged over it once a day.
+    - assets/news/news-feeds.json
     - assets/vesper_ai/phone.html
     # B2B VESPER TV: the panel's address and key (empty here, filled before signing).
     - assets/b2b/panel.json

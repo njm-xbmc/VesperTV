@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nox_iptv/widgets/multiview_header_cue.dart';
 import 'package:nox_iptv/models/channel.dart';
 import 'package:nox_iptv/screens/desktop_multiview_screen.dart';
 import 'package:nox_iptv/services/app_preferences.dart';
@@ -102,6 +103,39 @@ void main() {
     await tester.pump();
     expect(focused(), 'desktop-multiview-cell-0');
     await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('the header cue shows, fades after 5 s, and is back when the '
+      'header hides again', (tester) async {
+    await pump(tester, tv: true);
+    await tester.pump();
+    double cue() => tester
+        .widget<AnimatedOpacity>(find.descendant(
+            of: find.byType(MultiviewHeaderCue),
+            matching: find.byType(AnimatedOpacity)))
+        .opacity;
+    Future<void> wait(Duration d) async {
+      await tester.pump(d);
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+
+    // The header is up at open; the cue takes its place when it hides.
+    expect(find.byType(MultiviewHeaderCue), findsNothing);
+    await wait(const Duration(seconds: 4));
+    expect(cue(), 1);
+    await wait(const Duration(seconds: 3));
+    expect(cue(), 1);
+    await wait(const Duration(seconds: 1));
+    expect(cue(), 0);
+    // Up opens the header as before; Down leaves it and it hides again.
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await wait(const Duration(milliseconds: 300));
+    expect(find.byType(MultiviewHeaderCue), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await wait(const Duration(milliseconds: 1600));
+    expect(cue(), 1);
+    await wait(const Duration(seconds: 5));
+    expect(cue(), 0);
   });
 
   testWidgets('OK on the empty screen opens the live guide, Back closes it',

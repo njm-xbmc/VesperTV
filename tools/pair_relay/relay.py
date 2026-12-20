@@ -42,7 +42,9 @@ last device checked in (GET or PUT).
     DELETE /api/sync/<id>/devices/<slot> -> 204: frees another device's
                              slot and marks it removed (X-Vault-Token)
 
-**At most SYNC_MAX_DEVICES devices per sync** (owner, 2026-11-04). Each
+**At most SYNC_MAX_DEVICES (6) devices per sync** (owner, 2026-11-04; 4
+until 2026-12-18: ~866 synced devices used ~8 GB a month, so the limit is
+only there against abuse, not for cost). Each
 device sends a random X-Sync-Device id on every sync call; the meta keeps
 a hash of it and its last check-in. A new id past the limit gets 403 with
 X-Sync-Error: device-limit. The limit is per sync (secret), not per link
@@ -66,6 +68,12 @@ App calls (the TV's GET /api/s/<id> and everything under /api/v/) carry
 apart. PAIR_REQUIRE_APP=1 rejects calls without it (403); until then they
 are only counted (hourly line on stderr, no ids) — 1.0.14/1.0.15 don't
 send it yet. The phone's browser PUT /api/s/<id> is never checked.
+
+**Traffic** (2026-12-18): every request's bytes in (request line, headers,
+body) and out (status, headers, body) are counted by kind (sync, vault,
+logs, assist, ai+mcp, play, other) and printed once an hour on stderr
+next to the app-calls line, with the sync GETs answered 200 / 304 and the
+sync PUTs. Totals only: no ids, tokens or addresses.
 
 It also forwards **Send log** (Settings > Help, lib/services/
 app_log.dart) to the owner's private Discord channel. The app redacts the
@@ -164,7 +172,7 @@ SYNC_TTL = 90 * 24 * 3600              # deleted after 3 months unused (owner)
 SYNC_TOUCH_EVERY = 24 * 3600           # GETs rewrite the expiry once a day
 SYNC_MAX_BODY = 4 * 1024 * 1024        # heavy user ~600 KB gzipped (2026-11-04)
 SYNC_PER_HOUR = 1200                   # requests per IP (memory only)
-SYNC_MAX_DEVICES = 4                   # owner, 2026-11-04 (3), 2026-11-13 (4)
+SYNC_MAX_DEVICES = 6                   # owner, 2026-11-04 (3), 2026-11-13 (4), 2026-12-18 (6)
 SYNC_DEVICE_IDLE = 30 * 24 * 3600      # a silent device's slot frees up
 SYNC_DEVICE_TOUCH = 3600               # last-seen rewritten at most hourly
 SYNC_REVOKED_TTL = 30 * 24 * 3600      # how long a reset marker stays
@@ -203,6 +211,102 @@ _vault_lock = threading.Lock()
 _app_lock = threading.Lock()
 _app_counts = {"app": 0, "other": 0}
 
+# Traffic per hour (totals only: never ids, tokens or addresses).
+TRAFFIC_KINDS = ("sync", "vault", "logs", "assist", "ai+mcp", "play", "other")
+_traffic_lock = threading.Lock()
+
+
+def _traffic_zero():
+    t = {k: [0, 0] for k in TRAFFIC_KINDS}  # kind -> [bytes in, bytes out]
+    t["sync_get_200"] = t["sync_get_304"] = t["sync_put"] = 0
+    return t
+
+
+_traffic = _traffic_zero()
+
+
+def _traffic_kind(path):
+    """Which line a request's bytes go on, from its path alone."""
+    if path.startswith("/api/sync/"):
+        return "play" if SYNC_PLAY_RE.match(path) else "sync"
+    if path.startswith("/api/v/"):
+        return "vault"
+    if path.startswith("/api/log"):
+        return "logs"
+    if path.startswith("/api/assist/") or path in ("/help", "/help/"):
+        return "assist"
+    if (path.startswith("/api/ai/") or path.startswith("/mcp/")
+            or path.startswith("/oauth/") or path.startswith("/.well-known/oauth")
+            or path in ("/ai", "/ai/", "/hub", "/hub/")):
+        return "ai+mcp"
+    return "other"
+
+
+def _traffic_add(path, method, status, got, sent):
+    kind = _traffic_kind(path)
+    with _traffic_lock:
+        _traffic[kind][0] += got
+        _traffic[kind][1] += sent
+        if kind == "sync" and SYNC_ID_RE.match(path):
+            if method == "GET" and status in (200, 304):
+                _traffic[f"sync_get_{status}"] += 1
+            elif method == "PUT":
+                _traffic["sync_put"] += 1
+
+
+def _mb(n):
+    return f"{n / 1e6:.1f} MB" if n >= 100_000 else f"{n / 1e3:.0f} KB"
+
+
+def _traffic_line():
+    """The hourly traffic line, and the counters start again. None when
+    nothing came in."""
+    global _traffic
+    with _traffic_lock:
+        t, _traffic = _traffic, _traffic_zero()
+    total_in = sum(t[k][0] for k in TRAFFIC_KINDS)
+    total_out = sum(t[k][1] for k in TRAFFIC_KINDS)
+    if not total_in and not total_out:
+        return None
+    parts = ", ".join(f"{k} {_mb(t[k][0])}/{_mb(t[k][1])}"
+                      for k in TRAFFIC_KINDS if t[k][0] or t[k][1])
+    return (f"traffic last hour: in {_mb(total_in)}, out {_mb(total_out)} "
+            f"(in/out: {parts}); sync GET 200={t['sync_get_200']} "
+            f"304={t['sync_get_304']}, PUT={t['sync_put']}")
+
+
+class _Counted:
+    """A request's rfile / wfile that counts the bytes going through it."""
+
+    __slots__ = ("_f", "n")
+
+    def __init__(self, f):
+        self._f = f
+        self.n = 0
+
+    def read(self, *a):
+        b = self._f.read(*a)
+        self.n += len(b)
+        return b
+
+    def readline(self, *a):
+        b = self._f.readline(*a)
+        self.n += len(b)
+        return b
+
+    def readinto(self, buf):
+        n = self._f.readinto(buf)
+        self.n += n or 0
+        return n
+
+    def write(self, b):
+        r = self._f.write(b)
+        self.n += len(b)
+        return r
+
+    def __getattr__(self, name):
+        return getattr(self._f, name)
+
 
 def _app_reporter():
     while True:
@@ -214,6 +318,9 @@ def _app_reporter():
             print(f"app calls last hour: {app} with {APP_HEADER}, {other} "
                   f"without ({'rejected' if REQUIRE_APP else 'allowed'})",
                   file=sys.stderr, flush=True)
+        line = _traffic_line()
+        if line:
+            print(line, file=sys.stderr, flush=True)
 
 
 def _vault_paths(vid):
@@ -385,6 +492,28 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, fmt, *args):  # no access log: URLs carry session ids
         pass
+
+    def setup(self):
+        super().setup()
+        self.rfile = _Counted(self.rfile)
+        self.wfile = _Counted(self.wfile)
+
+    def send_response(self, code, message=None):
+        self._status = code
+        super().send_response(code, message)
+
+    def handle_one_request(self):
+        # Keep-alive runs several requests on one connection: count each.
+        got, sent = self.rfile.n, self.wfile.n
+        self._status = 0
+        self.path = ""
+        try:
+            super().handle_one_request()
+        finally:
+            if self.path:
+                _traffic_add(self.path.split("?", 1)[0], self.command,
+                             self._status, self.rfile.n - got,
+                             self.wfile.n - sent)
 
     def do_GET(self):
         self._do_get()

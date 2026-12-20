@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="sports_helper_label">VesperTV Sports helper</string>
-    <string name="sports_helper_info">VesperTV Sports helper\n\nSports Trak gets its scores from ESPN, which refuses most VPN servers. In your VPN app, leave this app out of the VPN (split tunneling, also called "apps to bypass" or "exclude apps"). VesperTV and your channels stay in the VPN; only Sports Trak\'s score requests go through this app.\n\nIt only fetches scores, only for VesperTV. There is nothing to set here: press Back.</string>
+    <string name="sports_helper_label">VesperTV VPN helper</string>
+    <string name="sports_helper_info">VesperTV VPN helper\n\nSome services VesperTV asks refuse most VPN servers: Sports Trak\'s scores, and V-Musik\'s song lookups. In your VPN app, leave this app out of the VPN (split tunneling, also called "apps to bypass" or "exclude apps"). VesperTV, your channels and your music stay in the VPN; only those requests go through this app, on your own connection.\n\nIt only does that, only for VesperTV. There is nothing to set here: press Back.</string>
 </resources>

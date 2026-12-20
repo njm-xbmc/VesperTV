@@ -6,6 +6,7 @@ import '../l10n/l10n.dart';
 import '../models/archive_models.dart';
 import '../models/channel.dart';
 import 'archive_discovery_service.dart';
+import 'archive_ready_watch.dart';
 import 'archive_service.dart';
 import 'tracker_api.dart';
 import 'tracker_sync.dart';
@@ -156,6 +157,15 @@ class WatchTracker {
     if (looking != null) {
       _endedWhileLooking.add(channelId);
       await looking;
+    }
+    // A source's placeholder clip is never the title: no "watched", whatever
+    // path reports the stop.
+    final clips = ArchiveReadyWatch.instance;
+    if (clips.isClip(channelId, duration) || clips.endedAsClip(channelId)) {
+      if (_items.containsKey(channelId)) {
+        debugPrint('TrackerScrobble: stop skipped (a placeholder clip)');
+      }
+      return;
     }
     if (duration <= Duration.zero) {
       // Send log: a tracked play the trackers never heard end.

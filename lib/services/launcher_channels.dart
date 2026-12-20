@@ -16,6 +16,7 @@ import '../widgets/top_notice_overlay.dart';
 import 'app_preferences.dart';
 import 'archive_service.dart';
 import 'play_link.dart';
+import 'title_link.dart';
 import 'epg_service.dart';
 import 'episode_alerts.dart';
 import 'launcher_search.dart';
@@ -59,6 +60,9 @@ class LauncherCard {
     this.art,
     this.version,
     this.game,
+    this.titleLink,
+    this.tmdb,
+    this.imdb,
   });
 
   /// The card's own id, also in its link: one per episode, so a show's
@@ -94,6 +98,9 @@ class LauncherCard {
   final XtreamSeries? series;
   final ArchiveContinueItem? hubItem;
   final HubTitle? hubTitle;
+
+  /// A vespertv://title link (Vesper Home): its page ([TitleLink]).
+  final TitleLink? titleLink;
   final FollowedShow? followed;
 
   /// The show it belongs to, in [FollowedShow.key]'s form (not sent): a
@@ -113,6 +120,41 @@ class LauncherCard {
 
   final SportsGame? game;
 
+  /// The title's TMDB / IMDb ids for other apps (Vesper Home matches its
+  /// artwork with them: GitHub KC900/vesper-home#9): the movie's, or the
+  /// SHOW's for an episode or show card. Only real ids
+  /// ([LauncherChannels.realTmdb] / [LauncherChannels.realImdb]); null when
+  /// unknown. Mutable: an IPTV card's id can come from the catalog after the
+  /// card is built ([LauncherChannels.fillCatalogIds]).
+  String? tmdb;
+  String? imdb;
+
+  /// What goes on the card's link after `k` / `v` (LauncherChannels.kt
+  /// `cardLink`), in the title link's words ([TitleLink]): `type`
+  /// (movie / series), `tmdb`, `imdb`, and an episode's `season` /
+  /// `episode`. Empty for live channels, games and cards with no known id.
+  Map<String, String> get linkIds {
+    final t = tmdb, i = imdb;
+    if (t == null && i == null) return const {};
+    final show = type == 'episode' || type == 'series';
+    if (!show && type != 'movie') return const {};
+    var s = season, e = episode;
+    if (type == 'episode' && (s == null || e == null)) {
+      // An IPTV episode's name starts with its code ("S2E4 — Title").
+      final code = RegExp(r'^S(\d+)\s*E(\d+)', caseSensitive: false)
+          .firstMatch(episodeTitle?.trim() ?? '');
+      s ??= int.tryParse(code?.group(1) ?? '');
+      e ??= int.tryParse(code?.group(2) ?? '');
+    }
+    return {
+      'type': show ? 'series' : 'movie',
+      if (t != null) 'tmdb': t,
+      if (i != null) 'imdb': i,
+      if (type == 'episode' && s != null && s > 0) 'season': '$s',
+      if (type == 'episode' && e != null && e > 0) 'episode': '$e',
+    };
+  }
+
   Map<String, Object?> toMap() => {
         'key': key,
         'kind': kind,
@@ -130,6 +172,7 @@ class LauncherCard {
         if (live) 'live': true,
         if (art != null) 'art': art,
         if (version != null) 'v': version,
+        if (linkIds case final ids when ids.isNotEmpty) 'link': ids,
       };
 }
 
@@ -284,6 +327,23 @@ class LauncherChannels {
       await _openChannelLink(uri);
       return;
     }
+    if (uri != null && uri.host == TitleLink.host) {
+      _openedAt = DateTime.now();
+      final title = TitleLink.parse(uri);
+      if (title == null) {
+        debugPrint('Launcher: title link without a usable id or type');
+        TopNotice.show(tr('Title not found for this link'));
+        return;
+      }
+      debugPrint('Launcher: open title link (${title.describe()})');
+      await open?.call(LauncherCard(
+          key: 'title',
+          kind: 'search',
+          type: 'title',
+          title: '',
+          titleLink: title));
+      return;
+    }
     if (!_supported) return;
     if (uri != null && uri.path == '/find') {
       // The launcher's search (LauncherSearch): a picked result, or a
@@ -370,6 +430,7 @@ class LauncherChannels {
       } else {
         await _playlist?.ensureLiveChannelsLoaded();
         final watchNext = watchNextCards();
+        await _fillCatalogIds(watchNext);
         final previous = _decodeState(storage.getLauncherState());
         final state = stampEngaged(
             watchNext, previous, DateTime.now().millisecondsSinceEpoch);
@@ -540,6 +601,90 @@ class LauncherChannels {
   static String cardKey(String prefix, String identity) =>
       '$prefix:${sha1.convert(utf8.encode(identity)).toString().substring(0, 16)}';
 
+  /// [v] as a TMDB id (a positive whole number, as text), or null.
+  static String? realTmdb(Object? v) {
+    final n = int.tryParse('${v ?? ''}'.trim());
+    return n != null && n > 0 ? '$n' : null;
+  }
+
+  /// [v] as an IMDb id (`tt` + digits), or null.
+  static String? realImdb(Object? v) {
+    final id = '${v ?? ''}'.trim().toLowerCase();
+    return RegExp(r'^tt\d+$').hasMatch(id) ? id : null;
+  }
+
+  /// A Media Hub title's ids: its IMDb id, and TMDB's when the add-on names
+  /// the title by it (`tmdb:1399`).
+  static ({String? tmdb, String? imdb}) hubIds(ArchiveMeta meta) => (
+        tmdb: realTmdb(RegExp(r'^tmdb:(\d+)').firstMatch(meta.id)?.group(1)),
+        imdb: realImdb(meta.imdb),
+      );
+
+  /// The catalog's TMDB ids for IPTV cards that don't carry one (an
+  /// episode card's show: episodes never have it; a movie remembered before
+  /// its id was known). One lookup per send ([PlaylistManager
+  /// .catalogTmdbIds]); the provider's own ids only.
+  Future<void> _fillCatalogIds(List<LauncherCard> cards) async {
+    final playlist = _playlist;
+    if (playlist == null) return;
+    await fillCatalogIds(
+        cards,
+        (vod, series) =>
+            playlist.catalogTmdbIds(vodIds: vod, seriesIds: series));
+  }
+
+  /// [_fillCatalogIds] with its lookup given (tests).
+  @visibleForTesting
+  static Future<void> fillCatalogIds(
+      List<LauncherCard> cards,
+      Future<Map<String, String>> Function(
+              List<String> vodIds, List<String> seriesIds)
+          lookup) async {
+    String? vodOf(LauncherCard c) {
+      final ch = c.channel;
+      return c.type == 'movie' && ch != null && !ch.isLive ? ch.id : null;
+    }
+
+    String? seriesOf(LauncherCard c) {
+      if (c.series case final s?) return s.id;
+      final f = c.followed;
+      if (f == null || f.isMediaHub) return null;
+      final playlistId = f.playlistId, seriesId = f.seriesId;
+      if (playlistId == null || seriesId == null) return null;
+      return XtreamSeries(
+              seriesId: seriesId,
+              playlistId: playlistId,
+              name: '',
+              categoryId: '')
+          .id;
+    }
+
+    final missing = [
+      for (final c in cards)
+        if (c.tmdb == null && c.hubItem == null && c.hubTitle == null) c
+    ];
+    final vod = {
+      for (final c in missing)
+        if (vodOf(c) case final id?) id
+    };
+    final series = {
+      for (final c in missing)
+        if (seriesOf(c) case final id?) id
+    };
+    if (vod.isEmpty && series.isEmpty) return;
+    Map<String, String> found;
+    try {
+      found = await lookup(vod.toList(), series.toList());
+    } catch (e) {
+      debugPrint('Launcher: catalog ids failed: $e');
+      return;
+    }
+    for (final c in missing) {
+      final id = vodOf(c) ?? seriesOf(c);
+      c.tmdb = realTmdb(found[id]);
+    }
+  }
+
   /// Continue watching (playlists' movies and episodes, next episodes,
   /// Media Hub titles, in Home's order), new episodes of "Notify me" shows,
   /// then the Watch list's movies and shows.
@@ -587,6 +732,7 @@ class LauncherChannels {
       durationMs: durationMs,
       series: series,
       showKey: FollowedShow.iptvKey(series.playlistId, series.seriesId),
+      tmdb: realTmdb(series.tmdbId),
     );
   }
 
@@ -662,6 +808,8 @@ class LauncherChannels {
             positionMs: p.position,
             durationMs: p.duration,
             channel: c,
+            tmdb: realTmdb(c.tmdbId),
+            imdb: realImdb(c.imdbId),
           )
         ));
       }
@@ -688,6 +836,7 @@ class LauncherChannels {
           background: meta.backgroundUrl,
           poster: meta.posterUrl,
           imdb: meta.imdb);
+      final ids = hubIds(meta);
       cards.add((
         at: at,
         card: LauncherCard(
@@ -706,6 +855,8 @@ class LauncherChannels {
           durationMs: p.duration,
           hubItem: entry,
           showKey: FollowedShow.hubKey(source.manifestUrl, meta.id),
+          tmdb: ids.tmdb,
+          imdb: ids.imdb,
         )
       ));
     }
@@ -732,6 +883,12 @@ class LauncherChannels {
               poster: i.posterUrl,
               imdb: i.hub!.meta.imdb)
           : _iptvArt(i.backdropUrl, i.posterUrl);
+      final ids = i.hub != null
+          ? hubIds(i.hub!.meta)
+          : (
+              tmdb: realTmdb(i.series?.tmdbId ?? i.channel?.tmdbId),
+              imdb: realImdb(i.channel?.imdbId),
+            );
       cards.add(LauncherCard(
         key: cardKey('wl', i.id),
         kind: 'watchlist',
@@ -744,6 +901,8 @@ class LauncherChannels {
         channel: i.channel,
         series: i.series,
         hubTitle: i.hub,
+        tmdb: ids.tmdb,
+        imdb: ids.imdb,
       ));
     }
     return cards;
@@ -794,6 +953,8 @@ class LauncherChannels {
         engagedMs: n.at.millisecondsSinceEpoch,
         followed: show,
         showKey: n.showKey,
+        tmdb: realTmdb(show.tmdbId),
+        imdb: realImdb(show.imdbId),
       ));
     }
     return cards;

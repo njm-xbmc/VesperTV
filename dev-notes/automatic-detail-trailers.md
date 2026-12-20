@@ -151,3 +151,15 @@ apps, and that it stays out of the Apple builds.
   is the fallback.
 - Tests: youtube_streams_test, hub_card_trailer_test, detail_trailer_test (file / fallback
   / no file), addon_trailer_test (lookup order, quick, shared by title).
+
+## Cards widen only at rest (2026-12-17, Claude, `claude/card-trailer-rest`)
+
+Owner (Homatics): with Trailers on Media Hub cards on, rows felt jumpy ("it feels like the card expands right away
+trying to play the trailer"): widening at 0.5 s meant a normal D-pad pace (~0.5 s a press) widened each card,
+reflowed the row and shrank it on the next press. Now (`CardTrailerSlot.widenAfter` = 1.2 s = `startAfter`): the
+lookup stays at 0.3 s; the trailer starts at 1.2 s at rest (or later, as soon as its file is found) and the card
+widens at that start (`arm(onStart:)`), with its backdrop when that is in, else as a poster until the first picture;
+without a trailer it widens at the usual 2 s backdrop rest (`ArchiveScreenState.wideRest`). Same in a collection's
+page (`hub_folder_screen.dart`) and Expand collection / catalog (already wide: its trailer starts at 1.2 s). The
+0.5 s notes above are history. Tests: hub_card_trailer_test (steps every 600 ms never widen: fails on the old code),
+hub_collection_trailer_test.

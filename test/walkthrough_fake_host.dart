@@ -38,6 +38,9 @@ class FakeWalkthroughHost implements WalkthroughHost {
   void skipSection() => calls.add('skipSection');
 
   @override
+  void jumpTo(String id) => calls.add('jumpTo $id');
+
+  @override
   void finish() => calls.add('finish');
 
   @override

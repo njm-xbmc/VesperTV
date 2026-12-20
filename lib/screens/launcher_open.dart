@@ -17,6 +17,7 @@ import 'player_screen.dart';
 import 'search_screen.dart';
 import 'series_detail_screen.dart';
 import 'sports_screen.dart';
+import 'title_link_open.dart';
 
 /// Opens a TV launcher card ([LauncherChannels]) the way the same title
 /// opens from Home's rows: an IPTV movie or show on its page, a Media Hub
@@ -25,6 +26,11 @@ import 'sports_screen.dart';
 /// longer on: Sports Trak). Over whatever was open, like a fresh pick. The
 /// launcher's search results (LauncherSearch) open the same ways.
 Future<void> openLauncherCard(NavigatorState nav, LauncherCard card) async {
+  if (card.titleLink case final link?) {
+    // Leaves the page open until it knows what to open (it may ask first).
+    await openTitleLink(nav, link);
+    return;
+  }
   nav.popUntil((r) => r.isFirst);
   final context = nav.context;
   if (card.type == 'search') {

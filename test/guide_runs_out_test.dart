@@ -222,7 +222,7 @@ void main() {
               startMs: updated.add(hour * h).millisecondsSinceEpoch,
               stopMs: updated.add(hour * (h + 1)).millisecondsSinceEpoch,
               title: 'p',
-              description: null,
+              image: null, description: null,
             ),
       ], url, 1);
       final service = EpgService(s, database: epgDb);

@@ -4,7 +4,9 @@ import 'dart:io' show ProcessInfo;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import 'db_busy.dart';
 import 'db_waits.dart';
+import 'slow_calls.dart';
 
 /// Send-log diagnostics for very large playlists (a 300k-channel user's
 /// phone and Onn box froze for 1-6 s per press, LOG-ARF5AW / LOG-A2BGZA,
@@ -12,7 +14,10 @@ import 'db_waits.dart';
 /// - `MainStall:` every 10 s while the UI thread stalled (a 200 ms timer
 ///   firing late), with PlaylistManager notifies and TV home rebuilds in
 ///   that window and how long a `SELECT 1` waited on each database
-///   (`dbWait catalog= epg= epgRead= hub= posters=`, [DbPings]);
+///   (`dbWait catalog= epg= epgRead= hub= posters=`, [DbPings]), the
+///   Dart callbacks that held the thread (`slow=[...]`, [SlowCalls]) and,
+///   when the catalog waited, what it was busy with (`catalog busy[...]`,
+///   [DbBusy]);
 /// - `DbLocks:` every 10 s while calls waited 10 s for a database (sqflite's
 ///   per-call warning, counted: [DbLockWarnings]);
 /// - `Frames:` every 10 s with 100+ frames, or 5+ of 33 ms or more;
@@ -119,6 +124,8 @@ class PerfDiagnostics {
           (state != null && state != AppLifecycleState.resumed);
       _lifecycleChanged = false;
       if (late >= _stallMs && !away) {
+        // The next stall's async work gets named ([SlowCalls.arm]).
+        SlowCalls.arm();
         _stalls++;
         _stallTotalMs += late;
         if (late > _maxStallMs) _maxStallMs = late;
@@ -152,9 +159,17 @@ class PerfDiagnostics {
       // Calls that waited 10 s for a database: one line, not one each.
       final locks = DbLockWarnings.takeWindowLine();
       if (locks != null) debugPrint(locks);
+      // The slow callbacks of this window ([SlowCalls]), taken now so the
+      // next window starts empty even when nothing is printed.
+      final slow = SlowCalls.take();
+      // What the catalog is busy with, before the ping round (its own read
+      // joins that queue).
+      final catalogBusy = DbBusy.describe('catalog');
       final waits = await dbPings.round();
       final dbSlow = waits.any(DbPings.slow);
       if (stalls == 0 && !dbSlow) return;
+      final catalogSlow = waits.any((w) =>
+          w.startsWith('catalog=') && DbPings.slow(w));
       // maxBuild: a stall that is one frame's build vs work between frames;
       // jobs: [task]s running in the window; rss: memory (a big GC on a
       // full heap also freezes the remote, LOG-3B5RGF had 0.8-1.8 s stalls
@@ -162,7 +177,11 @@ class PerfDiagnostics {
       debugPrint('MainStall: n=$stalls max=${max}ms total=${total}ms '
           'notifies=$n homeBuilds=$builds maxBuild=${maxBuild}ms '
           'jobs=[${jobs.join(', ')}] rss=${ProcessInfo.currentRss >> 20}MB '
-          'dbWait ${waits.join(' ')}');
+          'dbWait ${waits.join(' ')}'
+          // stalls: the Dart callbacks that held the UI thread, or none
+          // (then a GC or the engine: work outside Dart callbacks).
+          '${stalls == 0 ? '' : slow.isEmpty ? ' slow=[none in Dart callbacks]' : ' slow=[${slow.join(', ')}]'}'
+          '${catalogSlow && catalogBusy != null ? ' $catalogBusy' : ''}');
     });
   }
 

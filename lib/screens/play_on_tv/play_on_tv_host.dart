@@ -242,6 +242,13 @@ class PlayOnTvHost {
     if (context == null || !context.mounted) return null;
     return showPlayOnTvAllow(context, phone);
   }
+
+  /// The same question for a Vesper Remote.
+  Future<bool?> askAllowRemote(String phone) async {
+    final context = navigatorKey.currentContext;
+    if (context == null || !context.mounted) return null;
+    return showPlayOnTvAllow(context, phone, remote: true);
+  }
 }
 
 /// [PlayOnTvCatalog] on the app's [PlaylistManager]: only what the active

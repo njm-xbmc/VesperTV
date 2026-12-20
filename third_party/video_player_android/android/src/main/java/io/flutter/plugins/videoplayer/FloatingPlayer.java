@@ -480,6 +480,9 @@ public final class FloatingPlayer implements MethodChannel.MethodCallHandler {
     return lastSummary;
   }
 
+  /** The app's AppFront.EXTRA: which of ours opened VesperTV (Send log only). */
+  static final String FROM_EXTRA = "vesper_from";
+
   /** A click on the window (an air mouse): VesperTV comes back (its own PiP close follows). */
   private void openApp() {
     Intent i = null;
@@ -489,6 +492,9 @@ public final class FloatingPlayer implements MethodChannel.MethodCallHandler {
     if (i == null) i = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
     if (i == null) return;
     i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+    // Send log (the app's AppFront): who opened VesperTV.
+    i.putExtra(FROM_EXTRA, "pip_click");
+    Log.i(TAG, "window clicked, opening VesperTV");
     try {
       context.startActivity(i);
     } catch (RuntimeException e) {

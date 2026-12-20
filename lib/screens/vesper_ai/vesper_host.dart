@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../music/music_screen.dart';
 import '../../l10n/l10n.dart';
@@ -93,7 +94,13 @@ class AppVesperHost implements VesperHost {
     final nav = _nav;
     final handled = GuideKey.openSection(nav, section, query: query);
     if (handled != null) return handled;
-    // No TV home open (Sports Mode): open the page itself.
+    // No TV home open (Sports Mode): open the page itself. Settings asks
+    // the PIN first, as every Settings opener on the TV does (Sports
+    // Mode's rail, the TV home's `_openSettings`).
+    if (section == 'settings') {
+      unawaited(_openSettingsLocked(nav));
+      return true;
+    }
     Widget? page = switch (section) {
       'home' => const HomeScreen(),
       'hub' when !prefs.hideArchive => ArchiveScreen(initialQuery: query),
@@ -101,13 +108,23 @@ class AppVesperHost implements VesperHost {
         MusicScreen(query: query),
       'sports' when !prefs.sportsTabHidden => const SportsScreen(),
       'search' => SearchScreen(initialScope: 'TV', initialQuery: query),
-      'settings' => const SettingsMenuScreen(),
       _ => null,
     };
     if (page == null) return false;
     nav.popUntil((r) => r.isFirst);
     unawaited(nav.push(MaterialPageRoute(builder: (_) => page)));
     return true;
+  }
+
+  Future<void> _openSettingsLocked(NavigatorState nav) async {
+    final context = navigatorKey.currentContext;
+    if (context == null) return;
+    final unlocked =
+        await context.read<ViewerProfileService>().requireUnlock(context);
+    if (!unlocked || !nav.mounted) return;
+    nav.popUntil((r) => r.isFirst);
+    unawaited(nav
+        .push(MaterialPageRoute(builder: (_) => const SettingsMenuScreen())));
   }
 
   @override
@@ -150,6 +167,8 @@ class AppVesperProfiles implements VesperProfileControl {
 
   @override
   List<ViewerProfile> get profiles => viewers.profiles;
+  @override
+  bool isHiddenHere(String id) => viewers.isHiddenHere(id);
   @override
   ViewerProfile get active => viewers.active;
   @override

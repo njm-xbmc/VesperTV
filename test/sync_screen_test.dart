@@ -12,13 +12,15 @@ import 'package:nox_iptv/services/device_transfer.dart';
 import 'package:nox_iptv/services/parental_pin.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/services/sync_link.dart';
-import 'package:nox_iptv/widgets/tv_menu_tile.dart';
+import 'package:nox_iptv/widgets/glass_filter_chip.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'sync_rows.dart';
+
 const limitMessage =
-    'This sync already has 4 devices. Stop syncing on one of them, then try again. A device unused for 30 days frees its place on its own.';
+    'This sync already has 6 devices. Stop syncing on one of them, then try again. A device unused for 30 days frees its place on its own.';
 const resetWarning =
     'Resetting the sync code removes all your encrypted data from the server. Every other device stops syncing and must be linked again with a new code. Save the new recovery code.';
 
@@ -72,7 +74,7 @@ class FakeSync extends CloudSyncService {
     if (deviceLimit) {
       state = SyncStatus.full;
       notifyListeners();
-      throw const SyncDeviceLimit(3);
+      throw const SyncDeviceLimit(6);
     }
     if (error != null) throw error!;
     state = SyncStatus.on;
@@ -85,7 +87,7 @@ class FakeSync extends CloudSyncService {
     if (deviceLimit) {
       state = SyncStatus.full;
       notifyListeners();
-      throw const SyncDeviceLimit(3);
+      throw const SyncDeviceLimit(6);
     }
     if (typo) return false;
     state = SyncStatus.on;
@@ -108,10 +110,14 @@ class FakeSync extends CloudSyncService {
 }
 
 void main() {
+  const question = 'Who uses VesperTV on this device?';
+  const haveCode = 'I have a code from another device';
+
   Future<(FakeSync, ParentalPin)> pump(WidgetTester tester,
       {bool tv = true,
       SyncStatus state = SyncStatus.off,
-      bool pin = false}) async {
+      bool pin = false,
+      SyncPage page = SyncPage.home}) async {
     SharedPreferences.setMockInitialValues({});
     final storage = StorageService();
     await storage.init();
@@ -128,33 +134,46 @@ void main() {
         ChangeNotifierProvider.value(value: prefs),
         Provider.value(value: parental),
       ],
-      child: MaterialApp(theme: ThemeData.dark(), home: const SyncScreen()),
+      child: MaterialApp(theme: ThemeData.dark(), home: SyncScreen(page: page)),
     ));
     await tester.pumpAndSettle();
     return (sync, parental);
   }
 
   Future<void> tap(WidgetTester tester, String title) async {
-    final target = find.widgetWithText(TvMenuTile, title).last;
+    final target = syncRow(title).last;
     await tester.ensureVisible(target);
     await tester.tap(target);
     await tester.pumpAndSettle();
   }
 
-  TvMenuTile tile(WidgetTester tester, String title) =>
-      tester.widget<TvMenuTile>(find.widgetWithText(TvMenuTile, title).last);
+  SyncRowView tile(WidgetTester tester, String title) =>
+      syncRowView(tester, title);
 
+  Future<void> key(WidgetTester tester, LogicalKeyboardKey k) async {
+    await tester.sendKeyEvent(k);
+    await tester.pumpAndSettle();
+  }
+
+  bool tabFocused(WidgetTester tester, String name) => tester
+      .widget<GlassFilterChip>(find.byKey(ValueKey('sync-tab-$name')))
+      .focusNode
+      .hasPrimaryFocus;
+
+  // The Sync page (owner, 2026-12-18): tabs + glass cards, Playlist
+  // Manager's look. Off = only Overview with the first question.
   for (final tv in [true, false]) {
     for (final state in SyncStatus.values) {
       testWidgets('$state at ${tv ? 'TV' : 'phone'} size has reachable actions',
           (tester) async {
-        tester.view.physicalSize =
-            tv ? const Size(1280, 720) : const Size(390, 844);
+        final size = tv ? const Size(960, 540) : const Size(390, 844);
+        tester.view.physicalSize = size;
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
         await pump(tester, tv: tv, state: state);
-        final first = state == SyncStatus.on ? 'Sync now' : 'Set up sync';
-        expect(tile(tester, first).focusNode!.hasFocus, isTrue);
+        final on = state == SyncStatus.on;
+        expect(tile(tester, on ? 'Sync now' : 'Just me').focusNode!.hasFocus,
+            isTrue);
         if (state == SyncStatus.revoked) {
           expect(
               find.text(
@@ -171,24 +190,49 @@ void main() {
           expect(find.text(limitMessage), findsOneWidget);
           expect(find.text('Sync now'), findsNothing);
         }
-        final expected = state == SyncStatus.on
-            ? [
-                'Devices on this sync',
-                'Link a device',
-                'Show recovery code',
-                'Reset sync code',
-                'Stop syncing on this device'
-              ]
-            : ['I have a code'];
-        for (final title in expected) {
-          await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-          await tester.pumpAndSettle();
-          expect(tile(tester, title).focusNode!.hasFocus, isTrue);
-          expect(
-              tester.getRect(find.widgetWithText(TvMenuTile, title)).overlaps(
-                  Offset.zero &
-                      (tv ? const Size(1280, 720) : const Size(390, 844))),
-              isTrue);
+        if (!on) {
+          // No tabs without a sync: only the first question.
+          expect(find.byKey(const ValueKey('sync-tab-devices')), findsNothing);
+          for (final hidden in ['Add a device', 'Advanced']) {
+            expect(syncRow(hidden), findsNothing);
+          }
+          for (final title in [
+            'My household',
+            haveCode,
+            'New to sync? See how it works'
+          ]) {
+            await key(tester, LogicalKeyboardKey.arrowDown);
+            expect(tile(tester, title).focusNode!.hasFocus, isTrue,
+                reason: title);
+            expect(tester.getRect(syncRow(title)).overlaps(Offset.zero & size),
+                isTrue);
+          }
+        } else {
+          // Your sync's card: beside This device on a TV, under it on a
+          // phone.
+          await key(
+              tester,
+              tv
+                  ? LogicalKeyboardKey.arrowRight
+                  : LogicalKeyboardKey.arrowDown);
+          expect(tile(tester, 'Add a device').focusNode!.hasFocus, isTrue);
+          if (tv) {
+            await key(tester, LogicalKeyboardKey.arrowLeft);
+            expect(tile(tester, 'Sync now').focusNode!.hasFocus, isTrue);
+          } else {
+            await key(tester, LogicalKeyboardKey.arrowUp);
+          }
+          // Up from the first card = its tab; Right = the next tab.
+          await key(tester, LogicalKeyboardKey.arrowUp);
+          expect(tabFocused(tester, 'overview'), isTrue);
+          await key(tester, LogicalKeyboardKey.arrowRight);
+          expect(tabFocused(tester, 'devices'), isTrue);
+          expect(syncRow('Add a device'), findsOneWidget);
+          await key(tester, LogicalKeyboardKey.arrowRight);
+          expect(tabFocused(tester, 'advanced'), isTrue);
+          await key(tester, LogicalKeyboardKey.arrowDown);
+          expect(find.text("Where it's kept"), findsOneWidget);
+          expect(syncRow('Show recovery code'), findsOne);
         }
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
@@ -196,24 +240,63 @@ void main() {
     }
   }
 
-  testWidgets('setup shows recovery once and restores focus to on actions',
+  testWidgets('Advanced: where it is kept, recovery, reset, stop',
       (tester) async {
-    final (sync, _) = await pump(tester);
-    await tap(tester, 'Set up sync');
-    expect(sync.setups, 1);
-    expect(find.text(recovery), findsOneWidget);
-    expect(find.byType(QrImageView), findsOneWidget);
-    expect(
-        tile(tester, 'I saved my recovery code').focusNode!.hasFocus, isTrue);
-    await tap(tester, 'I saved my recovery code');
-    expect(tile(tester, 'Sync now').focusNode!.hasFocus, isTrue);
-    await tap(tester, 'Sync now');
-    expect(sync.syncs, 1);
-    expect(find.textContaining('Last sync: '), findsOneWidget);
+    await pump(tester, state: SyncStatus.on, page: SyncPage.advanced);
+    expect(find.text("Kept on VesperTV's server (up to 6 devices)."),
+        findsOneWidget);
+    expect(tile(tester, 'Show recovery code').focusNode!.hasFocus, isTrue);
+    for (final title in ['Reset sync code', 'Stop syncing on this device']) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(tile(tester, title).focusNode!.hasFocus, isTrue);
+    }
+  });
+
+  for (final who in ['Just me', 'My household']) {
+    testWidgets('$who sets up sync, then Add a device with Done focused',
+        (tester) async {
+      final (sync, _) = await pump(tester);
+      // The answers are on the page itself, the first focused.
+      expect(find.text(question), findsOneWidget);
+      expect(tile(tester, 'Just me').focusNode!.hasFocus, isTrue);
+      expect(syncRow('My household'), findsOneWidget);
+      expect(syncRow(haveCode), findsOneWidget);
+      await tap(tester, who);
+      expect(sync.setups, 1);
+      expect(sync.reveals, 0); // the recovery code waits in Advanced
+      expect(find.text('Add a device'), findsOneWidget);
+      expect(find.byType(QrImageView), findsOneWidget);
+      expect(
+          find.text(
+              'Sync is on. Your recovery code is in Settings > Sync > Advanced.'),
+          findsOneWidget);
+      expect(tile(tester, 'Done').focusNode!.hasFocus, isTrue);
+      await tap(tester, 'Done');
+      // Back on Sync, now on: the tabs, Sync now focused.
+      expect(find.text(question), findsNothing);
+      expect(find.byKey(const ValueKey('sync-tab-devices')), findsOneWidget);
+      expect(tile(tester, 'Sync now').focusNode!.hasFocus, isTrue);
+      await tap(tester, 'Sync now');
+      expect(sync.syncs, 1);
+      expect(find.textContaining('In sync · '), findsWidgets);
+    });
+  }
+
+  testWidgets('the question page: I have a code opens Join', (tester) async {
+    await pump(tester, page: SyncPage.start);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(tile(tester, haveCode).focusNode!.hasFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    expect(find.text('Join sync'), findsOneWidget);
   });
 
   testWidgets('recovery requires PIN, Back never reveals it', (tester) async {
-    final (sync, _) = await pump(tester, state: SyncStatus.on, pin: true);
+    final (sync, _) = await pump(tester,
+        state: SyncStatus.on, pin: true, page: SyncPage.advanced);
     await tap(tester, 'Show recovery code');
     expect(find.text('Enter PIN'), findsOneWidget);
     expect(sync.reveals, 0);
@@ -237,6 +320,8 @@ void main() {
   testWidgets('reset and stop both default to Cancel, confirm then act',
       (tester) async {
     final (sync, _) = await pump(tester, state: SyncStatus.on);
+    await tester.tap(find.byKey(const ValueKey('sync-tab-advanced')));
+    await tester.pumpAndSettle();
     await tap(tester, 'Reset sync code');
     expect(find.text(resetWarning), findsOneWidget);
     expect(sync.resets, 0);
@@ -255,18 +340,24 @@ void main() {
     await tap(tester, 'Stop syncing on this device');
     await tap(tester, 'Stop syncing on this device');
     expect(sync.stops, 1);
-    expect(tile(tester, 'Set up sync').focusNode!.hasFocus, isTrue);
+    // No sync: the tabs go, the first question is back with focus.
+    expect(find.text('Advanced'), findsNothing);
+    expect(tile(tester, 'Just me').focusNode!.hasFocus, isTrue);
   });
 
   testWidgets('link QR is a phone link with the code after the #',
       (tester) async {
     await pump(tester, state: SyncStatus.on);
-    await tap(tester, 'Link a device');
+    await tap(tester, 'Add a device');
     // The code is in the fragment: browsers never send it to a server.
     final url = syncLinkUrl('1234567890123456');
     expect(url, '$cloudTransferBase/sync#1234567890123456');
     expect(find.byKey(ValueKey('sync-qr:$url')), findsOneWidget);
     expect(find.text('Sync a phone? Scan the QR code'), findsOneWidget);
+    expect(
+        find.text(
+            'On the other device, open Settings > Sync > I have a code from another device.'),
+        findsOneWidget);
   });
 
   testWidgets('a scanned code opens Join filled in; it joins only on OK',
@@ -303,26 +394,22 @@ void main() {
   testWidgets('link QR expires and hides the code; Back restores link focus',
       (tester) async {
     final (sync, _) = await pump(tester, state: SyncStatus.on);
-    await tap(tester, 'Link a device');
-    expect(
-        find.text(
-            'This code works for one device, once. Create a new code to link another device.'),
-        findsOneWidget);
+    await tap(tester, 'Add a device');
+    const once =
+        'This code works for one device, once. Create a new code to add another device.';
+    expect(find.text(once), findsOneWidget);
     expect(find.byType(QrImageView), findsOneWidget);
     expect(find.text('1234 5678 9012 3456'), findsOneWidget);
     expect(find.textContaining('Expires in '), findsOneWidget);
     await tester.pump(const Duration(seconds: 1));
     await tap(tester, 'Done');
     sync.linkExpires = DateTime.now().subtract(const Duration(seconds: 1));
-    await tap(tester, 'Link a device');
-    expect(
-        find.text(
-            'This code works for one device, once. Create a new code to link another device.'),
-        findsOneWidget);
+    await tap(tester, 'Add a device');
+    expect(find.text(once), findsOneWidget);
     expect(find.byType(QrImageView), findsNothing);
     expect(find.text('1234 5678 9012 3456'), findsNothing);
     await tap(tester, 'Done');
-    expect(tile(tester, 'Link a device').focusNode!.hasFocus, isTrue);
+    expect(tile(tester, 'Add a device').focusNode!.hasFocus, isTrue);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -334,7 +421,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final (sync, _) = await pump(tester, tv: tv);
-      await tap(tester, 'I have a code');
+      await tap(tester, haveCode);
       expect(tester.widget<TextField>(find.byType(TextField)).readOnly, tv);
       if (tv) {
         await tester.sendKeyEvent(LogicalKeyboardKey.select);
@@ -367,10 +454,10 @@ void main() {
   testWidgets(
       'setup double press is ignored while busy; pop during request is safe',
       (tester) async {
-    final (sync, _) = await pump(tester);
+    final (sync, _) = await pump(tester, page: SyncPage.start);
     sync.hold = Completer<void>();
-    tile(tester, 'Set up sync').onTap();
-    tile(tester, 'Set up sync').onTap();
+    tile(tester, 'Just me').onTap();
+    tile(tester, 'My household').onTap();
     await tester.pump();
     expect(sync.setups, 1);
     await tester.pumpWidget(const SizedBox());
@@ -389,7 +476,7 @@ void main() {
         addTearDown(tester.view.reset);
         final (sync, _) = await pump(tester, tv: tv);
         sync.deviceLimit = true;
-        await tap(tester, 'I have a code');
+        await tap(tester, haveCode);
         if (recoveryMode) await tap(tester, 'Use a recovery code');
         if (tv) {
           await tester.sendKeyEvent(LogicalKeyboardKey.select);
@@ -407,7 +494,7 @@ void main() {
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
         expect(find.text(limitMessage), findsOneWidget);
-        expect(tile(tester, 'Set up sync').focusNode!.hasFocus, isTrue);
+        expect(tile(tester, 'Just me').focusNode!.hasFocus, isTrue);
         await tester.pumpWidget(const SizedBox());
       });
     }

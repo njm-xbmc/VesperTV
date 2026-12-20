@@ -38,6 +38,7 @@ class _Guide extends EpgService {
           stopMs: p.stop.millisecondsSinceEpoch,
           title: p.title,
           description: cue(p.title) ? p.description : null,
+          image: null,
         )
     ];
     final kept = filterSportsTitles(

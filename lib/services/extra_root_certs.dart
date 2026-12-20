@@ -6,7 +6,8 @@ import 'package:flutter/foundation.dart';
 
 import 'device_memory_service.dart';
 
-/// Let's Encrypt's root certificates for Android 7.0, which lacks them.
+/// Let's Encrypt's root certificates for the devices that may lack them:
+/// Android 7.0 and Windows.
 ///
 /// Android added ISRG Root X1 in 7.1.1 (SDK 25) and ISRG Root X2 in 14. On a 7.0
 /// device (the app's minimum, e.g. 2015 Sony Bravia TVs) every HTTPS link whose
@@ -15,6 +16,12 @@ import 'device_memory_service.dart';
 /// root store, so the images stayed blank while other apps (with their own
 /// roots) showed them (Discord, 2026-11-26). The Android side of the player gets
 /// the same two roots from `res/xml/network_security_config.xml`.
+///
+/// Windows: the store holds only the roots Windows has fetched so far (it
+/// fetches one when a Windows program first needs it), and Dart's TLS reads
+/// the store without fetching. A PC without ISRG Root X1 couldn't reach the
+/// transfer server, which was fine (a Windows user, 2026-12-14). A PC that has
+/// them takes a second copy without complaint.
 class ExtraRootCerts {
   ExtraRootCerts._();
 
@@ -77,10 +84,14 @@ tL4ndQavEi51mI38AjEAi/V3bNTIZargCyzuFJ0nN6T5U6VR5CmD1/iQMVtCnwr1
     'ISRG Root X2': isrgRootX2,
   };
 
-  /// Only devices without ISRG Root X1 (before Android 7.1.1). On newer ones the
-  /// roots are already there, and adding one twice throws
+  /// Android only before 7.1.1, which lacks ISRG Root X1. On newer ones the
+  /// roots are already there, and adding one twice may throw
   /// CERT_ALREADY_IN_HASH_TABLE.
   static bool neededOn(int sdk) => sdk > 0 && sdk < 25;
+
+  /// Whether this run added them: each background isolate has its own default
+  /// context, so one that downloads takes this along ([installInIsolate]).
+  static bool needed = false;
 
   /// SHA-256 of [pem]'s certificate (DER), to check a copy is the real one.
   static String sha256Of(String pem) {
@@ -105,13 +116,27 @@ tL4ndQavEi51mI38AjEAi/V3bNTIZargCyzuFJ0nN6T5U6VR5CmD1/iQMVtCnwr1
     return added;
   }
 
-  /// At startup, before any HTTPS request (Android only).
+  /// At startup, before any HTTPS request (Windows and old Android).
   static Future<void> installIfNeeded() async {
-    if (!Platform.isAndroid) return;
-    final sdk = await DeviceTypeService.sdkInt();
-    if (!neededOn(sdk)) return;
+    final String system;
+    if (Platform.isWindows) {
+      system = 'Windows';
+    } else if (Platform.isAndroid) {
+      final sdk = await DeviceTypeService.sdkInt();
+      if (!neededOn(sdk)) return;
+      system = 'Android SDK $sdk';
+    } else {
+      return;
+    }
+    needed = true;
     final added = addTo(SecurityContext.defaultContext);
-    debugPrint('ExtraRootCerts: Android SDK $sdk, now trusting '
-        '${added.isEmpty ? 'nothing' : added.join(' + ')} (Let\'s Encrypt)');
+    debugPrint('ExtraRootCerts: $system, now trusting '
+        '${added.isEmpty ? 'nothing new' : added.join(' + ')} (Let\'s Encrypt)');
+  }
+
+  /// First thing in a background isolate that downloads; [roots] is the main
+  /// isolate's [needed].
+  static void installInIsolate(bool roots) {
+    if (roots) addTo(SecurityContext.defaultContext);
   }
 }

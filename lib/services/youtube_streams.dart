@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import 'sports_helper.dart' show VpnHelperMusicClient;
 import '../l10n/l10n.dart';
 import '../utils/app_store.dart';
 import '../utils/desktop_platform.dart';
@@ -148,7 +149,9 @@ double loudnessGainDb(Map? audioConfig, {double? fallbackLoudness}) {
 /// returns null. Never on App Store builds or Apple TV ([supported]).
 class YouTubeStreams {
   YouTubeStreams({http.Client? client, DateTime Function()? now})
-      : _client = client ?? http.Client(),
+      // The VPN helper (Android, when installed) for the player API: the
+      // bot check refuses most VPN addresses.
+      : _client = client ?? VpnHelperMusicClient(http.Client()),
         _now = now ?? DateTime.now;
 
   static final instance = YouTubeStreams();

@@ -24,7 +24,7 @@ void main() {
               startMs: base + p * 90 * 60000,
               stopMs: base + (p + 1) * 90 * 60000,
               title: 'Programme $p on $c',
-              description: 'A description of programme $p on channel $c, '
+              image: null, description: 'A description of programme $p on channel $c, '
                       'long enough to look like a real guide entry with a few '
                       'sentences about who is in it and what happens. ' *
                   2,

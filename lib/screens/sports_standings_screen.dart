@@ -364,8 +364,19 @@ class _SportsStandingsScreenState extends State<SportsStandingsScreen> {
     if (!league.hasTeamSchedules) return;
     final followed = widget.follows.isFollowed(league.id, team.id);
     final action = await showSportsTeamMenu(context,
-        team: team, followed: followed, canFollow: _canFollow);
+        team: team,
+        followed: followed,
+        canFollow: _canFollow,
+        ownRow: followed
+            ? widget.follows.hasRow(FollowedTeam(league.id, team.id))
+            : null);
     if (!mounted || action == null) return;
+    if (action == SportsTeamAction.ownRow) {
+      final t = FollowedTeam(league.id, team.id);
+      await widget.follows.setRow(t, !widget.follows.hasRow(t));
+      if (mounted) setState(() {});
+      return;
+    }
     if (action == SportsTeamAction.follow) {
       if (followed) {
         await widget.follows.unfollow(league.id, team.id);

@@ -12,6 +12,7 @@ void main() {
       HomeRowKind.watchList,
       HomeRowKind.collections,
       HomeRowKind.hubRows,
+      HomeRowKind.iptvRows,
       HomeRowKind.recentChannels,
       HomeRowKind.favourites,
       HomeRowKind.newMovies,
@@ -50,6 +51,7 @@ void main() {
       '-watchlist',
       '-collections',
       '-hub_rows',
+      '-iptv_rows',
       'recent',
       'favourites',
       'new_movies',
@@ -68,6 +70,7 @@ void main() {
       HomeRowKind.watchList,
       HomeRowKind.collections,
       HomeRowKind.hubRows,
+      HomeRowKind.iptvRows,
       HomeRowKind.recordings
     });
   });
@@ -173,6 +176,7 @@ void main() {
         'watchlist',
         'collections',
         'hub_rows',
+        'iptv_rows',
         '-recent',
         '-recordings',
         'favourites',

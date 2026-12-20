@@ -36,7 +36,10 @@ enum TitleHoldAction {
   external,
   playOnTv,
   details,
-  removeFromHistory
+  removeFromHistory,
+  searchLayout,
+  removeFromGroup,
+  addToGroup
 }
 
 /// [watched] is the movie's state; null for a show, which offers both
@@ -48,6 +51,9 @@ enum TitleHoldAction {
 /// (Kal-el23, Discord: change the source or the player instead of resuming).
 /// [removeFromHistory]: a watch-history card's first entry, Remove from
 /// watch history ([TitleHoldAction.removeFromHistory]).
+/// [searchGrid]: a result of Movies' / TV Shows' own search, shown in a grid
+/// (true) or in rows (false): offers the other one
+/// ([TitleHoldAction.searchLayout]).
 Future<TitleHoldAction?> showTitleHoldMenu(
   BuildContext context, {
   required String title,
@@ -57,6 +63,9 @@ Future<TitleHoldAction?> showTitleHoldMenu(
   PlayOnTvItem? playOnTv,
   bool details = false,
   bool removeFromHistory = false,
+  bool? searchGrid,
+  String? removeFromGroup,
+  bool addToGroup = false,
 }) async {
   final show = watched == null;
   final action = await showGlassMenu<TitleHoldAction>(
@@ -65,18 +74,29 @@ Future<TitleHoldAction?> showTitleHoldMenu(
       child: GlassMenuDialog(
         title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
         children: [
+          // A title in one of the viewer's own Movies / TV Shows groups
+          // (`UserVodGroups`): out of that group, first. It stays in its
+          // category.
+          if (removeFromGroup != null)
+            TvDialogOption(
+              autofocus: true,
+              onPressed: () =>
+                  Navigator.pop(ctx, TitleHoldAction.removeFromGroup),
+              child:
+                  Text(tr('Remove from {group}', {'group': removeFromGroup})),
+            ),
           // A watch-history card (Movies / TV Shows' History, Continue
           // Watching): first, as on Home's cards (owner, 2026-12-11).
           if (removeFromHistory)
             TvDialogOption(
-              autofocus: true,
+              autofocus: removeFromGroup == null,
               onPressed: () =>
                   Navigator.pop(ctx, TitleHoldAction.removeFromHistory),
               child: Text(tr('Remove from watch history')),
             ),
           if (details)
             TvDialogOption(
-              autofocus: !removeFromHistory,
+              autofocus: !removeFromHistory && removeFromGroup == null,
               onPressed: () => Navigator.pop(ctx, TitleHoldAction.details),
               child: Text(tr('Details')),
             ),
@@ -84,12 +104,20 @@ Future<TitleHoldAction?> showTitleHoldMenu(
               case final option?)
             option,
           TvDialogOption(
-            autofocus: !details && !removeFromHistory,
+            autofocus:
+                !details && !removeFromHistory && removeFromGroup == null,
             onPressed: () => Navigator.pop(ctx, TitleHoldAction.favorite),
             child: Text(isFavorite
                 ? tr('Remove from Favourites')
                 : tr('Add to Favourites')),
           ),
+          // Own Movies / TV Shows groups by hand (owner, 2026-12-19): copied
+          // in, it stays in its category (vod_group_pick.dart).
+          if (addToGroup)
+            TvDialogOption(
+              onPressed: () => Navigator.pop(ctx, TitleHoldAction.addToGroup),
+              child: Text(tr('Add to group…')),
+            ),
           if (show || watched == false)
             TvDialogOption(
               onPressed: () => Navigator.pop(ctx, TitleHoldAction.watched),
@@ -104,8 +132,14 @@ Future<TitleHoldAction?> showTitleHoldMenu(
                   ? tr('Mark every episode unwatched')
                   : tr('Mark as unwatched')),
             ),
-          if (external)
-            ...externalPlayerRows(ctx, TitleHoldAction.external),
+          if (external) ...externalPlayerRows(ctx, TitleHoldAction.external),
+          if (searchGrid != null)
+            TvDialogOption(
+              onPressed: () => Navigator.pop(ctx, TitleHoldAction.searchLayout),
+              child: Text(searchGrid
+                  ? tr('Show results in rows')
+                  : tr('Show results in a grid')),
+            ),
           TvDialogOption(
             onPressed: () => Navigator.pop(ctx),
             child: Text(tr('Cancel')),

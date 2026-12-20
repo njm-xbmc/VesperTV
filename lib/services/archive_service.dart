@@ -676,6 +676,11 @@ class ArchiveService extends ChangeNotifier {
     }
   }
 
+  /// The spotlight slideshow's titles of [type]: today's pick from
+  /// [whatsNew] ([HubDigitalReleases.slidesOf]).
+  Future<List<ArchiveMeta>> whatsNewSlides(ArchiveType type) async =>
+      HubDigitalReleases.slidesOf(await whatsNew(type), type);
+
   /// The source of [whatsNew]'s titles (title pages, Play), or null when
   /// it isn't offered.
   ArchiveSource? get whatsNewSource {

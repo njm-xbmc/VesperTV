@@ -6,6 +6,7 @@ import 'package:http/testing.dart';
 import 'package:nox_iptv/models/archive_models.dart';
 import 'package:nox_iptv/services/archive_api_service.dart';
 import 'package:nox_iptv/services/archive_cache.dart';
+import 'package:nox_iptv/services/archive_ready_watch.dart';
 import 'package:nox_iptv/services/archive_service.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/services/tracker_api.dart';
@@ -286,6 +287,18 @@ void main() {
         ch.id, const Duration(minutes: 90), const Duration(minutes: 100));
     expect(fake.scrobbles['api.trakt.tv /scrobble/stop']!['progress'], 90.0);
     expect(fake.scrobbles['api.simkl.com /scrobble/stop'], isNotNull);
+
+    // A debrid's 2:00 "not ready" clip for a 12 GB stream (LOG-DEDW4W):
+    // played to its end, it never marks the film watched.
+    fake.scrobbles.clear();
+    ArchiveReadyWatch.instance.register(ch.id,
+        metaId: heat.id, url: ch.url, bytes: 12 * 1000 * 1000 * 1000);
+    WatchTracker.instance.register(ch.id, TrackedItem.movie(heat.imdb!));
+    await WatchTracker.instance.stopped(
+        ch.id, const Duration(minutes: 2), const Duration(minutes: 2));
+    expect(fake.scrobbles['api.trakt.tv /scrobble/stop'], isNull);
+    expect(fake.scrobbles['api.simkl.com /scrobble/stop'], isNull);
+    ArchiveReadyWatch.instance.register(ch.id, metaId: heat.id, url: ch.url);
 
     // Untracked channels (live TV…) are never reported.
     fake.scrobbles.clear();

@@ -175,3 +175,26 @@ native `StreamStatsTest.keepsTuliproxFallbackReasonOfTheLatestAnswer`.
 ## Player API path from the Xtream login header (2026-12-10)
 
 Tuliprox takes `server_info.player_api_path` out of `player_api.php`'s JSON (an admin disliked users seeing it) and sends `X-Tuliprox-Player-Api-Path` on the account-info response instead (no action / `action=get_account_info`), same value and rules as the M3U header: only with the web UI, web auth and the user's Player API on; exposed through CORS (uzumaki). `XtreamApiService.authenticate` reads the header first and the JSON field as a fallback (older servers); neither = the host is forgotten as before. Builds before this one lose the Tuliprox extras on servers that drop the JSON field. test/tuliprox_xc_path_header_test.dart.
+
+## X-TP-Session-Id + catch-up release (2026-12-16, `claude/tp-session-id`)
+
+Agreed with uzumaki (owner: "add it"). `TuliproxSession` (lib/services/tuliprox_session_id.dart): one random UUID v4 per
+launch (`Random.secure`), never stored, synced, transferred or logged whole (Send log: `TuliproxSession: X-TP-Session-Id
+1a2b3c4d… on N Tuliprox host(s)`, the first 8 characters). Sent only to a host known as Tuliprox: `Tuliprox.knowsHost`
+(Settings > Tuliprox's server, a playlist whose server named its Player API path, `vesper_tuliprox_found`), or a host whose
+reply carried an `X-Tuliprox-*` header this run (`noteTuliproxReply`: player_api.php login, StreamOpenCheck). Never to
+another provider, logos, TMDB or free guides.
+
+Where it goes: every stream through `PlaylistUserAgent.channelHeadersWithFormat` (Android ExoPlayer via
+`PlaylistDns.streamHeaders` + HttpVideoAsset, native zap `replaceLive` takes the headers, mpv / AetherEngine
+`openDesktopStream`, StreamOpenCheck, PlaylistDnsRelay, the speed test, sniffs), Xtream `player_api.php` + lists
+(`XtreamApiService._headers`), M3U downloads (`M3uParser._request`; the background isolate adopts the app's id and the
+list's host: `forIsolate` / `adopt`), the provider's xmltv guide (`EpgService`), the Player API / admin routes
+(`TuliproxApi._headers`, `syncAuth`, recording headers, the `/ws` and `/me/events` sockets), recordings (`tpSession` ->
+RecorderService.kt, only to the URL's own host, not a redirect's), downloads (headers -> Downloader.kt). A channel's own
+header of that name wins.
+
+Catch-up releases its stream like live (promised to uzumaki): `tuliproxChannelRef` reads Xtream catch-up links
+(`/timeshift/{user}/{pass}/{minutes}/{start}/{id}.ts`, `/streaming/timeshift.php?username&password&stream`), so
+Android's `noteStarted` / `release` (on play of another link, stop) cover catch-up; mpv's `DesktopCatchup` notes the
+start and releases on another catch-up, back to live and closing. Tests: test/tuliprox_session_id_test.dart (6).

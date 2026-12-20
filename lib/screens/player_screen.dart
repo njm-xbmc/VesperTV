@@ -16,6 +16,7 @@ import '../utils/playback_modal_back_guard.dart';
 import '../services/app_preferences.dart';
 import '../services/epg_service.dart';
 import '../services/external_player.dart';
+import '../services/media_volume.dart';
 import '../services/playback_service.dart';
 import '../services/playing_game.dart';
 import '../services/sports_channel_matcher.dart' show SportsChannelPicks;
@@ -33,6 +34,7 @@ import '../services/skip_segments.dart';
 import '../services/same_show.dart';
 import '../services/storage_service.dart';
 import '../services/tuliprox.dart';
+import '../services/tv_system_pip.dart';
 import '../services/tv_pip.dart';
 import '../widgets/tv_pip_panel.dart';
 import '../widgets/tv_pip_permission_dialog.dart';
@@ -58,6 +60,7 @@ import '../widgets/skip_segment_button.dart';
 import '../widgets/watch_game_button.dart';
 import '../widgets/subtitle_overlay.dart';
 import '../widgets/player_side_panel.dart';
+import '../widgets/player_swipes.dart';
 import 'multiview_screen.dart';
 import 'search_screen.dart';
 import 'sports_live_list_screen.dart' show showFullScreenGameStats;
@@ -67,6 +70,9 @@ import '../widgets/player_clock_pill.dart';
 import '../widgets/phone_picture_in_picture.dart';
 import '../widgets/player_touch_lock.dart';
 import '../utils/refined_finish.dart';
+import '../services/stream_dashboard/stream_dashboard.dart';
+import '../services/stream_dashboard/stream_history.dart';
+import '../widgets/stream_dashboard_qr.dart';
 
 /// The route every full-screen player opens with, except from the guide's
 /// preview with the native surface on ([PlayerGlideRoute]).
@@ -1075,6 +1081,7 @@ class _PlayerScreenState extends State<PlayerScreen>
         return;
       }
       TopNotice.show(tr('Source changed to {stream}.', {'stream': name}));
+      StreamDashboard.instance.note(StreamEventKind.source, name);
     }));
   }
 
@@ -1120,6 +1127,10 @@ class _PlayerScreenState extends State<PlayerScreen>
           return;
         }
         if (picked != liveSourceAdd) {
+          StreamDashboard.instance.notePicked(sources[picked],
+              index: picked,
+              quality: entries[picked].quality ??
+                  liveSourceQuality(entries[picked].channel));
           final note = await playPickedLiveSource(
               playing, sources[picked], _playback.playLiveSource,
               playChannel: (c) => _playback.play(c),
@@ -1515,6 +1526,11 @@ class _PlayerScreenState extends State<PlayerScreen>
   /// viewer came from; Home then leaves it playing over another app.
   Future<void> _openPip(Channel channel) async {
     final pip = TvPip.instance;
+    debugPrint('TvPip: style ${pip.describeStyle()}');
+    if (pip.styleNow == TvPipStyle.system) {
+      await _openSystemPip();
+      return;
+    }
     // Which corner, size and sound (owner, 2026-12-13: "I wasn't asked which
     // corner"); the last ones focused, so OK twice starts it.
     final choice = await showTvPipPanel(context,
@@ -1539,6 +1555,29 @@ class _PlayerScreenState extends State<PlayerScreen>
     TopNotice.show(
         tr('Press Home to leave VesperTV. OK on the channel brings it back to full screen.'),
         duration: const Duration(seconds: 7));
+  }
+
+  /// Android's own picture in picture (TvSystemPip): the whole app goes
+  /// small with only the picture showing; back to full size is this screen
+  /// as it was, closing the window stops the stream and this screen.
+  Future<void> _openSystemPip() async {
+    final c = _playback.controller;
+    final aspect = c != null && c.value.isInitialized && c.value.aspectRatio > 0
+        ? c.value.aspectRatio
+        : 16 / 9;
+    _hideAll();
+    final answer = await TvSystemPip.instance.enter(aspect, onClosed: () async {
+      // Closed = done watching: the provider's connection goes too.
+      await _playback.stop();
+      if (mounted) Navigator.of(context).pop();
+    });
+    if (answer != 'ok') {
+      debugPrint("TvSystemPip: not started ($answer)");
+      if (mounted) {
+        TopNotice.show(tr("PiP couldn't start on this box."),
+            duration: const Duration(seconds: 6));
+      }
+    }
   }
 
   /// `PlaybackService`'s own controller is deliberately kept alive in the
@@ -1777,6 +1816,24 @@ class _PlayerScreenState extends State<PlayerScreen>
     unawaited(_playback.seekPlayer(controller, target));
   }
 
+  /// A phone's swipes over the picture (owner, 2026-12-18): up / down = the
+  /// next / previous channel (as CH- / CH+), left / right = the phone's
+  /// media volume, a swipe right from the left fifth = the side panel on a
+  /// live channel (it was a swipe right anywhere), left = close it. TV
+  /// boxes: none (the remote).
+  Widget _withSwipes(Channel channel, Widget child) {
+    if (!_touch) return child;
+    return PlayerSwipes(
+      onZap: _zapChannel,
+      volume: MediaVolume.instance,
+      onPanelSwipe:
+          channel.isLive && !_scheduleOpen && !_panelOpen ? _openPanel : null,
+      onPanelClose: _closePanel,
+      panelOpen: _panelOpen,
+      child: child,
+    );
+  }
+
   /// A remote's CH+/CH- (or Page Up/Down) keys: CH- = next channel (the
   /// one below in the list), CH+ = previous (above) — matches the guide,
   /// owner's call. Steps through the list the channel was picked from
@@ -1952,6 +2009,8 @@ class _PlayerScreenState extends State<PlayerScreen>
   void skip(int step) => _skipKey(step);
   @override
   void showInfo() => _toggleInfoCard();
+  @override
+  void showOptions() => _openOptions();
   @override
   void cycleFit() => unawaited(_cycleFit());
   @override
@@ -2274,7 +2333,13 @@ class _PlayerScreenState extends State<PlayerScreen>
   Widget build(BuildContext context) => PhonePictureInPicture(
         controller: context.watch<PlaybackService>().controller,
         isTelevision: context.watch<AppPreferences>().isTelevision,
-        builder: _buildPlayer,
+        // TV boxes: Android's own PiP (TvSystemPip) shows the picture only,
+        // as a phone's does.
+        builder: (context, inPip) => ValueListenableBuilder<bool>(
+          valueListenable: TvSystemPip.instance.active,
+          builder: (context, systemPip, _) =>
+              _buildPlayer(context, inPip || systemPip),
+        ),
       );
 
   Widget _buildPlayer(BuildContext context, bool inPip) {
@@ -2453,21 +2518,6 @@ class _PlayerScreenState extends State<PlayerScreen>
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: _revealBottomOnTap,
-                    // Touch has no Left key: swipe right opens the side
-                    // panel on a live channel, swipe left closes it.
-                    onHorizontalDragEnd: _touch
-                        ? (d) {
-                            final v = d.primaryVelocity ?? 0;
-                            if (v > 300 &&
-                                !_panelOpen &&
-                                !_scheduleOpen &&
-                                channel.isLive) {
-                              _openPanel();
-                            } else if (v < -300 && _panelOpen) {
-                              _closePanel();
-                            }
-                          }
-                        : null,
                     // No outer SafeArea here (deliberately — it was tried and
                     // wasn't the fix; left off anyway since it's unneeded once the
                     // real bug below is fixed). The top/bottom bars keep their own
@@ -2483,783 +2533,852 @@ class _PlayerScreenState extends State<PlayerScreen>
                     // video included — to 0x0 whenever `_UpNextBubble` had nothing
                     // to show (i.e. essentially always). That was the actual cause
                     // of the black fullscreen screen.
-                    child: Stack(
-                      children: [
-                        Positioned.fill(
-                          // See HomeScreen's identical fix for why this is
-                          // keyed to the channel rather than const.
-                          child: VideoPlayerPane(
-                            key: ValueKey(channel.id),
-                            showControls: false,
-                            showEpgBar: false,
-                            fit: prefs.videoFit,
-                            fullScreen: !inPip,
-                            switchButtonFocusNode: _switchButtonFocus,
-                          ),
-                        ),
-                        if (!inPip)
-                          Positioned(
-                            top: 56,
-                            left: 0,
-                            right: 0,
-                            child: IgnorePointer(
-                              child: AnimatedOpacity(
-                                key: const ValueKey('video-fit-pill'),
-                                opacity: _fitPillVisible ? 1 : 0,
-                                duration: const Duration(milliseconds: 180),
-                                child: Center(child: _FitPill(fit: _fitPill)),
+                    child: _withSwipes(
+                        channel,
+                        Stack(
+                          children: [
+                            Positioned.fill(
+                              // See HomeScreen's identical fix for why this is
+                              // keyed to the channel rather than const.
+                              child: VideoPlayerPane(
+                                key: ValueKey(channel.id),
+                                showControls: false,
+                                showEpgBar: false,
+                                fit: prefs.videoFit,
+                                fullScreen: !inPip,
+                                switchButtonFocusNode: _switchButtonFocus,
                               ),
                             ),
-                          ),
-                        // Settings > Advanced > Data pool overlay: under the
-                        // bars and menus, lifted over them.
-                        if (dataOverlay)
-                          DataPoolOverlay.positioned(
-                            corner: prefs.dataOverlayCorner,
-                            top: _dataOverlayTop(prefs, infoBarShown),
-                            bottom: _dataOverlayBottom(infoBarShown),
-                            child: AndroidDataPoolOverlay(
-                              key: ValueKey('data-overlay-${channel.id}'),
-                              controller: controller,
-                              items: prefs.dataOverlayItems,
-                              transparency: prefs.dataOverlayTransparency,
-                              size: prefs.dataOverlaySize,
-                              onDemand:
-                                  !channel.isLive && !channel.transientPlayback,
-                              fileSizeBytes: channel.mediaFileInfo?.sizeBytes,
-                            ),
-                          ),
-                        if (!inPip) ...[
-                          // Top bar: back, current/next EPG line (live only), search,
-                          // fullscreen toggle. Positioned has to be the outermost
-                          // widget of this Stack entry — burying it under
-                          // ExcludeFocus/AnimatedOpacity (as an earlier draft of
-                          // this did) breaks Stack's "nearest RenderObjectWidget
-                          // ancestor" resolution for Positioned's parent data.
-                          Positioned(
-                            top: 0,
-                            left: 0,
-                            right: 0,
-                            // Hidden = not tappable either (an invisible back
-                            // button used to still catch taps up there).
-                            // Touch only: on TV its items moved to the
-                            // options row (owner, 2026-11-05).
-                            child: IgnorePointer(
-                              ignoring: !_topVisible || !_touch,
-                              child: ExcludeFocus(
-                                excluding: !_topVisible || !_touch,
-                                child: AnimatedOpacity(
-                                  opacity: _topVisible && _touch ? 1 : 0,
-                                  duration: const Duration(milliseconds: 200),
-                                  child: FocusTraversalGroup(
-                                    child: FocusScope(
-                                      node: _topScope,
-                                      // A fade, not a band (the iPhone
-                                      // player's look, owner 2026-11-09).
-                                      child: Container(
-                                        decoration: BoxDecoration(
-                                          gradient: LinearGradient(
-                                            begin: Alignment.topCenter,
-                                            end: Alignment.bottomCenter,
-                                            colors: [
-                                              Colors.black
-                                                  .withValues(alpha: 0.7),
-                                              Colors.transparent,
-                                            ],
+                            if (!inPip)
+                              Positioned(
+                                top: 56,
+                                left: 0,
+                                right: 0,
+                                child: IgnorePointer(
+                                  child: AnimatedOpacity(
+                                    key: const ValueKey('video-fit-pill'),
+                                    opacity: _fitPillVisible ? 1 : 0,
+                                    duration: const Duration(milliseconds: 180),
+                                    child:
+                                        Center(child: _FitPill(fit: _fitPill)),
+                                  ),
+                                ),
+                              ),
+                            // Settings > Advanced > Data pool overlay: under the
+                            // bars and menus, lifted over them.
+                            if (dataOverlay)
+                              DataPoolOverlay.positioned(
+                                corner: prefs.dataOverlayCorner,
+                                top: _dataOverlayTop(prefs, infoBarShown),
+                                bottom: _dataOverlayBottom(infoBarShown),
+                                child: AndroidDataPoolOverlay(
+                                  key: ValueKey('data-overlay-${channel.id}'),
+                                  controller: controller,
+                                  items: prefs.dataOverlayItems,
+                                  transparency: prefs.dataOverlayTransparency,
+                                  size: prefs.dataOverlaySize,
+                                  onDemand: !channel.isLive &&
+                                      !channel.transientPlayback,
+                                  fileSizeBytes:
+                                      channel.mediaFileInfo?.sizeBytes,
+                                ),
+                              ),
+                            if (!inPip) ...[
+                              // Top bar: back, current/next EPG line (live only), search,
+                              // fullscreen toggle. Positioned has to be the outermost
+                              // widget of this Stack entry — burying it under
+                              // ExcludeFocus/AnimatedOpacity (as an earlier draft of
+                              // this did) breaks Stack's "nearest RenderObjectWidget
+                              // ancestor" resolution for Positioned's parent data.
+                              Positioned(
+                                top: 0,
+                                left: 0,
+                                right: 0,
+                                // Hidden = not tappable either (an invisible back
+                                // button used to still catch taps up there).
+                                // Touch only: on TV its items moved to the
+                                // options row (owner, 2026-11-05).
+                                child: IgnorePointer(
+                                  ignoring: !_topVisible || !_touch,
+                                  child: ExcludeFocus(
+                                    excluding: !_topVisible || !_touch,
+                                    child: AnimatedOpacity(
+                                      opacity: _topVisible && _touch ? 1 : 0,
+                                      duration:
+                                          const Duration(milliseconds: 200),
+                                      child: FocusTraversalGroup(
+                                        child: FocusScope(
+                                          node: _topScope,
+                                          // A fade, not a band (the iPhone
+                                          // player's look, owner 2026-11-09).
+                                          child: Container(
+                                            decoration: BoxDecoration(
+                                              gradient: LinearGradient(
+                                                begin: Alignment.topCenter,
+                                                end: Alignment.bottomCenter,
+                                                colors: [
+                                                  Colors.black
+                                                      .withValues(alpha: 0.7),
+                                                  Colors.transparent,
+                                                ],
+                                              ),
+                                            ),
+                                            padding: const EdgeInsets.fromLTRB(
+                                                4, 4, 4, 20),
+                                            child: SafeArea(
+                                              bottom: false,
+                                              child: Row(
+                                                children: [
+                                                  _TopBarIconButton(
+                                                    icon: Icons.arrow_back,
+                                                    tooltip: tr('Back'),
+                                                    onPressed: () =>
+                                                        Navigator.of(context)
+                                                            .pop(),
+                                                  ),
+                                                  // The title and the clock
+                                                  // (moved up from the bar on
+                                                  // touch), live: the programme
+                                                  // on now under it.
+                                                  Expanded(
+                                                    child: Column(
+                                                      mainAxisSize:
+                                                          MainAxisSize.min,
+                                                      crossAxisAlignment:
+                                                          CrossAxisAlignment
+                                                              .start,
+                                                      children: [
+                                                        PlayerBarTitle(
+                                                          title: channel.name,
+                                                          style: const TextStyle(
+                                                              color:
+                                                                  Colors.white,
+                                                              fontSize: 16,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w600),
+                                                        ),
+                                                        if (channel.isLive ||
+                                                            catchupAt != null)
+                                                          DefaultTextStyle
+                                                              .merge(
+                                                            style: const TextStyle(
+                                                                color: Colors
+                                                                    .white70),
+                                                            // epgId (rawId, or a
+                                                            // manual override),
+                                                            // not the composite
+                                                            // `id` — see
+                                                            // PlaylistManager
+                                                            // .knownChannelIdsFor.
+                                                            child: EpgGuide(
+                                                                channelId:
+                                                                    channel
+                                                                        .epgId,
+                                                                compact: true,
+                                                                at: catchupAt),
+                                                          ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                  // Media Hub: other files of
+                                                  // this title (a remote uses
+                                                  // Right; touch has no key).
+                                                  // Live: the tab on the right
+                                                  // edge (see below).
+                                                  if (playback.episodeList !=
+                                                      null)
+                                                    _TopBarIconButton(
+                                                      icon: Icons
+                                                          .video_library_outlined,
+                                                      tooltip: tr('Episodes'),
+                                                      onPressed: _openEpisodes,
+                                                    ),
+                                                  if (widget.sources != null)
+                                                    _TopBarIconButton(
+                                                      icon: Icons.swap_horiz,
+                                                      tooltip: tr('Sources'),
+                                                      onPressed: _openSources,
+                                                    )
+                                                  // Live: the channel's other
+                                                  // sources (a remote finds them
+                                                  // in the Down options row;
+                                                  // phones had no way in).
+                                                  else if (channel.isLive &&
+                                                      playback.catchup == null)
+                                                    _TopBarIconButton(
+                                                      icon: Icons.swap_horiz,
+                                                      tooltip: tr('Sources'),
+                                                      onPressed:
+                                                          _openLiveSources,
+                                                    ),
+                                                  _TopBarIconButton(
+                                                    icon: Icons.search,
+                                                    tooltip: tr('Search'),
+                                                    onPressed: () =>
+                                                        Navigator.of(context)
+                                                            .push(
+                                                      MaterialPageRoute(
+                                                        builder: (_) =>
+                                                            SearchScreen(
+                                                                initialScope:
+                                                                    _searchScope),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  if (_touch)
+                                                    _TopBarIconButton(
+                                                      icon:
+                                                          Icons.screen_rotation,
+                                                      tooltip: tr('Rotate'),
+                                                      onPressed:
+                                                          _toggleRotation,
+                                                    ),
+                                                  if (phoneTouch)
+                                                    _TopBarIconButton(
+                                                      icon: Icons.lock_open,
+                                                      tooltip: tr(
+                                                          'Lock touch controls'),
+                                                      onPressed: () =>
+                                                          _setTouchLocked(true),
+                                                    ),
+                                                  _TopBarIconButton(
+                                                    icon: prefs.videoFit.icon,
+                                                    tooltip: tr(
+                                                        prefs.videoFit.label),
+                                                    onPressed: _cycleFit,
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
                                           ),
                                         ),
-                                        padding: const EdgeInsets.fromLTRB(
-                                            4, 4, 4, 20),
-                                        child: SafeArea(
-                                          bottom: false,
-                                          child: Row(
-                                            children: [
-                                              _TopBarIconButton(
-                                                icon: Icons.arrow_back,
-                                                tooltip: tr('Back'),
-                                                onPressed: () =>
-                                                    Navigator.of(context).pop(),
-                                              ),
-                                              // The title and the clock
-                                              // (moved up from the bar on
-                                              // touch), live: the programme
-                                              // on now under it.
-                                              Expanded(
-                                                child: Column(
-                                                  mainAxisSize:
-                                                      MainAxisSize.min,
-                                                  crossAxisAlignment:
-                                                      CrossAxisAlignment.start,
-                                                  children: [
-                                                    PlayerBarTitle(
-                                                      title: channel.name,
-                                                      style: const TextStyle(
-                                                          color: Colors.white,
-                                                          fontSize: 16,
-                                                          fontWeight:
-                                                              FontWeight.w600),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+
+                              // Touch: the top bar has its own clock.
+                              if (prefs.playerClock)
+                                PlayerClockPill(
+                                    top: 6,
+                                    // The info bar starts with its own clock.
+                                    visible: !(_touch && _topVisible) &&
+                                        !infoBarShown),
+                              if (channel.mediaFileInfo case final info?)
+                                MediaFileInfoOverlay(
+                                  key: ValueKey('file-info-${channel.id}'),
+                                  top: (_touch ? 72 : 16) +
+                                      (prefs.playerClock && !_touch
+                                          ? PlayerClockPill.height
+                                          : 0),
+                                  info: info,
+                                  requests: _fileInfoRequests,
+                                ),
+                              // Touch: the top bar already names the title.
+                              if (channel.mediaFileInfo != null && !_touch)
+                                MediaTitleCue.forChannel(
+                                  key: ValueKey('title-cue-${channel.id}'),
+                                  seriesName: channel.seriesName,
+                                  name: channel.name,
+                                  requests: _fileInfoRequests,
+                                ),
+                              // The schedule control stays inside the compact info card.
+                              Positioned(
+                                top: MediaQuery.paddingOf(context).top + 48,
+                                left: 0,
+                                right: 0,
+                                child: AnimatedOpacity(
+                                  opacity: _zapInfoVisible && !_infoBar ? 1 : 0,
+                                  duration: const Duration(milliseconds: 200),
+                                  child: IgnorePointer(
+                                    ignoring: !_zapInfoVisible || _infoBar,
+                                    child: ExcludeFocus(
+                                      excluding: !_zapInfoVisible || _infoBar,
+                                      child: Center(
+                                          child: LiveChannelInfoCard(
+                                        channel: channel,
+                                        at: catchupAt,
+                                        touch: _touch,
+                                        scheduleFocus: _scheduleChipFocus,
+                                        onScheduleKey: _onScheduleChipKey,
+                                        onSchedule: _openSchedule,
+                                      )),
+                                    ),
+                                  ),
+                                ),
+                              ),
+
+                              // One bottom layout keeps captions above the actual panel
+                              // height, including on phones and with larger text. Only
+                              // build the Data pool while visible (it polls the player).
+                              // Over the info bar while it shows.
+                              if (controller != null)
+                                AnimatedPositioned(
+                                  duration: const Duration(milliseconds: 200),
+                                  left: 0,
+                                  right: 0,
+                                  bottom: infoBarShown
+                                      ? PlayerControls.liveInfoBarHeight + 8
+                                      : 48,
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      IgnorePointer(
+                                        child: SubtitleOverlay(
+                                            controller: controller),
+                                      ),
+                                      if (_dataPoolVisible)
+                                        Padding(
+                                          padding: const EdgeInsets.fromLTRB(
+                                              16, 8, 16, 0),
+                                          child: ConstrainedBox(
+                                            constraints: BoxConstraints(
+                                              maxHeight:
+                                                  MediaQuery.sizeOf(context)
+                                                          .height *
+                                                      0.45,
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Flexible(
+                                                  child: SingleChildScrollView(
+                                                    child: DataPoolCard(
+                                                      controller: controller,
+                                                      since:
+                                                          playback.playingSince,
+                                                      showFileSize: !channel
+                                                              .isLive &&
+                                                          !channel
+                                                              .transientPlayback,
+                                                      fileSizeBytes: channel
+                                                          .mediaFileInfo
+                                                          ?.sizeBytes,
                                                     ),
-                                                    if (channel.isLive ||
-                                                        catchupAt != null)
-                                                      DefaultTextStyle.merge(
-                                                        style: const TextStyle(
-                                                            color:
-                                                                Colors.white70),
-                                                        // epgId (rawId, or a
-                                                        // manual override),
-                                                        // not the composite
-                                                        // `id` — see
-                                                        // PlaylistManager
-                                                        // .knownChannelIdsFor.
-                                                        child: EpgGuide(
-                                                            channelId:
-                                                                channel.epgId,
-                                                            compact: true,
-                                                            at: catchupAt),
-                                                      ),
-                                                  ],
-                                                ),
-                                              ),
-                                              // Media Hub: other files of
-                                              // this title (a remote uses
-                                              // Right; touch has no key).
-                                              // Live: the tab on the right
-                                              // edge (see below).
-                                              if (playback.episodeList != null)
-                                                _TopBarIconButton(
-                                                  icon: Icons
-                                                      .video_library_outlined,
-                                                  tooltip: tr('Episodes'),
-                                                  onPressed: _openEpisodes,
-                                                ),
-                                              if (widget.sources != null)
-                                                _TopBarIconButton(
-                                                  icon: Icons.swap_horiz,
-                                                  tooltip: tr('Sources'),
-                                                  onPressed: _openSources,
-                                                )
-                                              // Live: the channel's other
-                                              // sources (a remote finds them
-                                              // in the Down options row;
-                                              // phones had no way in).
-                                              else if (channel.isLive &&
-                                                  playback.catchup == null)
-                                                _TopBarIconButton(
-                                                  icon: Icons.swap_horiz,
-                                                  tooltip: tr('Sources'),
-                                                  onPressed: _openLiveSources,
-                                                ),
-                                              _TopBarIconButton(
-                                                icon: Icons.search,
-                                                tooltip: tr('Search'),
-                                                onPressed: () =>
-                                                    Navigator.of(context).push(
-                                                  MaterialPageRoute(
-                                                    builder: (_) =>
-                                                        SearchScreen(
-                                                            initialScope:
-                                                                _searchScope),
                                                   ),
                                                 ),
-                                              ),
-                                              if (_touch)
-                                                _TopBarIconButton(
-                                                  icon: Icons.screen_rotation,
-                                                  tooltip: tr('Rotate'),
-                                                  onPressed: _toggleRotation,
-                                                ),
-                                              if (phoneTouch)
-                                                _TopBarIconButton(
-                                                  icon: Icons.lock_open,
-                                                  tooltip:
-                                                      tr('Lock touch controls'),
-                                                  onPressed: () =>
-                                                      _setTouchLocked(true),
-                                                ),
-                                              _TopBarIconButton(
-                                                icon: prefs.videoFit.icon,
-                                                tooltip:
-                                                    tr(prefs.videoFit.label),
-                                                onPressed: _cycleFit,
-                                              ),
-                                            ],
+                                                // The phone's stream
+                                                // dashboard (TV boxes; a
+                                                // phone is the phone).
+                                                if (StreamDashboard.supported &&
+                                                    !_touch &&
+                                                    MediaQuery.sizeOf(context)
+                                                            .width >=
+                                                        700) ...[
+                                                  const SizedBox(width: 12),
+                                                  const StreamDashboardQr(),
+                                                ],
+                                              ],
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                    ),
+                                    ],
                                   ),
                                 ),
-                              ),
-                            ),
-                          ),
 
-                          // Touch: the top bar has its own clock.
-                          if (prefs.playerClock)
-                            PlayerClockPill(
-                                top: 6,
-                                // The info bar starts with its own clock.
-                                visible:
-                                    !(_touch && _topVisible) && !infoBarShown),
-                          if (channel.mediaFileInfo case final info?)
-                            MediaFileInfoOverlay(
-                              key: ValueKey('file-info-${channel.id}'),
-                              top: (_touch ? 72 : 16) +
-                                  (prefs.playerClock && !_touch
-                                      ? PlayerClockPill.height
-                                      : 0),
-                              info: info,
-                              requests: _fileInfoRequests,
-                            ),
-                          // Touch: the top bar already names the title.
-                          if (channel.mediaFileInfo != null && !_touch)
-                            MediaTitleCue.forChannel(
-                              key: ValueKey('title-cue-${channel.id}'),
-                              seriesName: channel.seriesName,
-                              name: channel.name,
-                              requests: _fileInfoRequests,
-                            ),
-                          // The schedule control stays inside the compact info card.
-                          Positioned(
-                            top: MediaQuery.paddingOf(context).top + 48,
-                            left: 0,
-                            right: 0,
-                            child: AnimatedOpacity(
-                              opacity: _zapInfoVisible && !_infoBar ? 1 : 0,
-                              duration: const Duration(milliseconds: 200),
-                              child: IgnorePointer(
-                                ignoring: !_zapInfoVisible || _infoBar,
-                                child: ExcludeFocus(
-                                  excluding: !_zapInfoVisible || _infoBar,
-                                  child: Center(
-                                      child: LiveChannelInfoCard(
-                                    channel: channel,
-                                    at: catchupAt,
-                                    touch: _touch,
-                                    scheduleFocus: _scheduleChipFocus,
-                                    onScheduleKey: _onScheduleChipKey,
-                                    onSchedule: _openSchedule,
-                                  )),
-                                ),
-                              ),
-                            ),
-                          ),
-
-                          // One bottom layout keeps captions above the actual panel
-                          // height, including on phones and with larger text. Only
-                          // build the Data pool while visible (it polls the player).
-                          // Over the info bar while it shows.
-                          if (controller != null)
-                            AnimatedPositioned(
-                              duration: const Duration(milliseconds: 200),
-                              left: 0,
-                              right: 0,
-                              bottom: infoBarShown
-                                  ? PlayerControls.liveInfoBarHeight + 8
-                                  : 48,
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  IgnorePointer(
-                                    child:
-                                        SubtitleOverlay(controller: controller),
-                                  ),
-                                  if (_dataPoolVisible)
-                                    Padding(
-                                      padding: const EdgeInsets.fromLTRB(
-                                          16, 8, 16, 0),
-                                      child: ConstrainedBox(
-                                        constraints: BoxConstraints(
-                                          maxHeight: MediaQuery.sizeOf(context)
-                                                  .height *
-                                              0.45,
-                                        ),
-                                        child: SingleChildScrollView(
-                                          child: DataPoolCard(
+                              // Bottom bar: title, seek bar, play/pause.
+                              if (controller != null)
+                                Positioned(
+                                  left: 0,
+                                  right: 0,
+                                  bottom: 0,
+                                  child: ExcludeFocus(
+                                    key: _bottomBarKey,
+                                    excluding: !_bottomVisible,
+                                    child: AnimatedOpacity(
+                                      opacity: _bottomVisible || infoBarShown
+                                          ? 1
+                                          : 0,
+                                      duration:
+                                          const Duration(milliseconds: 200),
+                                      child: FocusTraversalGroup(
+                                        child: FocusScope(
+                                          node: _bottomScope,
+                                          child: PlayerControls(
+                                            active:
+                                                _bottomVisible || infoBarShown,
+                                            liveInfoBar: _infoBar,
+                                            infoBarButtons: _bottomVisible,
+                                            onSchedule: _openSchedule,
+                                            insetForSystemBars: true,
                                             controller: controller,
-                                            since: playback.playingSince,
-                                            showFileSize: !channel.isLive &&
-                                                !channel.transientPlayback,
-                                            fileSizeBytes: channel
-                                                .mediaFileInfo?.sizeBytes,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-
-                          // Bottom bar: title, seek bar, play/pause.
-                          if (controller != null)
-                            Positioned(
-                              left: 0,
-                              right: 0,
-                              bottom: 0,
-                              child: ExcludeFocus(
-                                key: _bottomBarKey,
-                                excluding: !_bottomVisible,
-                                child: AnimatedOpacity(
-                                  opacity:
-                                      _bottomVisible || infoBarShown ? 1 : 0,
-                                  duration: const Duration(milliseconds: 200),
-                                  child: FocusTraversalGroup(
-                                    child: FocusScope(
-                                      node: _bottomScope,
-                                      child: PlayerControls(
-                                        active: _bottomVisible || infoBarShown,
-                                        liveInfoBar: _infoBar,
-                                        infoBarButtons: _bottomVisible,
-                                        onSchedule: _openSchedule,
-                                        insetForSystemBars: true,
-                                        controller: controller,
-                                        title: channel.name,
-                                        // epgId (rawId, or a manual override), not the composite `id` —
-                                        // see PlaylistManager
-                                        // .knownChannelIdsFor's doc comment;
-                                        // Channel.isLiveId also documents
-                                        // that it expects rawId, not id.
-                                        channelId: channel.epgId,
-                                        isLive: channel.isLive,
-                                        isFavorite: channel.isFavorite,
-                                        onToggleFavorite: () =>
-                                            playlist.toggleFavorite(channel),
-                                        onPrevious:
-                                            playback.previousUpChannel != null
+                                            title: channel.name,
+                                            // epgId (rawId, or a manual override), not the composite `id` —
+                                            // see PlaylistManager
+                                            // .knownChannelIdsFor's doc comment;
+                                            // Channel.isLiveId also documents
+                                            // that it expects rawId, not id.
+                                            channelId: channel.epgId,
+                                            isLive: channel.isLive,
+                                            isFavorite: channel.isFavorite,
+                                            onToggleFavorite: () => playlist
+                                                .toggleFavorite(channel),
+                                            onPrevious: playback
+                                                        .previousUpChannel !=
+                                                    null
                                                 ? () => playback.play(
                                                     playback.previousUpChannel!)
                                                 : null,
-                                        onNext: playback.nextUpChannel != null
-                                            ? () => playback
-                                                .play(playback.nextUpChannel!)
-                                            : null,
-                                        onActivity: _resetHideTimer,
-                                        linkedChannel: linkedChannel,
-                                        channel: channel,
-                                        showMore: _moreVisible,
-                                        onToggleMore: () => setState(
-                                            () => _moreVisible = !_moreVisible),
-                                        playFocusNode: _playFocus,
-                                        showActions: _touch,
-                                        touchLayout: _touch,
-                                        onStreamInfo: _touch && prefs.dataPool
-                                            ? _toggleTouchDataPool
-                                            : null,
-                                        onToggleDataOverlay:
-                                            _touch && prefs.dataOverlay
+                                            onNext:
+                                                playback.nextUpChannel != null
+                                                    ? () => playback.play(
+                                                        playback.nextUpChannel!)
+                                                    : null,
+                                            onActivity: _resetHideTimer,
+                                            linkedChannel: linkedChannel,
+                                            channel: channel,
+                                            showMore: _moreVisible,
+                                            onToggleMore: () => setState(() =>
+                                                _moreVisible = !_moreVisible),
+                                            playFocusNode: _playFocus,
+                                            showActions: _touch,
+                                            touchLayout: _touch,
+                                            onStreamInfo:
+                                                _touch && prefs.dataPool
+                                                    ? _toggleTouchDataPool
+                                                    : null,
+                                            onToggleDataOverlay: _touch &&
+                                                    prefs.dataOverlay
                                                 ? prefs.toggleDataOverlayShown
                                                 : null,
-                                        dataOverlayShown:
-                                            prefs.dataOverlayShown,
-                                        onGameStats: _touch && statsGame != null
-                                            ? () => unawaited(_openGameStats())
-                                            : null,
-                                        onPlayOnTv: _touch &&
-                                                PlayOnTv.canSend &&
-                                                playback.catchup == null &&
-                                                PlayOnTvItems.channel(
-                                                        context.read<
-                                                            PlaylistManager>(),
-                                                        channel) !=
-                                                    null
-                                            ? () =>
-                                                unawaited(_playOnTv(channel))
-                                            : null,
-                                        onOpenMultiview:
-                                            _multiviewable(channel) &&
-                                                    !prefs.hideMultiview
-                                                ? () => _openMultiview(channel)
+                                            dataOverlayShown:
+                                                prefs.dataOverlayShown,
+                                            onGameStats: _touch &&
+                                                    statsGame != null
+                                                ? () =>
+                                                    unawaited(_openGameStats())
                                                 : null,
+                                            onPlayOnTv: _touch &&
+                                                    PlayOnTv.canSend &&
+                                                    playback.catchup == null &&
+                                                    PlayOnTvItems.channel(
+                                                            context.read<
+                                                                PlaylistManager>(),
+                                                            channel) !=
+                                                        null
+                                                ? () => unawaited(
+                                                    _playOnTv(channel))
+                                                : null,
+                                            onOpenMultiview:
+                                                _multiviewable(channel) &&
+                                                        !prefs.hideMultiview
+                                                    ? () =>
+                                                        _openMultiview(channel)
+                                                    : null,
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
-                              ),
-                            ),
 
-                          // Touch: big round play/pause and -10 / +10 in
-                          // the middle of the picture, with the bars (the
-                          // iPhone player's look, owner 2026-11-09).
-                          if (controller != null && _touch && !touchLocked)
-                            Positioned.fill(
-                              child: IgnorePointer(
-                                ignoring: !_bottomVisible,
-                                child: ExcludeFocus(
-                                  child: AnimatedOpacity(
-                                    opacity: _bottomVisible ? 1 : 0,
-                                    duration: const Duration(milliseconds: 200),
-                                    child: Center(
-                                      child: PlayerTouchTransport(
-                                        controller: controller,
-                                        isLive: channel.isLive,
-                                        onActivity: _resetHideTimer,
+                              // Touch: big round play/pause and -10 / +10 in
+                              // the middle of the picture, with the bars (the
+                              // iPhone player's look, owner 2026-11-09).
+                              if (controller != null && _touch && !touchLocked)
+                                Positioned.fill(
+                                  child: IgnorePointer(
+                                    ignoring: !_bottomVisible,
+                                    child: ExcludeFocus(
+                                      child: AnimatedOpacity(
+                                        opacity: _bottomVisible ? 1 : 0,
+                                        duration:
+                                            const Duration(milliseconds: 200),
+                                        child: Center(
+                                          child: PlayerTouchTransport(
+                                            controller: controller,
+                                            isLive: channel.isLive,
+                                            onActivity: _resetHideTimer,
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
-                              ),
-                            ),
 
-                          // Remote: the options row (Down from the bar),
-                          // shown instead of the bar.
-                          if (controller != null && !_touch)
-                            Positioned(
-                              left: 0,
-                              right: 0,
-                              bottom: 0,
-                              child: IgnorePointer(
-                                key: _optionsRowKey,
-                                ignoring: !_optionsVisible,
-                                child: ExcludeFocus(
-                                  excluding: !_optionsVisible,
-                                  child: AnimatedOpacity(
-                                    opacity: _optionsVisible ? 1 : 0,
-                                    duration: const Duration(milliseconds: 200),
-                                    child: FocusTraversalGroup(
-                                      child: FocusScope(
-                                        node: _optionsScope,
-                                        child: PlayerControls(
-                                          active: _optionsVisible,
-                                          optionsRow: true,
-                                          // TV only: the system-bar inset
-                                          // left a big gap under the row.
-                                          insetForSystemBars: false,
-                                          controller: controller,
-                                          title: channel.name,
-                                          channelId: channel.epgId,
-                                          isLive: channel.isLive,
-                                          channel: channel,
-                                          linkedChannel: linkedChannel,
-                                          onActivity: _resetHideTimer,
-                                          onToggleMore: () {},
-                                          onOpenMultiview:
-                                              _multiviewable(channel) &&
+                              // Remote: the options row (Down from the bar),
+                              // shown instead of the bar.
+                              if (controller != null && !_touch)
+                                Positioned(
+                                  left: 0,
+                                  right: 0,
+                                  bottom: 0,
+                                  child: IgnorePointer(
+                                    key: _optionsRowKey,
+                                    ignoring: !_optionsVisible,
+                                    child: ExcludeFocus(
+                                      excluding: !_optionsVisible,
+                                      child: AnimatedOpacity(
+                                        opacity: _optionsVisible ? 1 : 0,
+                                        duration:
+                                            const Duration(milliseconds: 200),
+                                        child: FocusTraversalGroup(
+                                          child: FocusScope(
+                                            node: _optionsScope,
+                                            child: PlayerControls(
+                                              active: _optionsVisible,
+                                              optionsRow: true,
+                                              // TV only: the system-bar inset
+                                              // left a big gap under the row.
+                                              insetForSystemBars: false,
+                                              controller: controller,
+                                              title: channel.name,
+                                              channelId: channel.epgId,
+                                              isLive: channel.isLive,
+                                              channel: channel,
+                                              linkedChannel: linkedChannel,
+                                              onActivity: _resetHideTimer,
+                                              onToggleMore: () {},
+                                              onOpenMultiview: _multiviewable(
+                                                          channel) &&
                                                       !prefs.hideMultiview
                                                   ? () =>
                                                       _openMultiview(channel)
                                                   : null,
-                                          onPip: TvPip.instance.offers(
-                                                  channel, controller,
-                                                  restricted: context
-                                                      .read<PlaylistManager>()
-                                                      .activeViewerRestricted)
-                                              ? () =>
-                                                  unawaited(_openPip(channel))
-                                              : null,
-                                          leadingOptions: [
-                                            if (playback.episodeList != null)
-                                              PlayerOption(
-                                                id: 'episodes',
-                                                icon: Icons
-                                                    .video_library_outlined,
-                                                label: tr('Episodes'),
-                                                onPressed: _openEpisodes,
-                                              ),
-                                            if (channel.isLive ||
-                                                playback.catchup != null) ...[
-                                              PlayerOption(
-                                                id: 'channels',
-                                                icon: Icons.list,
-                                                label: tr('Channels'),
-                                                onPressed: _openPanel,
-                                              ),
-                                              if (channel.isLive &&
-                                                  playback.catchup == null)
-                                                PlayerOption(
-                                                  id: 'live_sources',
-                                                  icon: Icons.swap_horiz,
-                                                  label: tr('Sources'),
-                                                  onPressed: _openLiveSources,
-                                                ),
-                                              // While the channel shows a
-                                              // game Sports Trak knows.
-                                              if (statsGame != null)
-                                                PlayerOption(
-                                                  id: 'game_stats',
-                                                  icon:
-                                                      Icons.scoreboard_outlined,
-                                                  label: tr('Game stats'),
-                                                  onPressed: () => unawaited(
-                                                      _openGameStats()),
-                                                ),
-                                            ],
-                                            if (prefs.dataPool)
-                                              PlayerOption(
-                                                id: 'stream_info',
-                                                icon: Icons.analytics_outlined,
-                                                label: tr('Stream info'),
-                                                onPressed: _showDataPool,
-                                              ),
-                                            // Only while Settings > Data pool
-                                            // overlay is on (owner): hides /
-                                            // shows it, the setting stays.
-                                            if (prefs.dataOverlay)
-                                              PlayerOption(
-                                                id: 'data_overlay',
-                                                icon: Icons.speed,
-                                                label: prefs.dataOverlayShown
-                                                    ? tr('Hide overlay')
-                                                    : tr('Show overlay'),
-                                                onPressed: prefs
-                                                    .toggleDataOverlayShown,
-                                              ),
-                                          ],
-                                          trailingOptions: [
-                                            if (widget.sources != null)
-                                              PlayerOption(
-                                                id: 'sources',
-                                                icon: Icons.swap_horiz,
-                                                label: tr('Sources'),
-                                                onPressed: _openSources,
-                                              ),
-                                            PlayerOption(
-                                              id: 'picture',
-                                              icon: prefs.videoFit.icon,
-                                              label: tr(prefs.videoFit.label),
-                                              onPressed: _cycleFit,
-                                            ),
-                                            PlayerOption(
-                                              id: 'search',
-                                              icon: Icons.search,
-                                              label: tr('Search'),
-                                              onPressed: () {
-                                                _hideAll();
-                                                Navigator.of(context).push(
-                                                  MaterialPageRoute(
-                                                    builder: (_) =>
-                                                        SearchScreen(
-                                                            initialScope:
-                                                                _searchScope),
+                                              onPip: TvPip.instance.offers(
+                                                      channel, controller,
+                                                      restricted: context
+                                                          .read<
+                                                              PlaylistManager>()
+                                                          .activeViewerRestricted)
+                                                  ? () => unawaited(
+                                                      _openPip(channel))
+                                                  : null,
+                                              leadingOptions: [
+                                                if (playback.episodeList !=
+                                                    null)
+                                                  PlayerOption(
+                                                    id: 'episodes',
+                                                    icon: Icons
+                                                        .video_library_outlined,
+                                                    label: tr('Episodes'),
+                                                    onPressed: _openEpisodes,
                                                   ),
-                                                );
-                                              },
+                                                if (channel.isLive ||
+                                                    playback.catchup !=
+                                                        null) ...[
+                                                  PlayerOption(
+                                                    id: 'channels',
+                                                    icon: Icons.list,
+                                                    label: tr('Channels'),
+                                                    onPressed: _openPanel,
+                                                  ),
+                                                  if (channel.isLive &&
+                                                      playback.catchup == null)
+                                                    PlayerOption(
+                                                      id: 'live_sources',
+                                                      icon: Icons.swap_horiz,
+                                                      label: tr('Sources'),
+                                                      onPressed:
+                                                          _openLiveSources,
+                                                    ),
+                                                  // While the channel shows a
+                                                  // game Sports Trak knows.
+                                                  if (statsGame != null)
+                                                    PlayerOption(
+                                                      id: 'game_stats',
+                                                      icon: Icons
+                                                          .scoreboard_outlined,
+                                                      label: tr('Game stats'),
+                                                      onPressed: () =>
+                                                          unawaited(
+                                                              _openGameStats()),
+                                                    ),
+                                                ],
+                                                if (prefs.dataPool)
+                                                  PlayerOption(
+                                                    id: 'stream_info',
+                                                    icon: Icons
+                                                        .analytics_outlined,
+                                                    label: tr('Stream info'),
+                                                    onPressed: _showDataPool,
+                                                  ),
+                                                // Only while Settings > Data pool
+                                                // overlay is on (owner): hides /
+                                                // shows it, the setting stays.
+                                                if (prefs.dataOverlay)
+                                                  PlayerOption(
+                                                    id: 'data_overlay',
+                                                    icon: Icons.speed,
+                                                    label: prefs
+                                                            .dataOverlayShown
+                                                        ? tr('Hide overlay')
+                                                        : tr('Show overlay'),
+                                                    onPressed: prefs
+                                                        .toggleDataOverlayShown,
+                                                  ),
+                                              ],
+                                              trailingOptions: [
+                                                if (widget.sources != null)
+                                                  PlayerOption(
+                                                    id: 'sources',
+                                                    icon: Icons.swap_horiz,
+                                                    label: tr('Sources'),
+                                                    onPressed: _openSources,
+                                                  ),
+                                                PlayerOption(
+                                                  id: 'picture',
+                                                  icon: prefs.videoFit.icon,
+                                                  label:
+                                                      tr(prefs.videoFit.label),
+                                                  onPressed: _cycleFit,
+                                                ),
+                                                PlayerOption(
+                                                  id: 'search',
+                                                  icon: Icons.search,
+                                                  label: tr('Search'),
+                                                  onPressed: () {
+                                                    _hideAll();
+                                                    Navigator.of(context).push(
+                                                      MaterialPageRoute(
+                                                        builder: (_) =>
+                                                            SearchScreen(
+                                                                initialScope:
+                                                                    _searchScope),
+                                                      ),
+                                                    );
+                                                  },
+                                                ),
+                                                // Android, once a Player app is
+                                                // chosen (ExternalPlayer.inUse).
+                                                if (ExternalPlayer.instance
+                                                    .showsPlayerButtonFor(
+                                                        channel))
+                                                  PlayerOption(
+                                                    id: 'external_player',
+                                                    icon: Icons.open_in_new,
+                                                    label: ExternalPlayer
+                                                        .instance
+                                                        .labelFor(
+                                                            otherwise: tr(
+                                                                'External player')),
+                                                    onPressed: () => unawaited(
+                                                        _openExternalPlayer()),
+                                                  ),
+                                              ],
                                             ),
-                                            // Android, once a Player app is
-                                            // chosen (ExternalPlayer.inUse).
-                                            if (ExternalPlayer.instance
-                                                .showsPlayerButtonFor(channel))
-                                              PlayerOption(
-                                                id: 'external_player',
-                                                icon: Icons.open_in_new,
-                                                label: ExternalPlayer.instance
-                                                    .labelFor(
-                                                        otherwise: tr(
-                                                            'External player')),
-                                                onPressed: () => unawaited(
-                                                    _openExternalPlayer()),
-                                              ),
-                                          ],
+                                          ),
                                         ),
                                       ),
                                     ),
                                   ),
                                 ),
-                              ),
-                            ),
 
-                          // Live pause & rewind: where gathered presses land.
-                          ValueListenableBuilder<Duration?>(
-                            valueListenable: playback.timeshiftTarget,
-                            // Always positioned: a bare non-positioned
-                            // child would size the whole Stack to itself.
-                            builder: (context, target, _) => Positioned.fill(
-                              child: IgnorePointer(
-                                child: target == null
-                                    ? const SizedBox.shrink()
-                                    : Center(
-                                        child: TimeshiftCue(
-                                          target: target,
-                                          from:
-                                              playback.timeshift.value?.away ??
+                              // Live pause & rewind: where gathered presses land.
+                              ValueListenableBuilder<Duration?>(
+                                valueListenable: playback.timeshiftTarget,
+                                // Always positioned: a bare non-positioned
+                                // child would size the whole Stack to itself.
+                                builder: (context, target, _) =>
+                                    Positioned.fill(
+                                  child: IgnorePointer(
+                                    child: target == null
+                                        ? const SizedBox.shrink()
+                                        : Center(
+                                            child: TimeshiftCue(
+                                              target: target,
+                                              from: playback
+                                                      .timeshift.value?.away ??
                                                   Duration.zero,
+                                            ),
+                                          ),
+                                  ),
+                                ),
+                              ),
+
+                              // Fast-forward / Rewind target until it lands.
+                              if (_skipTarget case final target?
+                                  when controller != null)
+                                Positioned(
+                                  top: 0,
+                                  bottom: 0,
+                                  left: 0,
+                                  right: 0,
+                                  child: IgnorePointer(
+                                    child: Center(
+                                      child: SkipCue(
+                                        target: target,
+                                        live: _skipLive,
+                                        position: controller.value.position,
+                                        duration: controller.value.duration,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+
+                              if (!touchLocked)
+                                SkipSegmentButton(
+                                  watcher: _skip,
+                                  controlsVisible: _bottomVisible,
+                                  hasNext: playback.nextUpChannel != null,
+                                  hint: _touch
+                                      ? SkipHint.none
+                                      : _bottomScope.hasFocus
+                                          ? SkipHint.up
+                                          : _focusInBar
+                                              ? SkipHint.none
+                                              : SkipHint.ok,
+                                  onSkip: _skipSegment,
+                                  focusNode: _skipFocus,
+                                  onDown: _focusBottomBar,
+                                  onUp: _watchOffer == null
+                                      ? null
+                                      : _watchFocus.requestFocus,
+                                ),
+
+                              if (!touchLocked)
+                                WatchGameButton(
+                                  offer: _watchOffer,
+                                  // Hugs the player bar (bottom corner while the
+                                  // bar is hidden); above the skip pill when
+                                  // both show.
+                                  bottom: _skipShowing
+                                      ? 262
+                                      : _bottomVisible || infoBarShown
+                                          ? _bottomBarHeight + 8
+                                          : 28,
+                                  showUpHint: !_touch &&
+                                      _bottomScope.hasFocus &&
+                                      !_skipShowing,
+                                  onWatch: _watchGame,
+                                  focusNode: _watchFocus,
+                                  onDown: _skipShowing
+                                      ? _skipFocus.requestFocus
+                                      : _focusBottomBar,
+                                ),
+
+                              if (controller != null && !touchLocked)
+                                UpNextBubble(
+                                  mode: context
+                                      .read<StorageService>()
+                                      .getUpNextMode(),
+                                  progress: () => (
+                                    position: controller.value.position,
+                                    duration: controller.value.duration
+                                  ),
+                                  nextChannel: playback.nextUpChannel,
+                                  onPlayNow: () {
+                                    final next = playback.nextUpChannel;
+                                    if (next != null) playback.play(next);
+                                  },
+                                  onDismiss: playback.dismissAutoAdvance,
+                                ),
+
+                              // Touch: a tab on the left edge while the bars show
+                              // opens the side panel (a remote uses Left).
+                              if (_touch && channel.isLive)
+                                Positioned(
+                                  left: 0,
+                                  top: 0,
+                                  bottom: 0,
+                                  child: IgnorePointer(
+                                    ignoring: !_topVisible || _panelOpen,
+                                    child: AnimatedOpacity(
+                                      opacity:
+                                          _topVisible && !_panelOpen ? 1 : 0,
+                                      duration:
+                                          const Duration(milliseconds: 200),
+                                      child: SafeArea(
+                                        right: false,
+                                        child: Center(
+                                          child: PlayerSidePanelTab(
+                                              onTap: _openPanel),
                                         ),
                                       ),
-                              ),
-                            ),
-                          ),
-
-                          // Fast-forward / Rewind target until it lands.
-                          if (_skipTarget case final target?
-                              when controller != null)
-                            Positioned(
-                              top: 0,
-                              bottom: 0,
-                              left: 0,
-                              right: 0,
-                              child: IgnorePointer(
-                                child: Center(
-                                  child: SkipCue(
-                                    target: target,
-                                    live: _skipLive,
-                                    position: controller.value.position,
-                                    duration: controller.value.duration,
-                                  ),
-                                ),
-                              ),
-                            ),
-
-                          if (!touchLocked)
-                            SkipSegmentButton(
-                              watcher: _skip,
-                              controlsVisible: _bottomVisible,
-                              hasNext: playback.nextUpChannel != null,
-                              hint: _touch
-                                  ? SkipHint.none
-                                  : _bottomScope.hasFocus
-                                      ? SkipHint.up
-                                      : _focusInBar
-                                          ? SkipHint.none
-                                          : SkipHint.ok,
-                              onSkip: _skipSegment,
-                              focusNode: _skipFocus,
-                              onDown: _focusBottomBar,
-                              onUp: _watchOffer == null
-                                  ? null
-                                  : _watchFocus.requestFocus,
-                            ),
-
-                          if (!touchLocked)
-                            WatchGameButton(
-                              offer: _watchOffer,
-                              // Hugs the player bar (bottom corner while the
-                              // bar is hidden); above the skip pill when
-                              // both show.
-                              bottom: _skipShowing
-                                  ? 262
-                                  : _bottomVisible || infoBarShown
-                                      ? _bottomBarHeight + 8
-                                      : 28,
-                              showUpHint: !_touch &&
-                                  _bottomScope.hasFocus &&
-                                  !_skipShowing,
-                              onWatch: _watchGame,
-                              focusNode: _watchFocus,
-                              onDown: _skipShowing
-                                  ? _skipFocus.requestFocus
-                                  : _focusBottomBar,
-                            ),
-
-                          if (controller != null && !touchLocked)
-                            UpNextBubble(
-                              mode: context
-                                  .read<StorageService>()
-                                  .getUpNextMode(),
-                              progress: () => (
-                                position: controller.value.position,
-                                duration: controller.value.duration
-                              ),
-                              nextChannel: playback.nextUpChannel,
-                              onPlayNow: () {
-                                final next = playback.nextUpChannel;
-                                if (next != null) playback.play(next);
-                              },
-                              onDismiss: playback.dismissAutoAdvance,
-                            ),
-
-                          // Touch: a tab on the left edge while the bars show
-                          // opens the side panel (a remote uses Left).
-                          if (_touch && channel.isLive)
-                            Positioned(
-                              left: 0,
-                              top: 0,
-                              bottom: 0,
-                              child: IgnorePointer(
-                                ignoring: !_topVisible || _panelOpen,
-                                child: AnimatedOpacity(
-                                  opacity: _topVisible && !_panelOpen ? 1 : 0,
-                                  duration: const Duration(milliseconds: 200),
-                                  child: SafeArea(
-                                    right: false,
-                                    child: Center(
-                                      child:
-                                          PlayerSidePanelTab(onTap: _openPanel),
                                     ),
                                   ),
                                 ),
-                              ),
-                            ),
 
-                          // Touch, live: the same tab on the right edge opens
-                          // the channel's Sources drawer (a remote has Sources
-                          // in the options row).
-                          if (_touch &&
-                              channel.isLive &&
-                              playback.catchup == null)
-                            Positioned(
-                              right: 0,
-                              top: 0,
-                              bottom: 0,
-                              child: IgnorePointer(
-                                ignoring: !_topVisible ||
-                                    _panelOpen ||
-                                    _sourceDrawerOpen,
-                                child: AnimatedOpacity(
-                                  opacity: _topVisible && !_panelOpen ? 1 : 0,
-                                  duration: const Duration(milliseconds: 200),
-                                  child: SafeArea(
-                                    left: false,
-                                    child: Center(
-                                      child: PlayerSidePanelTab(
-                                        onTap: _openLiveSources,
-                                        rightEdge: true,
-                                        icon: Icons.swap_horiz,
-                                        label: tr('Sources'),
+                              // Touch, live: the same tab on the right edge opens
+                              // the channel's Sources drawer (a remote has Sources
+                              // in the options row).
+                              if (_touch &&
+                                  channel.isLive &&
+                                  playback.catchup == null)
+                                Positioned(
+                                  right: 0,
+                                  top: 0,
+                                  bottom: 0,
+                                  child: IgnorePointer(
+                                    ignoring: !_topVisible ||
+                                        _panelOpen ||
+                                        _sourceDrawerOpen,
+                                    child: AnimatedOpacity(
+                                      opacity:
+                                          _topVisible && !_panelOpen ? 1 : 0,
+                                      duration:
+                                          const Duration(milliseconds: 200),
+                                      child: SafeArea(
+                                        left: false,
+                                        child: Center(
+                                          child: PlayerSidePanelTab(
+                                            onTap: _openLiveSources,
+                                            rightEdge: true,
+                                            icon: Icons.swap_horiz,
+                                            label: tr('Sources'),
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
-                              ),
-                            ),
 
-                          // Always Positioned (see the Stack comment above).
-                          // Narrower than 400 on a portrait phone.
-                          Positioned(
-                            left: 0,
-                            top: 0,
-                            bottom: 0,
-                            width: _panelOpen
-                                ? math.min(PlayerSidePanel.width,
-                                    MediaQuery.sizeOf(context).width * 0.88)
-                                : 0,
-                            child: _panelOpen
-                                ? GestureDetector(
-                                    // Taps on the panel's empty space mustn't
-                                    // reach the video's tap-to-close.
-                                    onTap: () {},
-                                    child: PlayerSidePanel(
-                                        current: channel,
-                                        onClose: _closePanel,
-                                        startOnFavourites: _panelFavourites),
-                                  )
-                                : const SizedBox.shrink(),
-                          ),
-
-                          if (_scheduleOpen)
-                            Positioned.fill(
-                              child: ChannelSchedulePanel(
-                                channel: playback.liveChannel ?? channel,
-                                at: catchupAt,
-                                onClose: _closeSchedule,
-                                // A programme picked again carries on
-                                // where it was left (CatchupResume).
-                                onCatchup: (start) {
-                                  final live = playback.liveChannel ?? channel;
-                                  final reopened =
-                                      CatchupResume.reopen(live, start);
-                                  if (reopened.notice case final notice?) {
-                                    TopNotice.show(notice);
-                                  }
-                                  _playback.playCatchup(live, reopened.at);
-                                },
-                                onLive: () {
-                                  if (_playback.catchup != null) {
-                                    _playback.backToLive();
-                                  }
-                                },
+                              // Always Positioned (see the Stack comment above).
+                              // Narrower than 400 on a portrait phone.
+                              Positioned(
+                                left: 0,
+                                top: 0,
+                                bottom: 0,
+                                width: _panelOpen
+                                    ? math.min(PlayerSidePanel.width,
+                                        MediaQuery.sizeOf(context).width * 0.88)
+                                    : 0,
+                                child: _panelOpen
+                                    ? GestureDetector(
+                                        // Taps on the panel's empty space mustn't
+                                        // reach the video's tap-to-close.
+                                        onTap: () {},
+                                        child: PlayerSidePanel(
+                                            current: channel,
+                                            onClose: _closePanel,
+                                            startOnFavourites:
+                                                _panelFavourites),
+                                      )
+                                    : const SizedBox.shrink(),
                               ),
-                            ),
-                        ],
-                      ],
-                    ),
+
+                              if (_scheduleOpen)
+                                Positioned.fill(
+                                  child: ChannelSchedulePanel(
+                                    channel: playback.liveChannel ?? channel,
+                                    at: catchupAt,
+                                    onClose: _closeSchedule,
+                                    // A programme picked again carries on
+                                    // where it was left (CatchupResume).
+                                    onCatchup: (start) {
+                                      final live =
+                                          playback.liveChannel ?? channel;
+                                      final reopened =
+                                          CatchupResume.reopen(live, start);
+                                      if (reopened.notice case final notice?) {
+                                        TopNotice.show(notice);
+                                      }
+                                      _playback.playCatchup(live, reopened.at);
+                                    },
+                                    onLive: () {
+                                      if (_playback.catchup != null) {
+                                        _playback.backToLive();
+                                      }
+                                    },
+                                  ),
+                                ),
+                            ],
+                          ],
+                        )),
                   ),
                 ),
               ),

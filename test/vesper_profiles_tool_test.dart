@@ -59,6 +59,9 @@ class _Profiles implements VesperProfileControl {
 
   @override
   List<ViewerProfile> get profiles => list;
+  final hidden = <String>{};
+  @override
+  bool isHiddenHere(String id) => id != activeId && hidden.contains(id);
   @override
   ViewerProfile get active => list.firstWhere((p) => p.id == activeId);
   @override
@@ -199,6 +202,37 @@ void main() {
     expect(list[1], containsPair('kids', true));
     expect(list[0], containsPair('active', true));
     expect(r['pin_set'], isTrue);
+  });
+
+  test(
+      'a profile hidden on this device: not listed, not switched to, not '
+      'changed; the cap still counts it', () async {
+    profiles.hidden.add('vp2');
+    final list =
+        (await box.call('profiles', {'action': 'list'}))['profiles'] as List;
+    expect(list.map((e) => (e as Map)['name']), ['Main', 'Emma']);
+    final sw =
+        await box.call('profiles', {'action': 'switch', 'profile': 'Dad'});
+    expect(sw['error'], contains('not on this device'));
+    expect(profiles.switches, isEmpty);
+    final rename = await box
+        .call('profiles', {'action': 'rename', 'profile': 'Dad', 'name': 'Pa'});
+    expect(rename['error'], contains('not on this device'));
+    expect(profiles.list.last.name, 'Dad');
+    final delete =
+        await box.call('profiles', {'action': 'delete', 'profile': 'Dad'});
+    expect(delete['error'], contains('not on this device'));
+    for (var i = 0; i < 9; i++) {
+      profiles.list.add(ViewerProfile(
+          id: 'x$i',
+          name: 'X$i',
+          colorIndex: 0,
+          isRestricted: false,
+          createdAt: DateTime(2026)));
+    }
+    final create =
+        await box.call('profiles', {'action': 'create', 'name': 'One more'});
+    expect(create['error'], contains('12 profiles'));
   });
 
   test('leaving a kids profile needs the PIN on the TV', () async {

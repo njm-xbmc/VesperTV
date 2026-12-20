@@ -15,7 +15,8 @@
 #   an MKV sample through media_kit on the simulator (screenshots + log).
 # - Compiles a release (AOT) device build without signing, to catch what
 #   only breaks there. That build also comes back as an unsigned .ipa (the
-#   "VesperTV-tvOS-ipa" artifact, both kinds of run) for sideloading with
+#   "VesperTV-tvOS-ipa" artifact, runs without "testflight" only: that
+#   archive asks for the subscription, VESPER_PAYWALL) for sideloading with
 #   atvloadly / Sideloadly, which sign it with an Apple ID for one Apple TV
 #   (tools/tvos/package_ipa.sh, dev-notes/apple-tv.md "Sideloading").
 # - By hand with "testflight" ticked: instead of the simulator steps, a signed
@@ -248,7 +249,9 @@ jobs:
           else
             echo "No APPLE_DIST_CERT_P12 secret: the engine stays unsigned (internal TestFlight only)."
           fi
-          flutter-tvos build tvos --release --no-codesign --dart-define=VESPER_APPSTORE=true 2>&1 | tee out/build-release.log
+          # VESPER_PAYWALL: the subscription (lib/services/app_purchase.dart),
+          # only in the TestFlight / App Store archive, never the sideloaded .ipa.
+          flutter-tvos build tvos --release --no-codesign --dart-define=VESPER_APPSTORE=true --dart-define=VESPER_PAYWALL=true 2>&1 | tee out/build-release.log
           grep -q 'no "Apple Distribution" certificate found' out/build-release.log \
             && echo "::warning::Flutter engine embedded unsigned (ITMS-91065: internal TestFlight only)" || true
           # Archived unsigned: automatic signing first makes a development
@@ -333,14 +336,15 @@ jobs:
         if: ${{ always() && inputs.testflight }}
         run: security delete-keychain "$RUNNER_TEMP/vesper-signing.keychain-db" 2>/dev/null || true
 
-      # The release build of either path (the compile check, or the one
-      # staged before the TestFlight archive) as an .ipa to sideload.
+      # The compile check's release build as an .ipa to sideload. Not on a
+      # TestFlight run: that build has VESPER_PAYWALL (the subscription),
+      # which the sideloaded copy must never ask for (lib/services/app_purchase.dart).
       - name: Package the release build as an .ipa (sideloading)
-        if: always()
+        if: ${{ always() && !inputs.testflight }}
         run: bash tools/tvos/package_ipa.sh out-ipa
 
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ always() && !inputs.testflight }}
         with:
           name: VesperTV-tvOS-ipa
           path: out-ipa/*.ipa

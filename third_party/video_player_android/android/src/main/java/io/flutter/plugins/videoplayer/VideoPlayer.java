@@ -155,7 +155,13 @@ public abstract class VideoPlayer implements VideoPlayerInstanceApi {
     // Bind before prepare, so 4K does not start on a placeholder output and
     // then switch to the real SurfaceView after Dart receives initialized.
     if (nativeSurfaceHolder != null) exoPlayer.setVideoSurfaceHolder(nativeSurfaceHolder);
-    exoPlayer.setMediaItem(mediaItem);
+    // A resume starts there: one load at the saved place, not 5 s at 0:00 first (VideoAsset).
+    long startMs = VideoAsset.startPositionMs(mediaItem);
+    if (startMs > 0) {
+      exoPlayer.setMediaItem(mediaItem, startMs);
+    } else {
+      exoPlayer.setMediaItem(mediaItem);
+    }
     exoPlayer.prepare();
     exoPlayerEventListener = createExoPlayerEventListener(exoPlayer, surfaceProducer);
     exoPlayer.addListener(exoPlayerEventListener);

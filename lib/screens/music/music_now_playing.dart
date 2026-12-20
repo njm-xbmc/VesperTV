@@ -303,7 +303,7 @@ class _MusicNowPlayingState extends State<MusicNowPlaying> {
     // phone's style): no square cover, the art shows through, and the
     // controls overlay floats where the cover would be, same size, same
     // dim, same tap to show / hide. The bottom is unchanged.
-    final artPage = MusicLook.instance.backdrop == MusicBackdrop.art;
+    final artPage = _artBackdrop;
     return Column(children: [
       _topBar(song),
       Expanded(
@@ -360,6 +360,8 @@ class _MusicNowPlayingState extends State<MusicNowPlaying> {
   /// A tap on the cover shows it, a tap while shown hides it; touching a
   /// button keeps it up. Hidden, it takes no taps (the buttons stay in the
   /// screen reader's tree: a double tap still works).
+  bool get _artBackdrop => MusicLook.instance.backdrop == MusicBackdrop.art;
+
   Widget _coverWithOverlay(Widget cover, double art) {
     final shown = _overlayShown || MediaQuery.accessibleNavigationOf(context);
     return Listener(
@@ -381,12 +383,17 @@ class _MusicNowPlayingState extends State<MusicNowPlaying> {
               child: IgnorePointer(
                 ignoring: !shown,
                 child: Stack(fit: StackFit.expand, children: [
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.42),
-                      borderRadius: BorderRadius.circular(18),
+                  // The scrim darkens a cover. With the art as the page
+                  // there is no cover: a dark box over the picture was the
+                  // "shadow box" behind the controls (owner's iPhone,
+                  // 2026-12-15); their own round backgrounds are enough.
+                  if (!_artBackdrop)
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.42),
+                        borderRadius: BorderRadius.circular(18),
+                      ),
                     ),
-                  ),
                   Center(
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
@@ -510,8 +517,7 @@ class _MusicNowPlayingState extends State<MusicNowPlaying> {
                 child: MusicArt(
                     url: song.thumbnailAt(900),
                     size: math.max(
-                        0.0,
-                        math.min(box.maxHeight - 16, size.width * 0.3)),
+                        0.0, math.min(box.maxHeight - 16, size.width * 0.3)),
                     radius: 18),
               ),
             ),
@@ -531,8 +537,8 @@ class _MusicNowPlayingState extends State<MusicNowPlaying> {
       ),
       ConstrainedBox(
         key: const ValueKey('music-band'),
-        constraints:
-            BoxConstraints(maxHeight: size.height * MusicNowPlayingBand.maxShare),
+        constraints: BoxConstraints(
+            maxHeight: size.height * MusicNowPlayingBand.maxShare),
         child: Padding(
           padding: EdgeInsets.fromLTRB(side, 0, side, 14),
           child: Column(
@@ -937,27 +943,27 @@ class _Backdrop extends StatelessWidget {
                   ],
                 )
               : wide
-              ? const LinearGradient(
-                  begin: Alignment.centerLeft,
-                  end: Alignment.centerRight,
-                  stops: [0.0, 0.4, 0.5, 1.0],
-                  colors: [
-                    Color(0x40000000),
-                    Color(0x80000000),
-                    Color(0xB8000000),
-                    Color(0xF0000000)
-                  ],
-                )
-              : const LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  stops: [0.0, 0.4, 1.0],
-                  colors: [
-                    Color(0x80000000),
-                    Color(0xB8000000),
-                    Color(0xF2000000)
-                  ],
-                ),
+                  ? const LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      stops: [0.0, 0.4, 0.5, 1.0],
+                      colors: [
+                        Color(0x40000000),
+                        Color(0x80000000),
+                        Color(0xB8000000),
+                        Color(0xF0000000)
+                      ],
+                    )
+                  : const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      stops: [0.0, 0.4, 1.0],
+                      colors: [
+                        Color(0x80000000),
+                        Color(0xB8000000),
+                        Color(0xF2000000)
+                      ],
+                    ),
         ),
       ),
       // A panel on the left (lyrics, the queue) reads over a darker side.
@@ -1096,9 +1102,8 @@ class _SeekBarState extends State<_SeekBar> {
           child: _layout(
             SliderTheme(
               data: SliderTheme.of(context).copyWith(
-                trackHeight: widget.compact
-                    ? (_focused ? 5 : 3)
-                    : (_focused ? 6 : 4),
+                trackHeight:
+                    widget.compact ? (_focused ? 5 : 3) : (_focused ? 6 : 4),
                 activeTrackColor: _focused ? accent : Colors.white,
                 inactiveTrackColor: Colors.white24,
                 thumbColor: _focused ? accent : Colors.white,

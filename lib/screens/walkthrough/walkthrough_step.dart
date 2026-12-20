@@ -45,6 +45,10 @@ abstract class WalkthroughHost {
   /// End the walkthrough now (the viewer lands on the app as usual).
   void finish();
 
+  /// Go to page [id], or the first one shown after it (setup through a
+  /// phone: the remote takes over on the step the phone was on).
+  void jumpTo(String id);
+
   /// Answers earlier steps saved (shared between sections).
   WalkthroughAnswers get answers;
 
@@ -57,8 +61,7 @@ abstract class WalkthroughHost {
 /// Choices made in the walkthrough that later steps read. Kept with the
 /// walkthrough's progress (device-only).
 class WalkthroughAnswers {
-  WalkthroughAnswers([Map<String, Object?>? values])
-      : _values = {...?values};
+  WalkthroughAnswers([Map<String, Object?>? values]) : _values = {...?values};
 
   final Map<String, Object?> _values;
 

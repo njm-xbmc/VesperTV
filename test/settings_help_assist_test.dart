@@ -74,7 +74,8 @@ void main() {
     // Right into the pane, then Down to the last row.
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pumpAndSettle();
-    for (var i = 0; i < 12; i++) {
+    // 14: the rows plus Reset VesperTV (extra presses stay on the last).
+    for (var i = 0; i < 14; i++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pumpAndSettle();
     }

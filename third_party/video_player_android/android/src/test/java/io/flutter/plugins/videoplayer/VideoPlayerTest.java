@@ -142,6 +142,41 @@ public final class VideoPlayerTest {
   }
 
   @Test
+  public void aResumedMovieOpensOnceAtTheSavedPlace() {
+    // The asset's header said where (HttpVideoAsset): one load there, not 5 s at 0:00 first.
+    java.util.Map<String, String> headers = new java.util.HashMap<>();
+    headers.put(HttpVideoAsset.ON_DEMAND_HEADER, "1234567");
+    MediaItem item =
+        VideoAsset.fromRemoteUrl(
+                "https://example.com/movie.mkv", VideoAsset.StreamingFormat.UNKNOWN, headers, null)
+            .getMediaItem();
+    assertEquals(1_234_567L, VideoAsset.startPositionMs(item));
+    VideoPlayer player =
+        new TestVideoPlayer(mockEvents, item, new VideoPlayerOptions(), null, () -> mockExoPlayer);
+    org.mockito.InOrder order = inOrder(mockExoPlayer);
+    order.verify(mockExoPlayer).setMediaItem(item, 1_234_567L);
+    order.verify(mockExoPlayer).prepare();
+    verify(mockExoPlayer, never()).setMediaItem(any(MediaItem.class));
+    player.dispose();
+  }
+
+  @Test
+  public void aMovieFromTheBeginningOpensAtZero() {
+    java.util.Map<String, String> headers = new java.util.HashMap<>();
+    headers.put(HttpVideoAsset.ON_DEMAND_HEADER, "0");
+    MediaItem item =
+        VideoAsset.fromRemoteUrl(
+                "https://example.com/movie.mkv", VideoAsset.StreamingFormat.UNKNOWN, headers, null)
+            .getMediaItem();
+    assertEquals(0, VideoAsset.startPositionMs(item));
+    VideoPlayer player =
+        new TestVideoPlayer(mockEvents, item, new VideoPlayerOptions(), null, () -> mockExoPlayer);
+    verify(mockExoPlayer).setMediaItem(item);
+    verify(mockExoPlayer, never()).setMediaItem(any(MediaItem.class), anyLong());
+    player.dispose();
+  }
+
+  @Test
   public void legacyPlayerDoesNotBindNativeOutput() {
     VideoPlayer player = createVideoPlayer();
     verify(mockExoPlayer, never()).setVideoSurfaceHolder(any());

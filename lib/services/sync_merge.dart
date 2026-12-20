@@ -169,6 +169,7 @@ class _SyncPlaylistRemap {
         AppConstants.keyFavorites,
         AppConstants.keyFavoriteSeries,
         AppConstants.keyFavoriteLiveOrder,
+        AppConstants.keyHomeCategories,
         AppConstants.keyMixedGroupOrder,
         AppConstants.keyReal4kChannels
       ].contains(bare)) {
@@ -334,6 +335,50 @@ class _SyncPlaylistRemap {
               (e.key is String ? _groupRef(e.key as String) : e.key):
                   _list(e.value),
           },
+      };
+    }
+    if (bare == AppConstants.keyMyVodGroups) {
+      // Own Movies / TV Shows groups (`UserVodGroups`): playlist ids as the
+      // keys of each group's numbers, composite ids in its other lists, and
+      // `<playlist id>` NUL `<category>` in the hidden categories.
+      Object? kind(Object? k) {
+        if (k is! Map) return k;
+        return {
+          ...k,
+          if (k['g'] is List)
+            'g': [
+              for (final g in k['g'] as List)
+                if (g is Map)
+                  {
+                    ...g,
+                    if (g['m'] is Map)
+                      'm': {
+                        for (final e in (g['m'] as Map).entries)
+                          if (e.key is String)
+                            playlist(e.key as String): e.value
+                      },
+                    if (g['x'] is List) 'x': _list(g['x']),
+                    if (g['o'] is List) 'o': _list(g['o']),
+                  }
+                else
+                  g,
+            ],
+          if (k['h'] is List)
+            'h': [
+              for (final r in k['h'] as List)
+                if (r is String && r.contains('\u0000'))
+                  '${playlist(r.substring(0, r.indexOf('\u0000')))}'
+                      '${r.substring(r.indexOf('\u0000'))}'
+                else
+                  r,
+            ],
+        };
+      }
+
+      return {
+        ...data,
+        if (data.containsKey('vod')) 'vod': kind(data['vod']),
+        if (data.containsKey('series')) 'series': kind(data['series']),
       };
     }
     if (bare.startsWith('${AppConstants.keyPlaylistEdits}_')) {
@@ -565,10 +610,19 @@ SyncSnapshot mergeSync({
 /// starred channel on a just-linked TV emptied a viewer's favourites on
 /// all his devices (LOG-CGEYUG, Kal-el23). A new own group there replaced
 /// the other TV's groups the same way (2026-11-20).
+///
+/// A list emptied on either side is no key there ([_both]): the user
+/// emptying a held list removes only what they had (others' additions
+/// stay), and a list the sync emptied keeps only what was added here (the
+/// whole older list came back, as in LOG-3C4VEC).
 Object? rebaseHeldEdit(Object? held, Object? local, Object? merged,
     {String? key}) {
-  final lists = (_stringList(local) != null && _stringList(merged) != null) ||
-      (_idList(local) != null && _idList(merged) != null);
+  bool both(bool Function(Object?) isList) =>
+      (isList(local) || local == null) &&
+      (isList(merged) || merged == null) &&
+      (local != null || merged != null);
+  final lists =
+      both((v) => _stringList(v) != null) || both((v) => _idList(v) != null);
   if (lists) return _both(held, local, merged, true);
   final lo = _jsonObject(local), mo = _jsonObject(merged);
   if (lo == null || mo == null) return local;
@@ -690,24 +744,40 @@ Object? _join(Object? l, Object? r) {
 }
 
 /// Both sides changed the key since [b].
+///
+/// A list one side emptied is often no key at all (an empty list is saved
+/// as no key: playlists a profile turned off, own groups, watch lists...):
+/// that side removed every entry. Read as "no value", the whole newer side
+/// won and brought back every entry the other device had removed: the box
+/// turned Main's last playlists back on, the phone (one playlist turned off
+/// in between) sent its whole older list up, and all three were off again
+/// everywhere (LOG-3C4VEC, 2026-12-14).
 Object? _both(Object? b, Object? l, Object? r, bool localNewer,
     {bool recency = false}) {
-  final ls = _stringList(l), rs = _stringList(r);
+  var ls = _stringList(l), rs = _stringList(r);
+  if (ls != null && r == null) rs = const [];
+  if (rs != null && l == null) ls = const [];
   if (ls != null && rs != null) {
     final bs = _stringList(b) ?? const <String>[];
-    final removed = bs.where((x) => !ls.contains(x)).toSet();
-    return _tag('l', [
+    final removed = bs.where((x) => !ls!.contains(x)).toSet();
+    final out = [
       for (final x in rs)
         if (!removed.contains(x)) x,
       for (final x in ls)
         if (!bs.contains(x) && !rs.contains(x)) x,
-    ]);
+    ];
+    // Still empty: no key, as the side that removed it saves it.
+    return out.isEmpty && (l == null || r == null) ? null : _tag('l', out);
   }
-  final li = _idList(l), ri = _idList(r);
+  var li = _idList(l), ri = _idList(r);
+  if (li != null && r == null) ri = const [];
+  if (ri != null && l == null) li = const [];
   if (li != null && ri != null) {
     final bi = _idList(b) ?? const <Map<String, Object?>>[];
-    return _tag(
-        's', jsonEncode(_mergeById(bi, li, ri, localNewer, recency: recency)));
+    final out = _mergeById(bi, li, ri, localNewer, recency: recency);
+    return out.isEmpty && (l == null || r == null)
+        ? null
+        : _tag('s', jsonEncode(out));
   }
   return localNewer ? l : r;
 }

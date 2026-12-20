@@ -4,8 +4,11 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import '../services/app_preferences.dart';
 import '../utils/desktop_platform.dart';
+import '../utils/frost_look.dart';
 import '../utils/oled_black.dart';
+import '../utils/deep_blue.dart';
 import '../utils/refined_finish.dart';
+import 'frost_glass.dart';
 
 /// Settings > Appearance > Look > Frosted tab bar (owner, 2026-12-03, a
 /// photo of a music app on an iPhone: "I like how this app's home bar is
@@ -202,13 +205,26 @@ class PhonePillShell extends StatelessWidget {
         ),
       );
     }
+    // Frost theme (the TV home's top pill): the baked glass panel.
+    if (FrostScope.of(context)) {
+      return FrostGlass(
+        kind: FrostKind.panel,
+        radius: radius,
+        child: ClipRRect(
+            borderRadius: BorderRadius.circular(radius - 1), child: child),
+      );
+    }
     // OLED black (the TV home's top pill): black with its light edge, no
     // glass gradient, sheen or shadow. Same widgets either way.
     final oled = OledBlack.of(context);
+    // Deep blue: the same, in its navy (owner's 1354 photo: the pill was
+    // still grey/black).
+    final deepBlue = !oled && DeepBlue.of(context);
     return Container(
-      decoration: oled
+      decoration: oled || deepBlue
           ? BoxDecoration(
-              color: Colors.black, borderRadius: BorderRadius.circular(radius))
+              color: deepBlue ? DeepBlue.panelFill : Colors.black,
+              borderRadius: BorderRadius.circular(radius))
           : BoxDecoration(
               gradient: const LinearGradient(
                 begin: Alignment.topCenter,
@@ -221,7 +237,7 @@ class PhonePillShell extends StatelessWidget {
                 BoxShadow(color: Colors.black54, blurRadius: 14),
               ]),
             ),
-      child: _glass(const _GlassRimPainter(radius), sheen: !oled),
+      child: _glass(const _GlassRimPainter(radius), sheen: !oled && !deepBlue),
     );
   }
 

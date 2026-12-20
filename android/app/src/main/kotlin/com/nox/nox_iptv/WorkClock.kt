@@ -136,7 +136,13 @@ object WorkClock {
 /** The clock was set (network time after a boot), or [WorkClock.checkAfterBoot]'s alarm. */
 class WorkClockReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val why = if (intent.action == Intent.ACTION_TIME_CHANGED) "clock set" else "after boot"
+        val why = when (intent.action) {
+            Intent.ACTION_TIME_CHANGED -> "clock set"
+            Intent.ACTION_TIMEZONE_CHANGED -> "time zone set"
+            else -> "after boot"
+        }
+        // The set-time alarm is wall-clock: worked out again from the new time.
+        ContentTimeAlarm.arm(context)
         val pending = goAsync()
         Thread {
             try {

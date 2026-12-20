@@ -54,6 +54,7 @@ import 'player_screen.dart';
 import '../utils/desktop_platform.dart';
 import '../models/stream_drm.dart';
 import '../utils/refined_finish.dart';
+import '../services/tuliprox_session_id.dart';
 
 /// What the primary button plays: the episode to resume (saved position,
 /// not finished), else the one after the last finished, else the first.
@@ -185,6 +186,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
 
   final _trailerNode = FocusNode(debugLabel: 'trailer');
   final _playNode = FocusNode(debugLabel: 'series-play');
+  final _plotNode = FocusNode(debugLabel: 'series-plot');
   final _restartNode = FocusNode(debugLabel: 'series-restart');
   final _favNode = FocusNode(debugLabel: 'series-fav');
   final _notifyNode = FocusNode(debugLabel: 'series-notify');
@@ -330,9 +332,8 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
                   id: 'iptv:${widget.series.id}',
                   name: widget.series.name,
                   type: ArchiveType.series,
-                  year:
-                      (result.details?.year ?? widget.series.knownYear)
-                          ?.toString()),
+                  year: (result.details?.year ?? widget.series.knownYear)
+                      ?.toString()),
               key,
               L10n.code);
           found = tmdb != null;
@@ -368,6 +369,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
       _backNode,
       _discoveryNode,
       _playNode,
+      _plotNode,
       _restartNode,
       _favNode,
       _notifyNode,
@@ -774,7 +776,8 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
           ].join(' · '),
           group: widget.series.name,
           url: e.url,
-          headers: StreamDrm.withoutDrm(e.httpHeaders),
+          headers: TuliproxSession.withSession(
+              StreamDrm.withoutDrm(e.httpHeaders), e.url),
           playlistId: e.playlistId,
           maxConnections: profile?.maxConnections ?? 1,
           poster: _posterUrl,
@@ -1352,12 +1355,18 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
           ),
         if (plot != null) ...[
           SizedBox(height: 8 * s),
-          Text(
-            plot,
+          DetailDescription(
+            text: plot,
             // 2 on a TV: 3 pushed the episode plot strip off the bottom
             // of a 960x540 (logical) Formuler screen.
             maxLines: narrow ? 5 : 2,
-            overflow: TextOverflow.ellipsis,
+            focusNode: _plotNode,
+            title: _title,
+            onUp: _backNode.requestFocus,
+            onDown: () => ((_playNode.context?.mounted ?? false)
+                    ? _playNode
+                    : _trailerNode)
+                .requestFocus(),
             style: TextStyle(
               color: Colors.white.withValues(alpha: 0.82),
               fontSize: 13.5 * s,
@@ -1509,8 +1518,9 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
     return CallbackShortcuts(
       bindings: _arrows(
         // The buttons can wrap onto a second row (Favorites, Cast).
-        up: () =>
-            (detailNodeInRow(nodes, down: false) ?? _backNode).requestFocus(),
+        up: () => (detailNodeInRow(nodes, down: false) ??
+                descriptionOr(_plotNode, _backNode))
+            .requestFocus(),
         down: () {
           final below = detailNodeInRow(nodes, down: true);
           if (below != null) {

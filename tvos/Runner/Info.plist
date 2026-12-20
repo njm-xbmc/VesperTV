@@ -55,7 +55,7 @@
   <!-- Same text as the iPhone app: the network folder (SMB share on a
        computer / NAS), home media servers, a phone on the same Wi-Fi. -->
   <key>NSLocalNetworkUsageDescription</key>
-  <string>VesperTV uses your local network to reach your own media server or shared folder, to copy your setup from a phone or another device on the same Wi-Fi, and to play what a phone sends with Play on TV.</string>
+  <string>VesperTV uses your local network to reach your own media server or shared folder, to copy your setup from a phone or another device on the same Wi-Fi, to play what a phone sends with Play on TV, and to let your phone be its remote with Vesper Remote.</string>
   <key>UIApplicationSceneManifest</key>
   <dict>
     <key>UIApplicationSupportsMultipleScenes</key>

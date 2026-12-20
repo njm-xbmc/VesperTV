@@ -172,7 +172,9 @@ class PlaylistDns {
   /// this run. Every Android stream of a playlist opens with these (first
   /// play, reload, backup servers, a native zap, Multiview tiles).
   Map<String, String> streamHeaders(Channel channel) {
-    final own = PlaylistUserAgent.instance.channelHeaders(channel);
+    // The declared format (X-VesperTV-Format) stays: streamController
+    // takes it out before any request.
+    final own = PlaylistUserAgent.instance.channelHeadersWithFormat(channel);
     // The playlist's WireGuard tunnel first (StreamTunnel.java): its DNS
     // is the tunnel's.
     final tunnel =

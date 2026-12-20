@@ -303,6 +303,8 @@ class WalkthroughEdgeSweep extends CustomPainter {
     required this.color,
     required this.radius,
     required this.reverse,
+    this.width = 2.4,
+    this.glow = 0,
   }) : super(repaint: progress);
 
   /// 0..1 while the light travels; nothing is drawn outside that.
@@ -310,6 +312,13 @@ class WalkthroughEdgeSweep extends CustomPainter {
   final Color color;
   final double radius;
   final bool reverse;
+
+  /// The light's line width.
+  final double width;
+
+  /// A soft blur of this radius under the line (0 = none): the game cards'
+  /// light runs over their gold ring and needs it to show.
+  final double glow;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -319,28 +328,43 @@ class WalkthroughEdgeSweep extends CustomPainter {
     final turn = 2 * math.pi * v * (reverse ? -1 : 1);
     final fade = v < 0.15 ? v / 0.15 : (v > 0.8 ? (1 - v) / 0.2 : 1.0);
     final clear = color.withValues(alpha: 0);
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.4
-      ..shader = SweepGradient(
-        colors: [
-          clear,
-          clear,
-          color.withValues(alpha: 0.95 * fade),
-          clear,
-          clear,
-        ],
-        stops: const [0, 0.4, 0.5, 0.6, 1],
-        transform: GradientRotation(turn),
-      ).createShader(rect);
+    final shader = SweepGradient(
+      colors: [
+        clear,
+        clear,
+        color.withValues(alpha: 0.95 * fade),
+        clear,
+        clear,
+      ],
+      stops: const [0, 0.4, 0.5, 0.6, 1],
+      transform: GradientRotation(turn),
+    ).createShader(rect);
+    final edge =
+        RRect.fromRectAndRadius(rect.deflate(0.5), Radius.circular(radius));
+    if (glow > 0) {
+      canvas.drawRRect(
+          edge,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = width * 2.5
+            ..shader = shader
+            ..maskFilter = MaskFilter.blur(BlurStyle.normal, glow));
+    }
     canvas.drawRRect(
-        RRect.fromRectAndRadius(rect.deflate(0.5), Radius.circular(radius)),
-        paint);
+        edge,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = width
+          ..shader = shader);
   }
 
   @override
   bool shouldRepaint(WalkthroughEdgeSweep old) =>
-      old.color != color || old.radius != radius || old.reverse != reverse;
+      old.color != color ||
+      old.radius != radius ||
+      old.reverse != reverse ||
+      old.width != width ||
+      old.glow != glow;
 }
 
 /// The glow, ring and sparkles round the first page's logo.

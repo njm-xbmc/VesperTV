@@ -30,6 +30,7 @@ import '../services/held_key_swallow.dart';
 import '../services/subtitle_tracks.dart' show audioTrackName;
 import '../utils/skip_step.dart';
 import '../widgets/desktop_subtitles.dart';
+import '../widgets/multiview_header_cue.dart';
 import '../widgets/multiview_bar_button.dart';
 import '../widgets/glass_menu.dart';
 import '../widgets/tv_dialog_option.dart';
@@ -2451,25 +2452,11 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
           ),
         // The header is hidden on purpose: a small Up arrow says it's there.
         if (!_headerShown && _fullscreen == null)
-          Positioned(
+          const Positioned(
             top: 0,
             left: 0,
             right: 0,
-            child: IgnorePointer(
-              child: Center(
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 18, vertical: 2),
-                  decoration: const BoxDecoration(
-                    color: Colors.black54,
-                    borderRadius:
-                        BorderRadius.vertical(bottom: Radius.circular(12)),
-                  ),
-                  child: const Icon(Icons.keyboard_arrow_up,
-                      color: Colors.white70, size: 20),
-                ),
-              ),
-            ),
+            child: IgnorePointer(child: Center(child: MultiviewHeaderCue())),
           ),
         Positioned(
           top: 0,

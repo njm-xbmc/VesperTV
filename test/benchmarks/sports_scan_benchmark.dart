@@ -24,7 +24,7 @@ void main() {
             startMs: from + i ~/ 7705 * 10 * 3600000,
             stopMs: from + i ~/ 7705 * 10 * 3600000 + 3600000,
             title: 'Sport programme team${i % 298} vs team${(i + 1) % 298}',
-            description: null
+            image: null, description: null
           )
       ], 'synthetic', 1);
     }

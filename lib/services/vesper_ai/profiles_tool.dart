@@ -26,6 +26,24 @@ Future<void> _needPin(VesperProfileControl p) async {
 /// The profile named [said] (its id, then its name), or an error listing
 /// them.
 ViewerProfile _findProfile(VesperProfileControl p, String said) {
+  final found = _findAnyProfile(p, said);
+  // Hidden on this device (Profiles on this device): its data keeps
+  // syncing, nothing here changes it.
+  if (p.isHiddenHere(found.id)) {
+    throw VesperToolError('The profile ${found.displayName} is not on this '
+        'device (Settings > Profiles > Profiles on this device shows it '
+        'again), so nothing changed.');
+  }
+  return found;
+}
+
+/// The profiles this device offers.
+List<ViewerProfile> _shownProfiles(VesperProfileControl p) => [
+      for (final v in p.profiles)
+        if (!p.isHiddenHere(v.id)) v
+    ];
+
+ViewerProfile _findAnyProfile(VesperProfileControl p, String said) {
   if (said.isEmpty) throw VesperToolError('Say which profile.');
   final folded = TitleSearch.fold(said);
   for (final v in p.profiles) {
@@ -37,12 +55,12 @@ ViewerProfile _findProfile(VesperProfileControl p, String said) {
   }
   final search = TitleSearch(said);
   final close = [
-    for (final v in p.profiles)
+    for (final v in _shownProfiles(p))
       if (search.matches(v.name) || search.matches(v.displayName)) v
   ];
   if (close.length == 1) return close.single;
   throw VesperToolError('No profile called "$said". Profiles: '
-      '${p.profiles.map((v) => v.displayName).join(', ')}.');
+      '${_shownProfiles(p).map((v) => v.displayName).join(', ')}.');
 }
 
 Map<String, Object?> _describeProfile(
@@ -92,7 +110,9 @@ final _profilesTool = VesperTool(
     switch (action) {
       case 'list':
         return {
-          'profiles': [for (final v in p.profiles) _describeProfile(p, v)],
+          'profiles': [
+            for (final v in _shownProfiles(p)) _describeProfile(p, v)
+          ],
           'pin_set': p.pinSet,
         };
       case 'switch':
@@ -251,7 +271,7 @@ final _parentalTool = VesperTool(
         return {
           'pin_set': p.pinSet,
           'kids_profiles': [
-            for (final v in p.profiles.where((v) => v.isRestricted))
+            for (final v in _shownProfiles(p).where((v) => v.isRestricted))
               {
                 ..._describeProfile(p, v),
                 'allowed_groups': [
@@ -262,7 +282,7 @@ final _parentalTool = VesperTool(
                 ].take(80).toList(),
               }
           ],
-          if (!p.profiles.any((v) => v.isRestricted))
+          if (!_shownProfiles(p).any((v) => v.isRestricted))
             'note': 'No kids profile yet (profiles action create, kids: '
                 'true).',
         };

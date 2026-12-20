@@ -15,6 +15,10 @@ import 'game_reminder_overlay.dart';
 
 /// App-wide, non-interactive score card. Never requests focus or touches playback.
 class GoalsAlertOverlay extends StatefulWidget {
+  /// The alert's height while one shows (0 otherwise): Breaking news goes
+  /// under it (BreakingNewsOverlay).
+  static final occupiedHeight = ValueNotifier<double>(0);
+
   const GoalsAlertOverlay({super.key});
 
   /// Settings' "Show a test popup": each bump shows a sample goal card for
@@ -320,14 +324,27 @@ class _GoalsAlertOverlayState extends State<GoalsAlertOverlay>
     super.dispose();
   }
 
+  final _boxKey = GlobalKey(debugLabel: 'goal-alert');
+
+  void _report(double height) {
+    if (GoalsAlertOverlay.occupiedHeight.value == height) return;
+    WidgetsBinding.instance.addPostFrameCallback(
+        (_) => GoalsAlertOverlay.occupiedHeight.value = height);
+  }
+
   @override
   Widget build(BuildContext context) {
     final notice = _notice;
     if (!_active ||
         notice == null ||
         (!_preview && !_service!.isCurrent(notice))) {
+      _report(0);
       return const SizedBox.shrink();
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final box = _boxKey.currentContext?.findRenderObject();
+      _report(box is RenderBox && box.hasSize ? box.size.height + 12 : 0);
+    });
     final game = notice.game;
     final accent = Theme.of(context).colorScheme.primary;
     return IgnorePointer(
@@ -349,6 +366,7 @@ class _GoalsAlertOverlayState extends State<GoalsAlertOverlay>
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 320),
                   child: Semantics(
+                    key: _boxKey,
                     liveRegion: true,
                     child: Material(
                       key: const ValueKey('goal-alert'),

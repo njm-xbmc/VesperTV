@@ -175,3 +175,40 @@ WorkManager job, so an app left open all day never updated and the next launch a
   `update_while_closed` key stays Android only.
 - Tests: test/on_screen_updates_test.dart (hourly, switch off, one run at a time, background pause, mpv players in use,
   runInApp's same rules). Only run in tests: not on an Apple TV, iPhone or computer.
+
+## Update content at a set time (2026-12-17, Claude, `claude/content-time`)
+
+Critical (Discord, Shield; 2 TVs + a phone + a home server on one sync, his Tuliprox refreshes ~04:00): "update my
+content at 04:30 every morning" by voice / an AI app. Owner approved via The Prez.
+
+- Setting: Playlist Manager > a playlist > Updates > **Update content at a set time** (beside Update content every;
+  Android only: `ContentUpdates.supported`): No set time (default) or a quarter hour (an AI may set any minute; the
+  picker keeps it). Labels follow the 12/24 h clock (`ContentUpdateTime.label`).
+- Household: key `vesper_content_update_time` ("HH:mm", absent = off) is synced and transferred (older builds ignore
+  it) and in `_liveSyncPrefixes`; a pulled change re-arms through `CloudSyncService.onApplied` in main.dart. Each
+  device adds its own 0-10 minutes (`vesper_content_time_offset`, picked once at random, `_transferSkipPrefixes`:
+  never synced / transferred / backed up).
+- Android: `ContentTimeAlarm.kt`: an exact RTC_WAKEUP alarm (the recorder's USE_EXACT_ALARM; inexact without the
+  permission) -> `ContentTimeReceiver` arms tomorrow's and enqueues `ContentUpdateWorker` once (unique work
+  `vespertv-content-time`, network required) with `setTime`. Armed at every launch and on each change (the
+  `schedule` channel call), after a boot (`BootReceiver`), on TIME_SET / TIMEZONE_CHANGED (`WorkClockReceiver`), and
+  after each firing. The wall time is computed per date (`nextAt`), so DST keeps 04:30 at 04:30. Music only = no
+  alarm. Independent of "Update while VesperTV is closed" (that hourly job stays as the fallback).
+- The run: `runInApp(setTime:)` (app engine, on screen or hidden) or the headless engine with the Dart entry-point
+  argument `setTime`; `ContentUpdateRunner(force: true)` = the guide and every playlist `ContentDue.playlists` lists
+  (Xtream + M3U links, the closed-app M3U size limit; never a file playlist), due or not, through
+  `runDueCatalogSync(all: true)`. Each sync writes the usual last-sync times, so the hourly job finds nothing due
+  after it. In-app runs go one at a time (`_inAppRun`).
+- In use (on screen, `BoxInUse`) = `busy(in_use)` / `stopped(in_use)`, or the app opening over a headless run
+  (`stopped(app_opened)`), or the app's engine still starting: tried again every 15 min (`retryLater`) until 3 h after
+  the alarm, then `skipped(in_use)` and the next day's alarm.
+- Send log: `ContentUpdates: set time 04:30 (+3m this device), next alarm 12-18 04:33, last run 12-17 04:33 ok`
+  (under `ContentUpdateBg:`); runs are recorded with path `app-time` / `screen-time` / `closed`.
+- Vesper AI / AI apps: settings key `content_update_time` ("04:30" / "off"; type time; get adds `last_updated` per
+  playlist + `guide_last_updated`; "Android only" on Apple / computers) and action `update_content` (Update Content
+  now: every enabled playlist + the guide behind the app; ran started / already_running / refused on a kids profile,
+  with each playlist's last update; no TV question, like update_guide). vesper_help topic `content_updates`.
+- Tests: test/content_update_time_test.dart (normalize, next run today / tomorrow / offset past midnight / DST, the
+  offset kept, synced but not the offset, forced run, in use, file playlist, one at a time),
+  vesper_settings_tool_test (+2), native ContentTimeAlarmTest (9: parse, next alarm incl. DST, retry window, what
+  waits). Not run on a device.

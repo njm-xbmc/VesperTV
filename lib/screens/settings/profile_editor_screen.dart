@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'profiles_here_screen.dart';
 import '../../services/profile_photos.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -329,8 +330,10 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
         builder: (ctx) => AlertDialog(
                 title:
                     Text(tr('Delete "{name}"?', {'name': profile.displayName})),
-                content: Text(tr(
-                    'Their favorites, hidden groups, and watch history are deleted too. This can\'t be undone.')),
+                content: Text([
+                  tr('Their favorites, hidden groups, and watch history are deleted too. This can\'t be undone.'),
+                  tr('It is deleted on every device in sync, also where it is not shown.'),
+                ].join('\n\n')),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(ctx, false),
@@ -346,9 +349,36 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
     }
   }
 
-  Future<void> _playlist(ViewerProfile profile, String id, String name) async {
+  /// Switches to [profile]; one hidden on this device is offered to show
+  /// here first (Profiles on this device): no switch without it.
+  Future<bool> _switchTo(ViewerProfile profile) async {
     final viewers = context.read<ViewerProfileService>();
-    if (!await viewers.switchTo(context, profile.id) || !mounted) return;
+    if (viewers.isHiddenHere(profile.id)) {
+      final show = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+                  title: Text(tr('Show "{name}" on this device?',
+                      {'name': profile.displayName})),
+                  content: Text(tr(
+                      'This profile is not on this device. Show it here to switch to it.')),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        child: Text(tr('Cancel'))),
+                    TextButton(
+                        autofocus: true,
+                        onPressed: () => Navigator.pop(ctx, true),
+                        child: Text(tr('Show here'))),
+                  ]));
+      if (show != true || !mounted) return false;
+      await viewers.setShownHere(profile.id, true);
+      if (!mounted) return false;
+    }
+    return viewers.switchTo(context, profile.id);
+  }
+
+  Future<void> _playlist(ViewerProfile profile, String id, String name) async {
+    if (!await _switchTo(profile) || !mounted) return;
     await Navigator.push(
         context,
         MaterialPageRoute(
@@ -484,7 +514,18 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                               : 'Switch to this profile'),
                           enabled: !active,
                           icon: Icons.swap_horiz,
-                          onTap: () => viewers.switchTo(context, profile.id)),
+                          onTap: () => _switchTo(profile)),
+                      if (viewers.profiles.length > 1)
+                        TvSwitchListTile(
+                            key: const ValueKey('show-here'),
+                            title: Text(tr('Show on this device')),
+                            subtitle: Text(active
+                                ? tr('The profile in use stays on this device.')
+                                : tr(
+                                    'Off: not in "Who is watching?" or on Home here. It keeps syncing.')),
+                            value: !viewers.isHiddenHere(profile.id),
+                            onChanged: (on) => ProfilesHereScreen.toggle(
+                                context, profile.id, on)),
                       Theme(
                           data: Theme.of(context).copyWith(
                               listTileTheme: const ListTileThemeData(

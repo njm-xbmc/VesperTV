@@ -6,6 +6,8 @@ import 'dart:ui' as ui;
 import '../utils/oled_black.dart';
 import '../utils/refined_finish.dart';
 import 'package:flutter/material.dart';
+import '../utils/deep_blue.dart';
+import 'deep_blue_backdrop.dart';
 import 'package:provider/provider.dart';
 
 import 'glass_menu.dart';
@@ -414,6 +416,10 @@ class _SettingsBackdropState extends State<SettingsBackdrop> {
         ),
       );
     }
+    // Deep blue (utils/deep_blue.dart): the night sky, its stars still.
+    if (DeepBlue.effective(context)) {
+      return const DeepBlueBackdrop(shootingStars: false);
+    }
     return BakedBackdrop(layers: [
       BoxDecoration(
         color: Colors.black,
@@ -451,6 +457,10 @@ class _SettingsGradientBackground extends StatelessWidget {
   Widget build(BuildContext context) {
     // Keep the original black backdrop when off. The opt-in finish adds
     // palette light using opaque stops, keeping the page readable.
+    // Deep blue (utils/deep_blue.dart): the night sky in place of black.
+    if (DeepBlue.effective(context)) {
+      return const DeepBlueBackdrop(shootingStars: false);
+    }
     // OLED black (the TV home): pure black, no palette light.
     // B2B: the Haven theme's glow (not with OLED black).
     if (HavenLook.on(context) && !OledBlack.of(context)) {

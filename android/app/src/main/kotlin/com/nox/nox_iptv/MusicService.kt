@@ -96,7 +96,8 @@ class MusicService : MediaLibraryService() {
             0,
             Intent(this, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
-                .putExtra(EXTRA_OPEN, "music"),
+                .putExtra(EXTRA_OPEN, "music")
+                .putExtra(AppFront.EXTRA, "music"),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         session = MediaLibraryService.MediaLibrarySession.Builder(this, player, MusicCarLibrary(this))

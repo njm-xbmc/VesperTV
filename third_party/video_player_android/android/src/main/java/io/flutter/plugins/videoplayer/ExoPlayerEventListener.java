@@ -408,10 +408,46 @@ public abstract class ExoPlayerEventListener implements Player.Listener {
       return;
     }
     exoPlayer.setPlayWhenReady(false);
+    // Its protection, not the codec (a ClearKey stream whose manifest names
+    // other schemes, before ClearKeyAnyScheme): say so.
+    if (unplayable.startsWith(DRM_PREFIX)) {
+      events.onError(
+          "VideoError",
+          "This video's protection can't be opened on this device [UNSUPPORTED_DRM: "
+              + unplayable.substring(DRM_PREFIX.length())
+              + "]",
+          null);
+      return;
+    }
     events.onError(
         "VideoError",
         "No decoder on this device can play this video [UNSUPPORTED_VIDEO: " + unplayable + "]",
         null);
+  }
+
+  private static final String DRM_PREFIX = "drm:";
+
+  /** "wv pr ck cenc" for the schemes [data] names, or "none". */
+  static String schemeNames(@Nullable androidx.media3.common.DrmInitData data) {
+    if (data == null || data.schemeDataCount == 0) return "none";
+    StringBuilder out = new StringBuilder();
+    for (int i = 0; i < data.schemeDataCount; i++) {
+      java.util.UUID uuid = data.get(i).uuid;
+      String name =
+          C.WIDEVINE_UUID.equals(uuid)
+              ? "widevine"
+              : C.PLAYREADY_UUID.equals(uuid)
+                  ? "playready"
+                  : C.CLEARKEY_UUID.equals(uuid)
+                      ? "clearkey"
+                      : C.COMMON_PSSH_UUID.equals(uuid)
+                          ? "common"
+                          : C.UUID_NIL.equals(uuid) ? "cenc" : uuid.toString().substring(0, 8);
+      if (out.indexOf(name) >= 0) continue;
+      if (out.length() > 0) out.append(',');
+      out.append(name);
+    }
+    return out.toString();
   }
 
   /** The stream's video track when it has one but none of its tracks can be decoded here. */
@@ -429,10 +465,16 @@ public abstract class ExoPlayerEventListener implements Player.Listener {
         return null;
       }
       Format format = group.getTrackFormat(0);
+      boolean drm = true;
+      for (int i = 0; i < group.length; i++) {
+        if (group.getTrackSupport(i) != C.FORMAT_UNSUPPORTED_DRM) drm = false;
+      }
       unplayable =
-          format.sampleMimeType
+          (drm ? DRM_PREFIX : "")
+              + format.sampleMimeType
               + (format.codecs == null ? "" : " " + format.codecs)
-              + (format.width > 0 ? " " + format.width + "x" + format.height : "");
+              + (format.width > 0 ? " " + format.width + "x" + format.height : "")
+              + (drm ? " schemes=" + schemeNames(format.drmInitData) : "");
     }
     return unplayable;
   }

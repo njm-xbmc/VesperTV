@@ -51,7 +51,8 @@ class HubSpotlight extends StatefulWidget {
     this.touch,
   });
 
-  /// The titles, most watched first; the first [maxSlides] are shown.
+  /// The titles ([ArchiveService.whatsNewSlides]); the first [maxSlides] are
+  /// shown.
   final List<ArchiveMeta> items;
   final void Function(ArchiveMeta meta) onOpen;
   final void Function(ArchiveMeta meta) onPlay;
@@ -89,7 +90,7 @@ class HubSpotlight extends StatefulWidget {
       (defaultTargetPlatform == TargetPlatform.android &&
           !(context.read<AppPreferences?>()?.isTelevision ?? false));
 
-  static const maxSlides = 10;
+  static const maxSlides = HubDigitalReleases.slideCount;
   static const advanceEvery = Duration(seconds: 8);
 
   /// "Movie · Drama · 2026" / "TV Show · New season 3 · Prime Video".
@@ -209,6 +210,21 @@ class _HubSpotlightState extends State<HubSpotlight> {
     });
   }
 
+  /// How far the finger went sideways in the swipe under way.
+  double _swipe = 0;
+
+  /// A swipe left = the next slide, right = the previous one: a flick, or a
+  /// drag of 40 px or more.
+  void _swiped(double velocity) {
+    final dx = _swipe;
+    _swipe = 0;
+    if (velocity < -250 || (velocity.abs() < 250 && dx <= -40)) {
+      _step(1);
+    } else if (velocity > 250 || (velocity.abs() < 250 && dx >= 40)) {
+      _step(-1);
+    }
+  }
+
   void _step(int delta) {
     final n = _slides.length;
     if (n < 2) return;
@@ -304,6 +320,40 @@ class _HubSpotlightState extends State<HubSpotlight> {
     return KeyEventResult.ignored;
   }
 
+  /// The next slide's pictures are loaded while this one shows, at the decode
+  /// widths the slide itself uses (the same image-cache entry), so it shows at
+  /// once, without the picture fade (OctoImage fades only a picture that wasn't
+  /// in memory). Without it a picture arriving late would fade in over the
+  /// switcher's crossfade.
+  String? _precachedFor;
+
+  void _precacheNext(BuildContext context, double scale) {
+    final slides = _slides;
+    if (slides.length < 2) return;
+    final next = slides[(_index + 1) % slides.length];
+    if (_precachedFor == next.id) return;
+    _precachedFor = next.id;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final width = (context.findRenderObject() as RenderBox?)?.size.width ??
+          MediaQuery.sizeOf(context).width;
+      final back = next.backgroundUrl ?? next.posterUrl;
+      final logo = next.logoUrl;
+      final backWidth = HdNetworkImage.screenDecodeWidth(context, width);
+      final textWidth = width * (width < 600 ? 0.9 : 0.55);
+      final logoWidth = (textWidth * 0.75).clamp(120.0, 460.0 * scale);
+      final logoDecode = HdNetworkImage.cardDecodeWidth(context, logoWidth);
+      if (back != null) {
+        unawaited(HdNetworkImage.precache(
+            context, back, ImageKind.backdrop, backWidth));
+      }
+      if (logo != null) {
+        unawaited(HdNetworkImage.precache(
+            context, logo, ImageKind.poster, logoDecode));
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final slides = _slides;
@@ -314,13 +364,21 @@ class _HubSpotlightState extends State<HubSpotlight> {
     // Sized to the slide: a TV box is 540 points tall (1080p at 2x).
     final scale =
         (widget.height / 380).clamp(0.6, 1.15) * (widget.compact ? 0.85 : 1);
+    _precacheNext(context, scale);
     return RepaintBoundary(
       child: SizedBox(
         height: widget.height,
         child: _Frame(
           focused: () => _play.hasFocus || _more.hasFocus,
           listen: Listenable.merge([_play, _more]),
-          child: ClipRRect(
+          // A sideways swipe = the next / previous slide (owner, 2026-12-17:
+          // Home's What's New on his phone couldn't be scrolled). Up / down
+          // still scrolls the page: only a horizontal drag is taken.
+          child: GestureDetector(
+            onHorizontalDragStart: (_) => _swipe = 0,
+            onHorizontalDragUpdate: (d) => _swipe += d.delta.dx,
+            onHorizontalDragEnd: (d) => _swiped(d.primaryVelocity ?? 0),
+            child: ClipRRect(
             borderRadius: BorderRadius.circular(14),
             child: AnimatedSwitcher(
               key: ValueKey(_cuts),
@@ -382,6 +440,7 @@ class _HubSpotlightState extends State<HubSpotlight> {
                         onDone: _stopTrailer),
               ),
             ),
+          ),
           ),
         ),
       ),

@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../l10n/l10n.dart';
+import 'tuliprox_session_id.dart';
 
 /// What the provider answered when the app asked for a stream itself.
 @immutable
@@ -241,6 +242,16 @@ class StreamOpenCheck {
     }
   }
 
+  /// The HTTP status the provider answered for [player]'s stream (the same
+  /// address, within the last [_shownFor]), or null.
+  static int? statusFor(Object player) {
+    final a = _answers[player];
+    final opened = _opened[player];
+    if (a == null || opened == null || a.uri != opened.uri) return null;
+    if (DateTime.now().difference(a.at) > _shownFor) return null;
+    return a.answer.status;
+  }
+
   /// The refusal message for [player]'s stream, when the provider refused
   /// that same address within the last [_shownFor].
   static String? viewerMessageFor(Object player) {
@@ -261,6 +272,7 @@ class StreamOpenCheck {
         ..followRedirects = true
         ..maxRedirects = 5;
       final res = await client.send(req).timeout(_timeout);
+      TuliproxSession.noteTuliproxReply(uri.toString(), res.headers);
       final type = res.headers['content-type']?.split(';').first.trim();
       String? note;
       if (res.statusCode >= 400) {

@@ -24,8 +24,12 @@ import 'detail_trailer.dart';
 /// collection / Expand catalog with Posters on Wide (the focused 16:9 card);
 /// [CardTrailerSlot] runs it for a page.
 class CardTrailer extends StatefulWidget {
-  const CardTrailer({super.key, required this.uri, this.onDone});
+  const CardTrailer(
+      {super.key, required this.uri, this.onDone, this.onPlaying});
   final Uri uri;
+
+  /// The first picture is up.
+  final VoidCallback? onPlaying;
 
   /// Played to the end or failed: don't start it again on this card.
   final VoidCallback? onDone;
@@ -176,6 +180,7 @@ class _CardTrailerState extends State<CardTrailer> {
                 if (mounted && !_playing) {
                   debugPrint('Trailer: card playing');
                   setState(() => _playing = true);
+                  widget.onPlaying?.call();
                 }
               },
               onFinished: _end,
@@ -188,14 +193,22 @@ class _CardTrailerState extends State<CardTrailer> {
 
 /// One page's card trailer: [arm] when a card takes the focus. The trailer
 /// is looked up after [lookupAfter] on the card (fast scrolling asks
-/// nothing) and plays from [startAfter] when found by then (at 0.5 s,
-/// stepping along a row opened and closed a player per card). [video] is
+/// nothing) and plays from [startAfter] when found by then, else as soon as
+/// it is found (at 0.5 s, stepping along a row opened and closed a player
+/// per card). A row's card widens only at that start ([widenAfter]), or
+/// at its 2 s backdrop rest. [video] is
 /// a card's slot. A notifier: only that slot redraws (a Media Hub setState
 /// costs ~450 ms on the Homatics). `done`: played out on this card, not
 /// again until the remote leaves it.
 class CardTrailerSlot {
   static const lookupAfter = Duration(milliseconds: 300);
-  static const startAfter = Duration(seconds: 1);
+
+  /// The rest before a card widens for its trailer. Owner (Homatics,
+  /// 2026-12-17): widening at 0.5 s made a normal D-pad pace (~0.5 s a
+  /// press) widen and shrink every card it passed ("it feels like the card
+  /// expands right away"): while the remote moves, cards stay posters.
+  static const widenAfter = Duration(milliseconds: 1200);
+  static const startAfter = widenAfter;
 
   /// The card whose trailer is found ([place]: its row, or a grid cell).
   final current =
@@ -204,15 +217,20 @@ class CardTrailerSlot {
   int _generation = 0;
   bool _disposed = false;
 
+  VoidCallback? _onPlaying;
+
   /// Card [id] in [place] took the focus; [stillHere] turns false once the
-  /// remote left it.
+  /// remote left it. [onPlaying]: the card's video shows its first picture.
   void arm({
     required String place,
     required String id,
     required bool Function() stillHere,
     required Future<Uri?> Function() find,
+    VoidCallback? onPlaying,
+    VoidCallback? onStart,
   }) {
     cancel();
+    _onPlaying = onPlaying;
     final known = current.value;
     if (known != null && known.place == place && known.id == id) return;
     current.value = null;
@@ -225,6 +243,7 @@ class CardTrailerSlot {
       if (TvPip.instance.isActive) return;
       if (found != null && due && stillHere()) {
         current.value = (place: place, id: id, uri: found!, done: false);
+        onStart?.call();
       }
     }
 
@@ -267,6 +286,7 @@ class CardTrailerSlot {
         return CardTrailer(
             key: ValueKey(trailer.uri),
             uri: trailer.uri,
+            onPlaying: () => _onPlaying?.call(),
             onDone: () {
               final now = current.value;
               if (_disposed || now == null) return;

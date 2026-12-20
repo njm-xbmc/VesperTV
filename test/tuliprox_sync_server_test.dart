@@ -10,6 +10,7 @@ import 'package:nox_iptv/services/cloud_sync_service.dart'
     show playlistServerLogin;
 import 'package:nox_iptv/services/device_transfer.dart';
 import 'package:nox_iptv/services/tuliprox.dart';
+import 'package:nox_iptv/services/tuliprox_session_id.dart';
 
 /// uzumaki (Tuliprox), via the owner 2026-12-01: Tuliprox users' sync could
 /// live on their own server, "that way they could sync as many devices as
@@ -401,7 +402,10 @@ void main() {
     test('the sync signs in as its user; fresh = a new sign-in', () async {
       expect(
           await t.syncAuth('https://tpx.example.com/admin', 'syncer', 'right'),
-          {'Authorization': 'Bearer tok-syncer'});
+          {
+            'Authorization': 'Bearer tok-syncer',
+            TuliproxSession.header: TuliproxSession.id,
+          });
       final before = asked.where((a) => a.endsWith('/auth/token')).length;
       await t.syncAuth('https://tpx.example.com/admin', 'syncer', 'right');
       expect(asked.where((a) => a.endsWith('/auth/token')).length, before,

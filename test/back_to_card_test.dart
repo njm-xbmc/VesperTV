@@ -1,6 +1,8 @@
 // Copyright (C) 2026 VesperTV contributors
 // SPDX-License-Identifier: GPL-3.0-only
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,7 +16,9 @@ import 'package:nox_iptv/screens/tv_home_screen.dart';
 import 'package:nox_iptv/services/app_preferences.dart';
 import 'package:nox_iptv/services/archive_service.dart';
 import 'package:nox_iptv/services/catalog_database.dart';
+import 'package:nox_iptv/services/app_update_service.dart';
 import 'package:nox_iptv/services/epg_service.dart';
+import 'package:nox_iptv/services/launch_update.dart';
 import 'package:nox_iptv/services/playback_service.dart';
 import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/storage_service.dart';
@@ -23,6 +27,7 @@ import 'package:nox_iptv/utils/constants.dart';
 import 'package:nox_iptv/utils/route_observer.dart';
 import 'package:nox_iptv/widgets/poster_card.dart';
 import 'package:nox_iptv/widgets/tv_text_field_gate.dart';
+import 'package:nox_iptv/widgets/update_prompt.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
@@ -69,12 +74,12 @@ class _Playlist extends PlaylistManager {
   bool get hasCatalogDb => true;
   @override
   Future<List<Channel>> searchVisibleVod(String query, List<String> playlistIds,
-          {int limit = 200}) async =>
+          {int limit = 200, bool? hiddenGroups}) async =>
       _movies;
   @override
   Future<List<XtreamSeries>> searchVisibleSeries(
           String query, List<String> playlistIds,
-          {int limit = 200}) async =>
+          {int limit = 200, bool? hiddenGroups}) async =>
       _shows;
   @override
   List<M3uGroup> get vodGroups => [
@@ -264,6 +269,91 @@ void main() {
       });
     }
   }
+
+  // cillfog (LOG-HT8W49): a new build came out during a movie; on leaving it
+  // the update popup opened and the remote stayed on the page behind it.
+  testWidgets('an update found behind a movie page: the popup has the remote, '
+      'then the card again', (tester) async {
+    final found = Completer<UpdateInfo?>();
+    LaunchUpdate.reset();
+    LaunchUpdate.debugCheck = () => found.future;
+    addTearDown(() => LaunchUpdate.debugCheck = null);
+    await pump(tester);
+    await onTab(tester, 'Movies');
+    await focusFirst(tester, 'Film 1');
+    bool inDialog() =>
+        FocusManager.instance.primaryFocus?.context
+            ?.findAncestorWidgetOfExactType<UpdatePromptDialog>() !=
+        null;
+    for (var i = 0; i < 2; i++) {
+      await key(tester, LogicalKeyboardKey.arrowRight);
+    }
+    final opened = onCard()!;
+    await key(tester, LogicalKeyboardKey.select);
+    await tester.pump(const Duration(seconds: 5));
+    found.complete(const UpdateInfo(
+        version: '9.9.9',
+        releaseNotes: '',
+        downloadUrl: 'https://example.test/a.apk',
+        apkSizeBytes: 1));
+    await settle(tester);
+    expect(find.byType(UpdatePromptDialog), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(find.byType(UpdatePromptDialog), findsOneWidget);
+    expect(inDialog(), isTrue);
+    await key(tester, LogicalKeyboardKey.arrowLeft);
+    expect(inDialog(), isTrue, reason: 'on Later');
+    await key(tester, LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    expect(find.byType(UpdatePromptDialog), findsNothing);
+    expect(onCard(), opened);
+  });
+
+  testWidgets('an update found while the row changed behind the page: the popup, '
+      'then its first card', (tester) async {
+    final found = Completer<UpdateInfo?>();
+    LaunchUpdate.reset();
+    LaunchUpdate.debugCheck = () => found.future;
+    addTearDown(() => LaunchUpdate.debugCheck = null);
+    final playlist = await pump(tester);
+    await onTab(tester, 'Movies');
+    await focusFirst(tester, 'Film 1');
+    bool inDialog() =>
+        FocusManager.instance.primaryFocus?.context
+            ?.findAncestorWidgetOfExactType<UpdatePromptDialog>() !=
+        null;
+    for (var i = 0; i < 15; i++) {
+      await key(tester, LogicalKeyboardKey.arrowRight);
+    }
+    final opened = onCard()!;
+    await key(tester, LogicalKeyboardKey.select);
+    playlist.show(_movies.reversed.toList());
+    await tester.pump(const Duration(seconds: 5));
+    found.complete(const UpdateInfo(
+        version: '9.9.9',
+        releaseNotes: '',
+        downloadUrl: 'https://example.test/a.apk',
+        apkSizeBytes: 1));
+    await settle(tester);
+    expect(find.byType(UpdatePromptDialog), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(find.byType(UpdatePromptDialog), findsOneWidget);
+    expect(inDialog(), isTrue);
+    await key(tester, LogicalKeyboardKey.arrowLeft);
+    expect(inDialog(), isTrue, reason: 'on Later');
+    await key(tester, LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    expect(find.byType(UpdatePromptDialog), findsNothing);
+    expect(opened, 'Film 16');
+    expect(onCard(), 'Film 26');
+    expectShown(tester);
+  });
 
   testWidgets("the section's search: the result it was opened from",
       (tester) async {

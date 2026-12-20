@@ -178,7 +178,11 @@ void main() {
     await pumpHome(tester, logosOnly: true);
     expect(tester.getSize(_logoImage), const Size(84, 42),
         reason: 'two thirds of a 64 px row, twice as wide');
-    expect(find.text('V Sport UHD'), findsNothing);
+    // No name beside the logo; while it loads (never, in a test) the name
+    // stands in its box.
+    expect(find.text('V Sport UHD'), findsOneWidget);
+    expect(find.descendant(of: _logoImage, matching: find.text('V Sport UHD')),
+        findsOneWidget);
     expect(find.text('BBC One London'), findsOneWidget,
         reason: 'no logo: the name stays');
     // Padding 8 + number 26.4 + 10 + logo 84 + 8.
@@ -190,6 +194,57 @@ void main() {
     expect(fallback, isA<Align>());
     expect(((fallback as Align).child as GuideChannelName).channel, _a);
     expect(tester.takeException(), isNull);
+  });
+
+  // 1303 on the owner's Homatics (2026-12-14): back from Media Hub (and Vimu)
+  // the Timeline's channel column was blank, the 4K tag still drawn: its
+  // posters had pushed the logos out of the image cache and they were
+  // loading again, and a loading logo drew nothing. The name stands in.
+  testWidgets('Logos only: a logo that never answers shows the name',
+      (tester) async {
+    for (final mode in ['timeline', 'live']) {
+      await pumpHome(tester, logosOnly: true, mode: mode);
+      await tester.pump(const Duration(seconds: 30));
+      expect(
+          find.descendant(of: _logoImage, matching: find.text('V Sport UHD')),
+          findsOneWidget,
+          reason: '$mode: still loading, the name in the logo\'s place');
+      final image = tester.widget<CachedNetworkImage>(_logoImage);
+      final ctx = tester.element(_logoImage);
+      final loading = image.placeholder!(ctx, _logo);
+      final failed = image.errorWidget!(ctx, _logo, Exception('404'));
+      if (mode == 'timeline') {
+        expect(((loading as Align).child as GuideChannelName).channel, _a);
+        expect(((failed as Align).child as GuideChannelName).channel, _a);
+      } else {
+        expect(((loading as Align).child as Text).data, 'V Sport UHD');
+        expect(((failed as Align).child as Text).data, 'V Sport UHD');
+      }
+      expect(image.fadeInDuration, Duration.zero,
+          reason: 'no fade per row while scrolling');
+      expect(image.fadeOutDuration, Duration.zero);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('the loading name is one line where two do not fit',
+      (tester) async {
+    for (final (size, lines) in [('compact', false), ('normal', true)]) {
+      await pumpHome(tester, logosOnly: true, uiSize: size);
+      final name = tester.widget<GuideChannelName>(find.descendant(
+          of: _logoImage, matching: find.byType(GuideChannelName)));
+      expect(name.twoLines, lines, reason: size);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 30));
+    }
+  });
+
+  testWidgets('without Logos only a loading logo still shows nothing',
+      (tester) async {
+    await pumpHome(tester, logosOnly: false, mode: 'live');
+    final image = tester.widget<CachedNetworkImage>(_logoImage);
+    expect(image.placeholder, isNull, reason: 'the name is beside it already');
+    expect(image.fadeInDuration, const Duration(milliseconds: 500));
   });
 
   // Discord suggestion "Center Channel Logo in Guide" (2026-12-07): a square
@@ -256,7 +311,10 @@ void main() {
   testWidgets("live list: a wider logo, the programme in the name's place",
       (tester) async {
     await pumpHome(tester, logosOnly: true, mode: 'live');
-    expect(find.text('V Sport UHD'), findsNothing);
+    // No name beside the logo (only in its box while it loads).
+    expect(find.text('V Sport UHD'), findsOneWidget);
+    expect(find.descendant(of: _logoImage, matching: find.text('V Sport UHD')),
+        findsOneWidget);
     expect(find.text('BBC One London'), findsOneWidget);
     final logo = tester.getSize(
         find.ancestor(of: _logoImage, matching: find.byType(SizedBox)).first);

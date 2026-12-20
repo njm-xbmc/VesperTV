@@ -154,7 +154,7 @@ void main() {
             startMs: now.add(Duration(minutes: from)).millisecondsSinceEpoch,
             stopMs: now.add(Duration(minutes: to)).millisecondsSinceEpoch,
             title: title,
-            description: null,
+            image: null, description: null,
           )
       ]);
       await g.finishSync(run);
@@ -308,6 +308,166 @@ void main() {
           'again ${again.elapsedMilliseconds} ms');
       expect(first.elapsedMilliseconds, lessThan(1500));
       expect(again.elapsedMilliseconds, lessThan(first.elapsedMilliseconds));
+    });
+  });
+
+  group('by channel name', () {
+    late Database db;
+    late StorageService storage;
+    final now = DateTime.now();
+
+    setUp(() async {
+      sqfliteFfiInit();
+      SharedPreferences.setMockInitialValues({});
+      storage = StorageService();
+      await storage.init();
+      db = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath);
+      await EpgDatabase.createSchema(db);
+    });
+    tearDown(() => db.close());
+
+    Future<_Guide> noGuide([Map<String, EpgProgram> onNow = const {}]) async =>
+        _Guide(storage, database: EpgDatabase(database: db), onNow: onNow);
+
+    Future<List<String>> names(Channel playing, List<Channel> visible,
+        {_Guide? epg}) async {
+      final found = await SameShow.find(playing,
+          playlist: _Playlists(storage, visible),
+          epg: epg ?? await noGuide(),
+          storage: storage);
+      return [for (final e in found.entries) e.channel.name];
+    }
+
+    String when(int fromMin) {
+      final t = now.toUtc().add(Duration(minutes: fromMin));
+      const m = [
+        'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+        'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+      ];
+      final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
+      return '${t.day} ${m[t.month - 1]} $h:${t.minute.toString().padLeft(2, '0')} '
+          '${t.hour >= 12 ? 'PM' : 'AM'} GMT';
+    }
+
+    test('the name rule: tags, 24/7, TV and quality words off', () {
+      for (final n in [
+        '24/7 Seinfeld',
+        'Seinfeld 24/7',
+        'US| SEINFELD 24/7',
+        'UK: Seinfeld 24-7 HD',
+        'Seinfeld TV',
+        'US| Seinfeld 24/7 [FHD]',
+      ]) {
+        expect(sameShowOfName(n)?.key, 'seinfeld', reason: n);
+      }
+      for (final n in [
+        'News',
+        'US| MOVIES 24/7',
+        'TSN+ 07: NO EVENT',
+        '24/7'
+      ]) {
+        expect(sameShowOfName(n), isNull, reason: n);
+      }
+    });
+
+    test('a 24/7 channel with no guide is found from a playing guide show',
+        () async {
+      final playing = _ch('US| TBS', 'tbs');
+      final epg = await noGuide({
+        'tbs': EpgProgram(
+            channelId: 'tbs',
+            title: 'Seinfeld S3 E1',
+            start: now.subtract(const Duration(minutes: 5)),
+            stop: now.add(const Duration(minutes: 20))),
+      });
+      final found = await names(
+          playing,
+          [
+            playing,
+            _ch('24/7 Seinfeld', 'x1'),
+            _ch('US| SEINFELD 24/7 HD', 'x2'),
+            _ch('UK: Seinfeld 24/7', 'x3'),
+            _ch('US| Friends 24/7', 'x4'),
+          ],
+          epg: epg);
+      // One row per channel (the HD copy of x1's name is a copy of x2's
+      // only with the same region tag: three distinct channels here).
+      expect(found.toSet(),
+          {'24/7 Seinfeld', 'US| SEINFELD 24/7 HD', 'UK: Seinfeld 24/7'});
+    });
+
+    test('the playing channel has no guide: its own name says the show',
+        () async {
+      final playing = _ch('US| Seinfeld 24/7', 'p');
+      final found = await names(playing, [
+        playing,
+        _ch('US| Seinfeld 24/7 HD', 'p2'), // its copy: Sources, not here
+        _ch('Seinfeld TV', 'q'),
+        _ch('Friends 24/7', 'r'),
+      ]);
+      expect(found, ['Seinfeld TV']);
+    });
+
+    test('a name event on now counts, one later or idle never', () async {
+      final playing = _ch('US| Seinfeld 24/7', 'p');
+      final found = await names(playing, [
+        playing,
+        _ch('NEWS 03: Seinfeld @ ${when(-30)}', 'e1'),
+        _ch('NEWS 04: Seinfeld @ ${when(180)}', 'e2'),
+        _ch('NEWS 05: Friends @ ${when(-30)}', 'e3'),
+        _ch('TSN+ 07: NO EVENT', 'e4'),
+      ]);
+      expect(found.length, 1);
+      expect(found.single, startsWith('NEWS 03'));
+    });
+
+    test('a generic name never matches, a generic playing name finds nothing',
+        () async {
+      final playing = _ch('US| NEWS', 'p');
+      expect(
+          await names(playing, [playing, _ch('UK: News 24/7', 'q')]), isEmpty);
+    });
+
+    test('guide rows come first, then name rows; copies once', () async {
+      final guideRows = <(String, String, int, int)>[];
+      final g = EpgDatabase(database: db);
+      final run = g.startSync('g');
+      await g.syncBatch(run, [
+        (
+          channelId: 'tubi',
+          startMs:
+              now.subtract(const Duration(minutes: 5)).millisecondsSinceEpoch,
+          stopMs: now.add(const Duration(minutes: 25)).millisecondsSinceEpoch,
+          title: 'Seinfeld',
+          image: null, description: null,
+        )
+      ]);
+      await g.finishSync(run);
+      await g.rebuildTitleList();
+      expect(guideRows, isEmpty);
+      final playing = _ch('US| TBS', 'tbs');
+      final epg = _Guide(storage, database: g, onNow: {
+        'tbs': EpgProgram(
+            channelId: 'tbs',
+            title: 'Seinfeld',
+            start: now.subtract(const Duration(minutes: 5)),
+            stop: now.add(const Duration(minutes: 20))),
+      });
+      final found = await names(
+          playing,
+          [
+            playing,
+            _ch('US| Tubi', 'tubi'),
+            _ch('UK| Seinfeld 24/7', 'a'),
+            _ch('UK| Seinfeld 24/7 FHD', 'a2'),
+            _ch('US| Tubi Seinfeld 24/7', 'tubi'),
+          ],
+          epg: epg);
+      expect(found.first, 'US| Tubi', reason: 'guide rows first');
+      expect(found.where((n) => n.startsWith('UK|')), hasLength(1));
+      expect(found, hasLength(3),
+          reason: 'the Tubi pair share a guide id: both guide rows');
+      expect(found.last, 'UK| Seinfeld 24/7', reason: 'name rows last');
     });
   });
 

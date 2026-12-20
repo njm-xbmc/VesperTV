@@ -9,7 +9,12 @@ import '../models/channel.dart';
 import '../models/epg_program.dart';
 import '../utils/channel_name_matching.dart';
 import '../utils/title_search.dart';
-import 'channel_name_events.dart' show isFillerProgrammeTitle;
+import 'channel_name_events.dart'
+    show
+        ChannelNameEvent,
+        isFillerProgrammeTitle,
+        isIdleEventChannelName,
+        parseChannelNameEvent;
 import 'epg_service.dart';
 import 'playing_game.dart';
 import 'playlist_manager.dart';
@@ -109,6 +114,40 @@ SameShowTitle? sameShowParts(String title) {
   return (key: key, episode: episode);
 }
 
+/// 24/7, "24-7", "24x7".
+final _round = RegExp(r'\b24\s*[/\-x]\s*7\b', caseSensitive: false);
+final _nameNoise = RegExp(
+    r'\b(?:tv|hd|fhd|uhd|sd|hevc|raw|4k|8k|1080p|720p|2160p|50fps|60fps|h26[45])\b',
+    caseSensitive: false);
+final _bracketed = RegExp(r'[\(\[][^\)\]]*[\)\]]');
+
+/// The show a channel's NAME names (owner, 2026-12-15: "Some 24/7 only list
+/// their program on the channel name not their guide"): the country / region
+/// tag (`US|`, `UK:`), 24/7, TV, quality words and brackets taken off, then
+/// [sameShowParts]. Null for an idle slot, an event (see
+/// [nameEventOf]) or a name that is generic (`News`, `Movies`).
+SameShowTitle? sameShowOfName(String name) {
+  if (isIdleEventChannelName(name)) return null;
+  var t = name;
+  final rest = channelNameWithoutTag(t);
+  if (rest.length < t.length && t.length - rest.length <= 9) t = rest;
+  t = t
+      .replaceAll(_bracketed, ' ')
+      .replaceAll(_round, ' ')
+      .replaceAll(_nameNoise, ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .replaceAll(RegExp(r'^[\s:,\-–—|]+|[\s:,\-–—|]+$'), '');
+  if (t.isEmpty) return null;
+  final parts = sameShowParts(t);
+  // The episode half is a programme's: a name never has one.
+  return parts == null ? null : (key: parts.key, episode: null);
+}
+
+/// The event [name] announces (`NEWS 03: Seinfeld @ 7 Nov 04:58 PM ET`),
+/// null for any other name.
+ChannelNameEvent? nameEventOf(String name, DateTime now) =>
+    name.contains('@') ? parseChannelNameEvent(name, now: now) : null;
+
 /// Stream sources > Also on (owner, 2026-12-12; first called Same show, with another app's sheet:
 /// "show matching programs sources. Now we only match channels for channel.
 /// Having the options to see which channels plays the same program"): the
@@ -151,6 +190,36 @@ class SameShow {
         return map;
       }();
 
+  /// The shows the channels' names name, folded once per channel list like
+  /// [indexOf]: show key -> channels, and the channels whose name announces
+  /// an event (checked against the clock at each open).
+  static final _byName = Expando<Future<_NameIndex>>();
+
+  static Future<_NameIndex> _nameIndexOf(List<Channel> channels) =>
+      _byName[channels] ??= () async {
+        final watch = Stopwatch()..start();
+        final shows = <String, List<Channel>>{};
+        final events = <(Channel, ChannelNameEvent)>[];
+        final at = DateTime.now();
+        for (var i = 0; i < channels.length; i++) {
+          final c = channels[i];
+          final event = nameEventOf(c.name, at);
+          if (event != null) {
+            events.add((c, event));
+          } else {
+            final parts = sameShowOfName(c.name);
+            if (parts != null) (shows[parts.key] ??= []).add(c);
+          }
+          if (i % _slice == _slice - 1) {
+            await Future<void>.delayed(Duration.zero);
+          }
+        }
+        debugPrint('SameShow: names folded for ${channels.length} channels, '
+            '${shows.length} shows, ${events.length} events in '
+            '${watch.elapsedMilliseconds} ms');
+        return _NameIndex(shows, events);
+      }();
+
   /// Looked up when the tab opens (never on a zap).
   static Future<SameShowResult> find(
     Channel playing, {
@@ -189,37 +258,78 @@ class SameShow {
     }
 
     final current = epg.getCurrentProgram(playing.epgId);
-    final parts = current == null ? null : sameShowParts(current.title);
-    if (current == null || parts == null) return SameShowResult.none;
+    var parts = current == null ? null : sameShowParts(current.title);
     final watch = Stopwatch()..start();
-    // The show's own words (tags and episode left out): every word must be
-    // in a title the search keeps.
-    final airings = await epg.searchProgrammes(parts.key,
-        ahead: const Duration(minutes: 1), maxTitles: 60, limit: 3000);
-    await playlist.ensureLiveChannelsLoaded();
-    final index = await indexOf(playlist.visibleChannels(category: 'tv'));
+    // No programme to read (no guide, a filler, a generic title): what the
+    // channel's own name says, or the event it announces while it is on.
+    var fromName = false;
+    if (parts == null) {
+      final event = nameEventOf(playing.name, at);
+      if (event != null) {
+        if (!event.start.isAfter(at) && event.stop.isAfter(at)) {
+          parts = sameShowParts(event.title);
+        }
+      } else {
+        parts = sameShowOfName(playing.name);
+      }
+      fromName = parts != null;
+    }
+    if (parts == null) return SameShowResult.none;
+    final key = parts.key;
     final seen = <String>{};
     final rows = <SameShowEntry>[];
-    for (final p in airings) {
-      if (!p.isNowPlaying(at)) continue;
-      final other = sameShowParts(p.title);
-      if (other == null || other.key != parts.key) continue;
-      for (final c in index[normalizeEpgId(p.channelId)] ?? const <Channel>[]) {
-        if (excluded(c) || !seen.add(channelCopyKey(c.name))) continue;
-        rows.add(_entry(c, playlist, epg, playlistOf,
-            programme: p,
-            sameEpisode:
-                parts.episode != null && parts.episode == other.episode));
+    var airings = const <EpgProgram>[];
+    await playlist.ensureLiveChannelsLoaded();
+    final visible = playlist.visibleChannels(category: 'tv');
+    // The guide: a programme title is only searched for when one is read.
+    if (!fromName) {
+      // The show's own words (tags and episode left out): every word must
+      // be in a title the search keeps.
+      airings = await epg.searchProgrammes(key,
+          ahead: const Duration(minutes: 1), maxTitles: 60, limit: 3000);
+      final index = await indexOf(visible);
+      for (final p in airings) {
+        if (!p.isNowPlaying(at)) continue;
+        final other = sameShowParts(p.title);
+        if (other == null || other.key != key) continue;
+        for (final c
+            in index[normalizeEpgId(p.channelId)] ?? const <Channel>[]) {
+          if (excluded(c) || !seen.add(channelCopyKey(c.name))) continue;
+          rows.add(_entry(c, playlist, epg, playlistOf,
+              programme: p,
+              sameEpisode:
+                  parts.episode != null && parts.episode == other.episode));
+        }
       }
+      rows.sort((a, b) {
+        if (a.sameEpisode != b.sameEpisode) return a.sameEpisode ? -1 : 1;
+        return a.channel.name
+            .toLowerCase()
+            .compareTo(b.channel.name.toLowerCase());
+      });
     }
-    rows.sort((a, b) {
-      if (a.sameEpisode != b.sameEpisode) return a.sameEpisode ? -1 : 1;
-      return a.channel.name
-          .toLowerCase()
-          .compareTo(b.channel.name.toLowerCase());
-    });
-    debugPrint('SameShow: "${parts.key}" ${airings.length} airings, '
-        '${rows.length} channels in ${watch.elapsedMilliseconds} ms');
+    // Then the channels whose name says the show (a 24/7 channel, an event
+    // on now), with or without a guide.
+    final names = await _nameIndexOf(visible);
+    final byName = <SameShowEntry>[];
+    void addName(Channel c) {
+      if (excluded(c) || !seen.add(channelCopyKey(c.name))) return;
+      byName.add(_entry(c, playlist, epg, playlistOf));
+    }
+
+    for (final c in names.shows[key] ?? const <Channel>[]) {
+      addName(c);
+    }
+    for (final (c, event) in names.events) {
+      if (event.start.isAfter(at) || !event.stop.isAfter(at)) continue;
+      if (sameShowParts(event.title)?.key == key) addName(c);
+    }
+    byName.sort((a, b) =>
+        a.channel.name.toLowerCase().compareTo(b.channel.name.toLowerCase()));
+    rows.addAll(byName);
+    debugPrint('SameShow: "$key"${fromName ? ' (from its name)' : ''} '
+        '${airings.length} airings, ${rows.length - byName.length} on the '
+        'guide + ${byName.length} by name in ${watch.elapsedMilliseconds} ms');
     return SameShowResult(rows);
   }
 
@@ -234,4 +344,12 @@ class SameShow {
         quality: playlist.measuredOf(c)?.label,
         real4k: Real4kChannels.contains(c.id),
       );
+}
+
+/// What the channels' names say (`SameShow._nameIndexOf`).
+class _NameIndex {
+  const _NameIndex(this.shows, this.events);
+
+  final Map<String, List<Channel>> shows;
+  final List<(Channel, ChannelNameEvent)> events;
 }

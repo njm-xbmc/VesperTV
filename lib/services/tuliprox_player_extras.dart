@@ -671,14 +671,20 @@ extension TuliproxPlayerApi on TuliproxApi {
       '${l.base}/api/v1/library/recording/download/${Uri.encodeComponent(id)}';
 
   Map<String, String> recordingHeaders(TuliproxLogin l) =>
-      {'Authorization': 'Bearer ${l.token}'};
+      {
+        'Authorization': 'Bearer ${l.token}',
+        TuliproxSession.header: TuliproxSession.id,
+      };
 
   /// [l]'s recordings: the snapshot over the binary `/ws` socket (version
   /// byte 4, `{"Auth": token}`, `"RecordingSnapshotRequest"`).
   Future<TuliproxRecordingSnapshot> recordingSnapshot(TuliproxLogin l,
       {Duration timeout = const Duration(seconds: 12)}) async {
     final ws = await WebSocket.connect(_wsUrl(l.base, '/ws'),
-        headers: {'User-Agent': 'VesperTV'}).timeout(timeout);
+        headers: {
+          'User-Agent': 'VesperTV',
+          TuliproxSession.header: TuliproxSession.id,
+        }).timeout(timeout);
     final frames = StreamIterator<dynamic>(ws);
     Future<String?> next() async => await frames.moveNext().timeout(timeout)
         ? _frameText(frames.current)
@@ -789,6 +795,7 @@ class TuliproxEventSocket {
           _wsUrl(login.base, '/api/v1/me/events'),
           headers: {
             'Authorization': 'Bearer ${login.token}',
+            TuliproxSession.header: TuliproxSession.id,
             'User-Agent': 'VesperTV',
           }).timeout(const Duration(seconds: 12));
       if (_closed) {

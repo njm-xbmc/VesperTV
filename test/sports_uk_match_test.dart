@@ -39,6 +39,7 @@ class _Guide extends EpgService {
           stopMs: p.stop.millisecondsSinceEpoch,
           title: p.title,
           description: cue(p.title) ? p.description : null,
+          image: null,
         )
     ];
     final kept = filterSportsTitles(
@@ -319,7 +320,7 @@ void main() {
           startMs: 1000,
           stopMs: 2000,
           title: title,
-          description: descr
+          image: null, description: descr
         );
 
     test('folded terms are whole words, codes are literal', () {
@@ -356,14 +357,14 @@ void main() {
           startMs: from,
           stopMs: from + 3600000,
           title: 'LIVE PREMIER LEAGUE',
-          description: 'Arsenal v Bournemouth'
+          image: null, description: 'Arsenal v Bournemouth'
         ),
         (
           channelId: 'news',
           startMs: from,
           stopMs: from + 3600000,
           title: 'Sky Sports News',
-          description: 'Arsenal v Bournemouth reaction'
+          image: null, description: 'Arsenal v Bournemouth reaction'
         ),
       ], 'test', 1);
       final rows = await epg

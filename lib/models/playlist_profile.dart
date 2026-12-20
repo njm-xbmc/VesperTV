@@ -36,6 +36,7 @@ class PlaylistProfile {
     this.localFile = false,
     this.userAgentPreset,
     this.userAgentCustom,
+    this.owner,
   })  : backupServers = backupServers ?? <String>[],
         extraEpgUrls = extraEpgUrls ?? <String>[];
 
@@ -209,6 +210,14 @@ class PlaylistProfile {
   /// The typed User-Agent when [userAgentPreset] is `custom`.
   final String? userAgentCustom;
 
+  /// The profile this playlist belongs to (profile-first sync step 5: Add
+  /// Playlist asks "Just me, or everyone"); null = the household's, as
+  /// before. Only that profile sees it, and when that profile has its own
+  /// sync the playlist travels in it (profile_sync.dart) instead of the
+  /// household's. A viewer id of this household. Older builds ignore it
+  /// (they show it to everyone) and drop it when they save the list.
+  final String? owner;
+
   /// This playlist's own guides: the [epgUrl] the user typed, else the
   /// ones its list names ([playlistEpgUrls]).
   List<String> get mainEpgUrls => (epgUrl?.isNotEmpty ?? false)
@@ -285,6 +294,9 @@ class PlaylistProfile {
     String? userAgentCustom,
     // Back to VesperTV's own User-Agent (both fields null).
     bool clearUserAgent = false,
+    String? owner,
+    // Everyone's again ([owner] null).
+    bool clearOwner = false,
   }) =>
       PlaylistProfile(
         id: id,
@@ -323,6 +335,7 @@ class PlaylistProfile {
             clearUserAgent ? null : (userAgentPreset ?? this.userAgentPreset),
         userAgentCustom:
             clearUserAgent ? null : (userAgentCustom ?? this.userAgentCustom),
+        owner: clearOwner ? null : (owner ?? this.owner),
       );
 
   /// This playlist with the Add Playlist form's values (Edit login). Every
@@ -401,6 +414,7 @@ class PlaylistProfile {
         if (localFile) 'localFile': true,
         if (userAgentPreset != null) 'userAgentPreset': userAgentPreset,
         if (userAgentCustom != null) 'userAgentCustom': userAgentCustom,
+        if (owner != null) 'owner': owner,
       };
 
   factory PlaylistProfile.fromJson(Map<String, dynamic> json) =>
@@ -449,6 +463,7 @@ class PlaylistProfile {
         localFile: json['localFile'] == true,
         userAgentPreset: _text(json['userAgentPreset']),
         userAgentCustom: _text(json['userAgentCustom']),
+        owner: _text(json['owner']),
       );
 
   /// A non-empty string, else null (anything else in the JSON is ignored).

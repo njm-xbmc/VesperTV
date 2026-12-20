@@ -255,6 +255,14 @@ class WalkthroughScreenState extends State<WalkthroughScreen>
   }
 
   @override
+  void jumpTo(String id) {
+    if (!mounted) return;
+    final i = _indexOf(id);
+    if (i < 0 || widget.steps[i].id == _current) return;
+    _go(_firstFrom(i));
+  }
+
+  @override
   void skipSection() {
     if (!mounted) return;
     final i = _indexOf(_current);
@@ -396,8 +404,7 @@ class WalkthroughScreenState extends State<WalkthroughScreen>
               from: from,
               child: KeyedSubtree(
                 key: ValueKey('walkthrough-${step.id}'),
-                child:
-                    Builder(builder: (context) => step.build(context, this)),
+                child: Builder(builder: (context) => step.build(context, this)),
               ),
             ),
           ),

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Vesper Remote's shortcut icon before Android 8 (7.1 has app shortcuts,
+     no adaptive icons): the same art on a round black. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="oval">
+            <solid android:color="#FF0B0C10" />
+        </shape>
+    </item>
+    <item android:drawable="@drawable/ic_shortcut_remote_fg" />
+</layer-list>

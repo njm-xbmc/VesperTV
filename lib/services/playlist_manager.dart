@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
@@ -14,11 +15,14 @@ import '../models/xtream_series.dart';
 import '../utils/name_order.dart';
 import '../utils/adult_groups.dart';
 import '../utils/channel_name_matching.dart';
+import '../utils/catalog_sort.dart';
+import '../utils/bulk_move.dart';
 import '../utils/constants.dart';
 import '../utils/favorite_live_sort.dart';
 import '../utils/group_colors.dart';
 import 'catalog_database.dart';
 import 'gone_series.dart';
+import 'home_categories.dart';
 import 'xtream_api_service.dart' show XtreamHttpError;
 import 'content_updates.dart';
 import 'm3u_refusal.dart';
@@ -26,11 +30,13 @@ import 'channel_name_events.dart';
 import 'epg_service.dart';
 import 'live_stream_format.dart';
 import 'playlist_session.dart';
+import 'playlists_here.dart';
 import 'saved_live_channels.dart';
 import 'storage_service.dart';
 import 'local_playlist_files.dart';
 import 'tmdb_enrichment_service.dart';
 import 'user_groups.dart';
+import 'user_vod_groups.dart';
 import 'xtream_switch.dart';
 import '../utils/xtream.dart';
 import 'channel_copy_fallback.dart';
@@ -151,6 +157,9 @@ class PlaylistManager extends ChangeNotifier {
   /// A live list with event channels older than this is fetched again
   /// ([PlaylistSession.refreshLiveList]): their names carry the day's games.
   static const eventListMaxAge = Duration(hours: 1);
+
+  /// While something plays the refresh waits, at most this old.
+  static const eventListMaxAgePlaying = Duration(hours: 4);
   Timer? _eventRefreshTimer;
   Future<void>? _eventRefreshRun;
 
@@ -168,14 +177,46 @@ class PlaylistManager extends ChangeNotifier {
   Future<void> refreshEventChannelsIfStale() => _eventRefreshRun ??=
       _refreshEventChannels().whenComplete(() => _eventRefreshRun = null);
 
+  /// A live list older than an hour: null = skip it (not seen by the
+  /// profile in use, or no event channels), false = wait (something plays;
+  /// [veryOld] = older than [eventListMaxAgePlaying], refreshed anyway so a
+  /// box that plays all day still gets today's games), true = refresh.
+  @visibleForTesting
+  static bool? eventRefreshWanted(
+      {required bool shown,
+      required bool hasEvents,
+      required bool playing,
+      required bool veryOld}) {
+    if (!shown || !hasEvents) return null;
+    return !playing || veryOld;
+  }
+
+  /// Whether a channel or title plays now (main.dart: PlaybackService):
+  /// the refresh waits for the next check then.
+  bool Function()? playbackBusy;
+
+  /// Only the playlists the viewer in use sees ([_shown]), and never while
+  /// something plays: each swap holds the UI thread 4 s or so on a big list,
+  /// and three of them in a row starved a 4K stream (owner's Homatics,
+  /// LOG-FZA7RM: buffer 10.8 s -> 0, 25 freezes in that minute; two of the
+  /// three playlists were off for his profile, on for the kids' ones). The
+  /// others refresh when a profile that sees them is in use
+  /// ([applyActiveViewer]).
   Future<void> _refreshEventChannels() async {
     for (final s in _loadedSessionsSorted) {
       final state = SchedulerBinding.instance.lifecycleState;
       if (state != null && state != AppLifecycleState.resumed) return;
-      if (!s.isXtream ||
-          !s.liveListOlderThan(eventListMaxAge) ||
-          !s.hasEventChannels) {
-        continue;
+      if (!s.isXtream || !s.liveListOlderThan(eventListMaxAge)) continue;
+      final wanted = eventRefreshWanted(
+          shown: _shown(s),
+          hasEvents: s.hasEventChannels,
+          playing: playbackBusy?.call() ?? false,
+          veryOld: s.liveListOlderThan(eventListMaxAgePlaying));
+      if (wanted == null) continue;
+      if (!wanted) {
+        debugPrint('LiveRefresh: held while something plays '
+            '(playlist=${s.profile.id})');
+        return;
       }
       await s.refreshLiveList();
     }
@@ -258,7 +299,13 @@ class PlaylistManager extends ChangeNotifier {
   /// The playlists the viewer in use sees: on for the household
   /// ([PlaylistProfile.enabled]) and not turned off in their profile.
   bool _shown(PlaylistSession s) =>
-      s.profile.enabled && !_viewerOff.contains(s.profile.id);
+      s.profile.enabled &&
+      !_viewerOff.contains(s.profile.id) &&
+      _ownerShows(s.profile);
+
+  /// A playlist that belongs to a profile shows to that profile only.
+  bool _ownerShows(PlaylistProfile p) =>
+      p.owner == null || p.owner == _storage.getActiveViewerId();
 
   /// What the viewer in use sees (every list, count, search, pick).
   List<PlaylistSession> get _enabledSessionsSorted =>
@@ -267,8 +314,11 @@ class PlaylistManager extends ChangeNotifier {
 
   /// Every playlist some profile uses: loaded, updated, guides read and
   /// paired for all of them, whoever is watching right now.
-  List<PlaylistSession> get _loadedSessionsSorted =>
-      _sessions.where((s) => s.profile.enabled).toList()
+  ///
+  /// Only those a profile offered on this device uses ([PlaylistsHere]).
+  List<PlaylistSession> get _loadedSessionsSorted => _sessions
+      .where((s) => PlaylistsHere.used(_storage, s.profile))
+      .toList()
         ..sort((a, b) => a.profile.sortOrder.compareTo(b.profile.sortOrder));
 
   /// Same as [_enabledSessionsSorted], ordered by [tabCategory]'s own
@@ -350,7 +400,13 @@ class PlaylistManager extends ChangeNotifier {
   /// computers' / Apple's player (`desktopPlaylistOff`) leave its channels
   /// out.
   bool isPlaylistOffForViewer(String playlistId) =>
-      _viewerOff.contains(playlistId);
+      _viewerOff.contains(playlistId) ||
+      !_ownerShowsId(playlistId);
+
+  bool _ownerShowsId(String playlistId) {
+    final p = _sessionFor(playlistId)?.profile;
+    return p == null || _ownerShows(p);
+  }
 
   /// On for the household: some profile uses it, so it loads and updates.
   bool isPlaylistLoaded(String playlistId) =>
@@ -359,7 +415,7 @@ class PlaylistManager extends ChangeNotifier {
   /// The playlists the viewer in use sees, in the base order.
   List<PlaylistProfile> get shownProfiles => [
         for (final p in profiles)
-          if (p.enabled && !_viewerOff.contains(p.id)) p,
+          if (p.enabled && !_viewerOff.contains(p.id) && _ownerShows(p)) p,
       ];
 
   /// Turns [playlistId] on or off for the profile in use only (Settings >
@@ -375,10 +431,36 @@ class PlaylistManager extends ChangeNotifier {
   }
 
   /// Which profiles show [playlistId] (the Profiles row).
-  Set<String> playlistViewers(String playlistId) => {
-        for (final v in _viewerIds())
-          if (_onFor(v, playlistId)) v,
-      };
+  Set<String> playlistViewers(String playlistId) {
+    final owner = _sessionFor(playlistId)?.profile.owner;
+    return {
+      for (final v in _viewerIds())
+        if (_onFor(v, playlistId) && (owner == null || owner == v)) v,
+    };
+  }
+
+  /// Who [playlistId] belongs to: a profile's id, or null = the household's
+  /// (Add Playlist's "Just me / Everyone", a playlist's Belongs to row).
+  String? playlistOwner(String playlistId) =>
+      _sessionFor(playlistId)?.profile.owner;
+
+  /// Gives [playlistId] to [viewerId] alone (null = everyone in the
+  /// household again). Only that profile sees it then; when it has its own
+  /// sync the playlist goes with it.
+  Future<void> setPlaylistOwner(String playlistId, String? viewerId) async {
+    final session = _sessionFor(playlistId);
+    if (session == null || session.profile.owner == viewerId) return;
+    await updatePlaylist(viewerId == null
+        ? session.profile.copyWith(clearOwner: true)
+        : session.profile.copyWith(owner: viewerId));
+    if (viewerId != null && !session.profile.enabled) {
+      await setPlaylistProfiles(playlistId, {viewerId});
+    }
+    debugPrint('PlaylistManager: playlist ..${_tail(playlistId)} belongs to '
+        '${viewerId == null ? 'the household' : 'one profile'}');
+    _invalidateFavoriteCatalog(clear: true);
+    notifyListeners();
+  }
 
   /// Shows [playlistId] to exactly [viewerIds]; none = off for the
   /// household (stops loading, every profile's own choice cleared).
@@ -472,6 +554,7 @@ class PlaylistManager extends ChangeNotifier {
       _activeViewerRestricted = _activeViewerIsRestricted();
       _viewerOff = _storage.getPlaylistsOff();
       _myGroups.load(_storage.getMyGroups());
+      _loadVodGroups();
       _myGroupColors = _storage.getGroupColors(GroupColor.ownScope);
       _logFavorites('start');
 
@@ -622,6 +705,11 @@ class PlaylistManager extends ChangeNotifier {
   /// opposed to which parts of it are hidden/favorited) is shared across
   /// every viewer regardless.
   void applyActiveViewer() {
+    // Another profile's playlists may have event channels this one skipped.
+    if (_eventRefreshTimer != null) {
+      unawaited(Future<void>.delayed(const Duration(seconds: 20),
+          refreshEventChannelsIfStale));
+    }
     _invalidateFavoriteCatalog(clear: true);
     _activeViewerRestricted = _activeViewerIsRestricted();
     _viewerOff = _storage.getPlaylistsOff();
@@ -631,6 +719,7 @@ class PlaylistManager extends ChangeNotifier {
     _savedLiveChecked.clear();
     _favoriteSeriesIds = _storage.getFavoriteSeries();
     _myGroups.load(_storage.getMyGroups());
+    _loadVodGroups();
     _myGroupColors = _storage.getGroupColors(GroupColor.ownScope);
     _reloadingViewer = true;
     try {
@@ -717,6 +806,7 @@ class PlaylistManager extends ChangeNotifier {
     )
       ..beforeM3uDownload = _startThroughXtream
       ..isOwnGroup = ((title) => _myGroups.contains(title))
+      ..isShown = (() => _shown(session))
       ..movedGroupsOf = (() => _movedGroupsOf(profile.id))
       ..liveGroupsToken = _liveCountsSignature
       ..onEditsApplied = () {
@@ -747,7 +837,10 @@ class PlaylistManager extends ChangeNotifier {
     await updatePlaylist(profile);
     debugPrint('PlaylistGuides: ${profile.id} names ${urls.length} '
         'guide(s)${profile.epgUrl?.isNotEmpty ?? false ? ' (typed one used)' : ''}');
-    if (!profile.enabled || (profile.epgUrl?.isNotEmpty ?? false)) return;
+    if (!PlaylistsHere.used(_storage, profile) ||
+        (profile.epgUrl?.isNotEmpty ?? false)) {
+      return;
+    }
     final added = [
       for (final url in urls)
         if (!(before ?? const <String>[]).contains(url)) url
@@ -936,7 +1029,67 @@ class PlaylistManager extends ChangeNotifier {
     }
     _viewerOff = _storage.getPlaylistsOff();
     await _catalogDb.clearForPlaylist(playlistId);
+    // Its live list and category lists stayed in the cache folder for ever.
+    await _storage.deletePlaylistCacheFiles({playlistId});
     if (_foregroundSession?.profile.id == playlistId) _foregroundSession = null;
+    notifyListeners();
+  }
+
+  /// Storage page: the playlists no profile uses (turned off in Playlist
+  /// Manager), and catalog rows of playlists that are gone.
+  Future<({Set<String> off, Set<String> gone})> idleCatalogPlaylists() async {
+    final playlists = _storage.getPlaylists();
+    final known = {for (final p in playlists) p.id};
+    final off = {
+      for (final p in playlists)
+        if (!p.enabled) p.id
+    };
+    final stored = (await _catalogDb.rowsPerPlaylist()).keys;
+    return (
+      off: off,
+      gone: {
+        for (final id in stored)
+          if (!known.contains(id)) id
+      },
+    );
+  }
+
+  /// Storage page's Free space from turned-off playlists (only from there,
+  /// never by itself): their movies, shows and episodes, their cache files,
+  /// and rows of playlists that are gone. A playlist turned on again gets a
+  /// fresh session and downloads its lists and catalog again, as a new one
+  /// would. Returns the playlists cleared.
+  Future<int> freeTurnedOffPlaylists() async {
+    final idle = await idleCatalogPlaylists();
+    for (final id in idle.off) {
+      await _sessionFor(id)?.deleteM3uFiles();
+      await _catalogDb.clearForPlaylist(id);
+      final index = _sessions.indexWhere((s) => s.profile.id == id);
+      if (index >= 0) _sessions[index] = _newSession(_sessions[index].profile);
+      if (_foregroundSession?.profile.id == id) _foregroundSession = null;
+    }
+    for (final id in idle.gone) {
+      await _catalogDb.clearForPlaylist(id);
+    }
+    await _storage.deletePlaylistCacheFiles({...idle.off, ...idle.gone});
+    debugPrint('Storage: freed ${idle.off.length} turned-off playlist(s), '
+        '${idle.gone.length} gone');
+    notifyListeners();
+    return idle.off.length + idle.gone.length;
+  }
+
+  /// Settings > Profiles > Show here / Profiles on this device changed:
+  /// playlists a profile now offered here uses load. One no longer used
+  /// here stays in memory until the next start, unloaded then.
+  Future<void> profilesHereChanged() async {
+    final now = [
+      for (final s in _loadedSessionsSorted)
+        if (s.channels.isEmpty && s.liveChannels.isEmpty) s
+    ];
+    debugPrint('PlaylistsHere: ${_loadedSessionsSorted.length} of '
+        '${_sessions.where((s) => s.profile.enabled).length} playlist(s) used '
+        'on this device${now.isEmpty ? '' : ', ${now.length} to load'}');
+    await Future.wait(now.map((s) => s.restoreOrLoad()));
     notifyListeners();
   }
 
@@ -1659,6 +1812,93 @@ class PlaylistManager extends ChangeNotifier {
   bool isGroupLockedNow(String playlistId, String title) =>
       _sessionFor(playlistId)?.isGroupLockedNow(title) ?? false;
 
+  // --- Categories on Home -----------------------------------------------
+
+  /// The viewer's categories on Home, in the order they were added.
+  List<HomeCategory> get homeCategories => [
+        for (final raw in _storage.getHomeCategories())
+          if (HomeCategory.decode(raw) case final category?) category,
+      ];
+
+  bool categoryOnHome(String playlistId, String type, String title) => _storage
+      .getHomeCategories()
+      .contains(HomeCategory(playlistId, type, title).encoded);
+
+  Future<void> setCategoryOnHome(HomeCategory category, bool on) {
+    final values = [..._storage.getHomeCategories()];
+    final value = category.encoded;
+    if (!on) {
+      values.remove(value);
+    } else if (!values.contains(value)) {
+      values.add(value);
+    }
+    return _storage.setHomeCategories(values);
+  }
+
+  /// The row's title, or null when the viewer has no such row now: the
+  /// playlist is gone or off for them, the provider no longer lists the
+  /// category, or it is hidden or locked with the PIN.
+  String? _homeCategoryLabel(HomeCategory c) {
+    final s = _sessionFor(c.playlistId);
+    if (s == null ||
+        !_shown(s) ||
+        !s.listsCategory(c.type, c.title) ||
+        s.isHiddenIn(c.type, c.title) ||
+        s.isGroupLockedNow(c.title)) {
+      return null;
+    }
+    final label = s.edits.categoryLabel(c.type, c.title) ?? c.title;
+    return _sessions.where(_shown).length > 1
+        ? '$label · ${s.profile.name}'
+        : label;
+  }
+
+  /// What Home's category rows depend on, to reload only when it changes
+  /// (a playlist loading, a category hidden, renamed or locked).
+  String homeCategoriesSig() => [
+        for (final c in homeCategories)
+          '${c.encoded}=${_homeCategoryLabel(c) ?? '-'}'
+      ].join('|');
+
+  /// [category]'s newest [limit] titles (added by the provider, so new
+  /// episodes and recordings come first); null when it has no row. A list
+  /// with no dates (M3U) keeps the provider's order.
+  Future<HomeCategoryTitles?> homeCategoryTitles(HomeCategory category,
+      {int limit = 30}) async {
+    final label = _homeCategoryLabel(category);
+    final s = _sessionFor(category.playlistId);
+    if (label == null || s == null) return null;
+    final id = category.playlistId, title = category.title;
+    if (!s.catalogInDb) {
+      final all = s.visibleChannels(groupTitle: title, category: category.type);
+      return HomeCategoryTitles(category, label,
+          channels: sortCatalogChannels(all, CatalogSort.addedDate)
+              .take(limit)
+              .toList());
+    }
+    final orderBy = CatalogSort.addedDate.orderBy;
+    if (category.type == 'vod') {
+      Future<List<Channel>> read() => _catalogDb.getVodCategory(id, title,
+          limit: limit, orderBy: orderBy);
+      var movies = await read();
+      // Never fetched yet: the same load the Movies tab does.
+      if (movies.isEmpty) {
+        await s.ensureCategoryLoaded(title, 'vod');
+        movies = await read();
+      }
+      return HomeCategoryTitles(category, label, channels: movies);
+    }
+    Future<List<XtreamSeries>> read() => _catalogDb.getSeriesCategory(id, title,
+        limit: limit, orderBy: orderBy);
+    var series = await read();
+    if (series.isEmpty) {
+      await s.ensureCategoryLoaded(title, 'series');
+      series = await read();
+    }
+    return HomeCategoryTitles(category, label,
+        series: GoneSeries.without(series, (x) => x.id));
+  }
+
   /// Some playlist shown to the viewer has a group [title] locked now (the
   /// TV's groups column picks groups by title).
   bool isGroupTitleLockedNow(String title) =>
@@ -2337,6 +2577,50 @@ class PlaylistManager extends ChangeNotifier {
     }());
   }
 
+  /// Whether Search also looks in hidden groups: Settings > Appearance >
+  /// Live TV > Search in hidden groups (owner, 2026-12-17), never on a kids
+  /// profile. An AI app's search asks for it on its own ([searchChannels]
+  /// `hiddenGroups: true`) when the viewer says so.
+  bool get searchesHiddenGroups =>
+      !_activeViewerRestricted && _storage.getSearchHiddenGroups();
+
+  /// The live channels Search looks through: [visibleChannels], plus the
+  /// channels of hidden groups when [hiddenGroups] (default
+  /// [searchesHiddenGroups]); never on a kids profile. Channels hidden one
+  /// by one and PIN-locked groups stay out (`liveChannelsOfHiddenGroups`).
+  List<Channel> searchChannels({bool? hiddenGroups}) {
+    final hidden = (hiddenGroups ?? searchesHiddenGroups) &&
+        !_activeViewerRestricted;
+    if (!hidden) return visibleChannels(category: 'tv');
+    return List.of(_visibleCache['tv/search'] ??= () {
+      final visible = visibleChannels(category: 'tv');
+      final ids = {for (final c in visible) c.id};
+      return [
+        ...visible,
+        for (final s in _enabledSessionsSortedFor('tv'))
+          for (final c in s.liveChannelsOfHiddenGroups())
+            if (ids.add(c.id)) c,
+      ];
+    }());
+  }
+
+  /// Search's Movies / TV Shows: whether a title of [group] on tab [type]
+  /// ('vod', 'series') stays out. With [hiddenGroups] a group the viewer hid
+  /// comes in; a PIN-locked one (not opened) and a kids profile's limits
+  /// never do.
+  bool _hiddenFromSearch(
+      String playlistId, String group, String type, bool hiddenGroups) {
+    if (!hiddenGroups || _activeViewerRestricted) {
+      return _isHiddenForActiveViewer(playlistId, group, type);
+    }
+    return _sessionFor(playlistId)?.isGroupLockedNow(group) ?? false;
+  }
+
+  /// Whether [group] of a movie ('vod') or show ('series') is one the viewer
+  /// hid (not a PIN lock): the AI's search names such results.
+  bool isSavedHiddenGroup(String playlistId, String group, String type) =>
+      _sessionFor(playlistId)?.isSavedHiddenIn(type, group) ?? false;
+
   /// Whether live [c] is in a group the viewer hid: with hidden groups
   /// searched, Sports Trak lists such channels with a Hidden tag
   /// (`HiddenChannelTag`).
@@ -2377,7 +2661,8 @@ class PlaylistManager extends ChangeNotifier {
   /// `CatalogDatabase.pruneUnlistedCategories`, this covers the time before
   /// one ran). cillfog, 1242: a trimmed Dispatcharr's old titles.
   Future<List<Channel>> searchVisibleVod(String query, List<String> playlistIds,
-      {int limit = 200}) async {
+      {int limit = 200, bool? hiddenGroups}) async {
+    final hidden = hiddenGroups ?? searchesHiddenGroups;
     final listed = <String, Set<String>?>{
       for (final id in playlistIds) id: listedVodCategories(id),
     };
@@ -2387,7 +2672,7 @@ class PlaylistManager extends ChangeNotifier {
     final rows = await _catalogDb.searchVod(query, playlistIds, limit: wider);
     return rows
         .where((c) =>
-            !_isHiddenForActiveViewer(c.playlistId, c.group, 'vod') &&
+            !_hiddenFromSearch(c.playlistId, c.group, 'vod', hidden) &&
             (listed[c.playlistId]?.contains(c.group) ?? true))
         .take(limit)
         .toList();
@@ -2458,6 +2743,42 @@ class PlaylistManager extends ChangeNotifier {
     return c;
   }
 
+  /// The first movie the active viewer may open whose TMDB id is [tmdbId]
+  /// (a `vespertv://title` link, TitleLink), or null.
+  Future<Channel?> movieByTmdb(String tmdbId) async {
+    for (final id in await _catalogDb.idsWithTmdb(tmdbId)) {
+      final c = await launcherMovie(id);
+      if (c != null) return c;
+    }
+    return null;
+  }
+
+  /// The TMDB ids the catalog has for these movies ([vodIds], `Channel.id`)
+  /// and shows ([seriesIds], `XtreamSeries.id`), by id: the provider's own
+  /// (a searched one is never stored there). For the TV launcher's Watch
+  /// Next cards (LauncherChannels; Vesper Home, KC900/vesper-home#9).
+  Future<Map<String, String>> catalogTmdbIds(
+      {List<String> vodIds = const [],
+      List<String> seriesIds = const []}) async {
+    final out = <String, String>{};
+    for (final c in await _catalogDb.getVodByIds(vodIds)) {
+      if (c.tmdbId case final t?) out[c.id] = t;
+    }
+    for (final s in await _catalogDb.getSeriesByIds(seriesIds)) {
+      if (s.tmdbId case final t?) out[s.id] = t;
+    }
+    return out;
+  }
+
+  /// [movieByTmdb] for a show.
+  Future<XtreamSeries?> showByTmdb(String tmdbId) async {
+    for (final id in await _catalogDb.idsWithTmdb(tmdbId, series: true)) {
+      final s = await launcherShow(id);
+      if (s != null) return s;
+    }
+    return null;
+  }
+
   /// [launcherMovie] for a show.
   Future<XtreamSeries?> launcherShow(String id) async {
     final rows = await _catalogDb.getSeriesByIds([id]);
@@ -2498,7 +2819,8 @@ class PlaylistManager extends ChangeNotifier {
   /// the provider answered 404 for this run ([GoneSeries]).
   Future<List<XtreamSeries>> searchVisibleSeries(
       String query, List<String> playlistIds,
-      {int limit = 200}) async {
+      {int limit = 200, bool? hiddenGroups}) async {
+    final hidden = hiddenGroups ?? searchesHiddenGroups;
     final listed = <String, Set<String>?>{
       for (final id in playlistIds) id: listedSeriesCategories(id),
     };
@@ -2509,7 +2831,7 @@ class PlaylistManager extends ChangeNotifier {
         await _catalogDb.searchSeries(query, playlistIds, limit: wider);
     return rows
         .where((s) =>
-            !_isHiddenForActiveViewer(s.playlistId, s.categoryId, 'series') &&
+            !_hiddenFromSearch(s.playlistId, s.categoryId, 'series', hidden) &&
             !GoneSeries.has(s.id) &&
             (listed[s.playlistId]?.contains(s.categoryId) ?? true))
         .take(limit)
@@ -2579,7 +2901,7 @@ class PlaylistManager extends ChangeNotifier {
   /// on an M3U = the guides its list names ([PlaylistProfile.guideUrls]).
   List<EpgSource> epgSources() => [
         for (final p in profiles)
-          if (p.enabled)
+          if (PlaylistsHere.used(_storage, p))
             for (final url in p.guideUrls)
               (url: url, knownChannelIds: knownChannelIdsFor(p.id)),
       ];
@@ -2599,7 +2921,7 @@ class PlaylistManager extends ChangeNotifier {
   Map<String, Set<String>?> guideFilters() {
     final out = <String, Set<String>?>{};
     for (final p in profiles) {
-      if (!p.enabled) continue;
+      if (!PlaylistsHere.used(_storage, p)) continue;
       final ids = _shownGuideIds(p.id);
       for (final url in p.guideUrls) {
         if (url.isEmpty) continue;
@@ -2721,17 +3043,27 @@ class PlaylistManager extends ChangeNotifier {
     }
     final out = <String, ChannelNameEvent>{};
     final idle = <String>{};
-    PerfDiagnostics.timedSync('nameEvents', () {
-      final now = DateTime.now();
-      for (final session in _sessions) {
-        if (!_shown(session)) continue;
-        final channels =
-            session.isXtream ? session.liveChannels : session.channels;
-        for (var i = 0; i < channels.length; i++) {
-          _readNameEvent(session, channels[i], now, out, idle);
-        }
+    // SlowMain with what it read (counts only): the pass's cost follows the
+    // names it parses, not the list's size.
+    final watch = Stopwatch()..start();
+    var lists = 0, scanned = 0, parsed = 0;
+    final now = DateTime.now();
+    for (final session in _sessions) {
+      if (!_shown(session)) continue;
+      lists++;
+      final channels =
+          session.isXtream ? session.liveChannels : session.channels;
+      scanned += channels.length;
+      for (var i = 0; i < channels.length; i++) {
+        if (_readNameEvent(session, channels[i], now, out, idle)) parsed++;
       }
-    });
+    }
+    final ms = watch.elapsedMilliseconds;
+    if (ms >= 200) {
+      debugPrint('SlowMain: nameEvents ${ms}ms ($lists lists, $scanned '
+          'channels, $parsed names read, ${out.length} events, '
+          '${idle.length} idle slots)');
+    }
     _setNameEvents(key, out, idle);
     return _nameEvents;
   }
@@ -2767,15 +3099,16 @@ class PlaylistManager extends ChangeNotifier {
     }
   }
 
-  void _readNameEvent(PlaylistSession session, Channel c, DateTime now,
+  /// True when it parsed [c]'s name for an event (`@` in it).
+  bool _readNameEvent(PlaylistSession session, Channel c, DateTime now,
       Map<String, ChannelNameEvent> out, Set<String> idle) {
     final name = c.name;
     final hasAt = name.contains('@');
-    if (!hasAt && !mayBeIdleEventChannelName(name)) return;
+    if (!hasAt && !mayBeIdleEventChannelName(name)) return false;
     if (!c.isLive ||
         session.hiddenGroups.contains(session.liveGroupOf(c)) ||
         session.isLiveHidden(c.rawId)) {
-      return;
+      return false;
     }
     final event = hasAt ? parseChannelNameEvent(name, now: now) : null;
     if (event != null) {
@@ -2783,6 +3116,7 @@ class PlaylistManager extends ChangeNotifier {
     } else if (isIdleEventChannelName(name)) {
       idle.add(normalizeEpgId(c.epgId));
     }
+    return hasAt;
   }
 
   void _setNameEvents(
@@ -2808,8 +3142,75 @@ class PlaylistManager extends ChangeNotifier {
   /// see `PlaylistSession.ensureLiveChannelsLoaded`'s doc comment for why
   /// this is lazy per playlist. Safe to call unconditionally on every
   /// build; no-ops for anything already loaded.
-  Future<void> ensureLiveChannelsLoaded() => Future.wait(
-      _loadedSessionsSorted.map((s) => s.ensureLiveChannelsLoaded()));
+  ///
+  /// One list at a time, the viewer's own playlists first, then the ones
+  /// other profiles use (every profile's load: guides, pairing). Decoded on
+  /// four isolates at once, a Homatics' UI froze 7 s after Who's watching
+  /// until the first was done, three of the four lists for other profiles
+  /// (LOG-CD29S7, 2026-12-18; one at a time froze nothing in the benchmark).
+  /// Calls while it runs share it, and it completes once every list is in,
+  /// a playlist turned on meanwhile included.
+  Future<void> ensureLiveChannelsLoaded() => _liveLoadRun ??=
+      _loadLiveListsInTurn().whenComplete(() => _liveLoadRun = null);
+
+  /// The viewer's own playlists' lists only (they come first): what
+  /// [visibleChannels] lists. The rest goes on loading behind it. For a
+  /// caller that reads only what this viewer sees (the startup resume).
+  Future<void> ensureShownLiveChannelsLoaded() {
+    final all = ensureLiveChannelsLoaded();
+    final shown = _liveShownLoaded;
+    // A playlist shown since the run went past them (another viewer): all.
+    final behind = _enabledSessionsSorted.any((s) =>
+        s.isXtream && s.liveChannels.isEmpty && s.liveChannelsFuture == null);
+    return shown == null || behind ? all : shown;
+  }
+
+  Future<void>? _liveLoadRun;
+  Future<void>? _liveShownLoaded;
+
+  Future<void> _loadLiveListsInTurn() async {
+    final shownDone = Completer<void>();
+    _liveShownLoaded = shownDone.future;
+    final watch = Stopwatch()..start();
+    final done = <PlaylistSession>{};
+    var loads = 0, shownLoads = 0, shownMs = 0;
+    try {
+      // The order is read again at each step: a playlist turned on or a
+      // profile switched meanwhile.
+      for (var shownPart = true;;) {
+        final next = (shownPart
+                ? _enabledSessionsSorted
+                : _loadedSessionsSorted.where((s) => !_shown(s)))
+            .where((s) => !done.contains(s))
+            .firstOrNull;
+        if (next == null) {
+          if (!shownPart) break;
+          shownPart = false;
+          shownMs = watch.elapsedMilliseconds;
+          shownLoads = loads;
+          if (!shownDone.isCompleted) shownDone.complete();
+          continue;
+        }
+        done.add(next);
+        final before = next.liveLoads;
+        try {
+          await next.ensureLiveChannelsLoaded();
+        } catch (e) {
+          // One list failing never keeps the others from loading.
+          debugPrint('LiveLoad: playlist=${next.profile.id} failed: '
+              '${e.runtimeType}');
+        }
+        loads += next.liveLoads - before;
+      }
+    } finally {
+      if (!shownDone.isCompleted) shownDone.complete();
+    }
+    if (loads > 0) {
+      debugPrint('LiveLoad: $loads list(s) one at a time in '
+          '${watch.elapsedMilliseconds} ms ($shownLoads shown first, '
+          'in $shownMs ms; ${loads - shownLoads} for other profiles)');
+    }
+  }
 
   // --- Favorites (per viewer — see `applyActiveViewer`) ----------------------
 
@@ -3033,10 +3434,16 @@ class PlaylistManager extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The starred live channels, without favourited groups' other channels
+  /// ([favoriteLiveChannelsWithGroups]). Hidden by the group the TV lists
+  /// them in ([liveGroupOf]), as Favourites does: with the provider's, one
+  /// moved out of a hidden group showed there but wasn't one of these, and
+  /// Back from full screen left Favourites (2026-12-14).
   List<Channel> get favoriteLiveChannels =>
       List.of(_visibleCache['favorites'] ??= _enabledSessionsSortedFor('tv')
-          .expand((s) => s.allLiveChannels.where((c) => c.isFavorite))
-          .where((c) => !_isHiddenForActiveViewer(c.playlistId, c.group))
+          .expand((s) => s.allLiveChannels.where((c) =>
+              c.isFavorite &&
+              !_isHiddenForActiveViewer(c.playlistId, s.liveGroupOf(c))))
           .toList());
 
   /// Resolve saved ids, never the database's legacy Main-only favourite bit.
@@ -3446,6 +3853,27 @@ class PlaylistManager extends ChangeNotifier {
       moved[s.profile.id] = picked;
     }
     return moved;
+  }
+
+  /// Select… on the groups column > Move up / down / to top: [shownNow] =
+  /// [playlistId]'s [type] groups as the column lists them, in their new
+  /// order. Its groups the column doesn't list (hidden ones) keep their
+  /// slots.
+  Future<void> reorderShownGroups(
+      String playlistId, String type, List<String> shownNow) async {
+    final s = _sessionFor(playlistId);
+    if (s == null) return;
+    final full = s.groupTitlesInOrder(type);
+    final known = full.toSet();
+    final shown = [
+      for (final t in shownNow)
+        if (known.contains(t)) t
+    ];
+    final before = [
+      for (final t in full)
+        if (shown.contains(t)) t
+    ];
+    await s.setGroupLayout(type, order: withShownOrder(full, before, shown));
   }
 
   // --- Mix playlists in groups ---------------------------------------------
@@ -4640,6 +5068,316 @@ class PlaylistManager extends ChangeNotifier {
     });
   }
 
+  // --- Own Movies / TV Shows groups (`UserVodGroups`, owner 2026-12-18) ---
+  //
+  // An AI sorts titles into "Netflix", "Disney+"... groups (the my_groups
+  // tool, the streaming-service sort). A title is copied in: it stays in
+  // its category. Shown on the Movies / TV Shows tabs only, which rebuild on
+  // every change (never part of [liveViewSignature]).
+
+  UserVodGroups _myVodGroups = UserVodGroups();
+
+  /// The saved text, read off the UI isolate on first use
+  /// ([ensureVodGroupsRead]): a sorted 279k-film catalog is ~1 MB of it.
+  String? _vodGroupsRaw;
+  Future<void>? _vodGroupsReading;
+  bool _vodGroupsRead = true;
+  int _vodGroupsGen = 0;
+  Future<void> _vodGroupsSave = Future.value();
+
+  /// Bumped on every change of the viewer's own Movies / TV Shows groups.
+  int get vodGroupsVersion => _vodGroupsGen;
+
+  /// The CatalogDatabase the catalog's titles come from (the streaming-
+  /// service sort reads it a page at a time).
+  CatalogDatabase get catalogDatabase => _catalogDb;
+
+  void _loadVodGroups() {
+    _myVodGroups = UserVodGroups();
+    final raw = _storage.getMyVodGroups();
+    _vodGroupsRaw = raw;
+    _vodGroupsRead = raw == null || raw.isEmpty;
+    _vodGroupsReading = null;
+    _vodGroupsGen++;
+    _vodRows.clear();
+    _vodRowsKey.clear();
+  }
+
+  /// Reads the saved groups once (a big one off the UI isolate).
+  Future<void> ensureVodGroupsRead() {
+    if (_vodGroupsRead) return Future.value();
+    return _vodGroupsReading ??= () async {
+      final gen = _vodGroupsGen;
+      final read = await UserVodGroups.decodeAsync(_vodGroupsRaw);
+      if (gen != _vodGroupsGen) return; // another profile meanwhile
+      _myVodGroups = read;
+      _vodGroupsRaw = null;
+      _vodGroupsRead = true;
+      _vodGroupsGen++;
+      notifyListeners();
+    }();
+  }
+
+  /// The viewer's own groups of [kind] ('vod' / 'series'), in order.
+  List<VodGroup> vodGroupsOf(String kind) => _myVodGroups.of(kind).groups;
+
+  List<String> vodGroupTitles(String kind) =>
+      [for (final g in _myVodGroups.of(kind).groups) g.title];
+
+  VodGroup? vodGroupNamed(String kind, String title) =>
+      _myVodGroups.of(kind).named(title);
+
+  /// Whether the own groups hide provider category [category] of
+  /// [playlistId] on [kind]'s tab (Hide the provider's categories).
+  bool vodCategoryHiddenByGroups(
+          String kind, String playlistId, String category) =>
+      _myVodGroups.of(kind).hidesCategory(playlistId, category);
+
+  /// Whether Hide the provider's categories is on for [kind].
+  bool vodCategoriesHidden(String kind) =>
+      _myVodGroups.of(kind).hidden != null;
+
+  Future<T> _editVodGroups<T>(T Function(UserVodGroups g) edit) async {
+    await ensureVodGroupsRead();
+    final out = edit(_myVodGroups);
+    _vodGroupsGen++;
+    _vodRowsKey.clear();
+    notifyListeners();
+    await _saveVodGroups();
+    return out;
+  }
+
+  /// One save after another (the latest groups each time), off the UI
+  /// isolate when they are big.
+  Future<void> _saveVodGroups() {
+    final viewer = _storage.getActiveViewerId();
+    return _vodGroupsSave =
+        _vodGroupsSave.catchError((Object _) {}).then((_) async {
+      if (viewer != _storage.getActiveViewerId()) return;
+      final json = await _myVodGroups.encodeAsync();
+      await _storage.setMyVodGroups(json, viewerId: viewer);
+    });
+  }
+
+  /// [edit] on profile [viewerId]'s groups (the streaming-service sort fills
+  /// the groups of the profile that started it, whoever watches now).
+  Future<void> editVodGroupsOf(
+      String viewerId, void Function(UserVodGroups g) edit) async {
+    if (viewerId == _storage.getActiveViewerId()) {
+      await _editVodGroups(edit);
+      return;
+    }
+    final groups = await UserVodGroups.decodeAsync(
+        _storage.getMyVodGroups(viewerId: viewerId));
+    edit(groups);
+    await _storage.setMyVodGroups(await groups.encodeAsync(),
+        viewerId: viewerId);
+  }
+
+  Future<String> createVodGroup(String kind, String name) =>
+      _editVodGroups((g) => g.of(kind).create(name).title);
+
+  /// [ids] into own group [title] (made if new); the group's title and how
+  /// many were new there. A kind's groups hold [UserVodGroups.maxEntries]
+  /// titles at most together.
+  Future<({String title, int added, int full})> addToVodGroup(
+          String kind, String title, List<String> ids) =>
+      _editVodGroups((g) {
+        final list = g.of(kind);
+        final group = list.named(title) ?? list.create(title);
+        final room = math.max(0, UserVodGroups.maxEntries - list.total);
+        final take = ids.length <= room ? ids : ids.sublist(0, room);
+        return (
+          title: group.title,
+          added: group.addAll(kind, take),
+          full: ids.length - take.length,
+        );
+      });
+
+  Future<int> removeFromVodGroup(String kind, String title, List<String> ids) =>
+      _editVodGroups((g) => g.of(kind).named(title)?.removeAll(kind, ids) ?? 0);
+
+  /// Null when [to] is another group's name.
+  Future<String?> renameVodGroup(String kind, String from, String to) =>
+      _editVodGroups((g) => g.of(kind).rename(from, to));
+
+  Future<bool> deleteVodGroup(String kind, String title) =>
+      _editVodGroups((g) => g.of(kind).delete(title));
+
+  Future<int?> moveVodGroup(String kind, String title, int delta) =>
+      _editVodGroups((g) => g.of(kind).move(title, delta));
+
+  Future<void> orderVodGroup(String kind, String title, List<String> ids) =>
+      _editVodGroups((g) => g.of(kind).named(title)?.setOrder(kind, ids));
+
+  /// Hide the provider's categories: true = every category of [kind]'s
+  /// tab, a set of [VodGroupList.categoryRef]s = those, null = shown again.
+  Future<void> setVodCategoriesHidden(String kind, Object? hidden) =>
+      _editVodGroups((g) => g.of(kind).hidden = hidden);
+
+  /// Whether the viewer sees titles of [category] of [playlistId] ([kind]
+  /// 'vod' / 'series'): its playlist shown, the category not hidden nor
+  /// locked, a kids profile's allowlist, never an adult one for kids. The
+  /// own groups' Hide the provider's categories doesn't count.
+  bool catalogCategoryVisible(
+      String kind, String playlistId, String category) {
+    final s = _sessionFor(playlistId);
+    if (s == null || !_shown(s)) return false;
+    if (_activeViewerRestricted && isAdultGroupName(category)) return false;
+    return _isFavoriteGroupVisible(
+        playlistId, category, kind == 'series' ? 'series' : 'vod');
+  }
+
+  /// The categories of [kind] the viewer sees, in the tab's order, from the
+  /// catalog database ([catalogOnly]: an M3U kept in memory has no TMDB ids).
+  List<M3uGroup> visibleCatalogCategories(String kind,
+          {bool catalogOnly = true}) =>
+      (kind == 'series' ? seriesGroups : vodGroups)
+          .where((g) =>
+              !g.isHidden &&
+              (!catalogOnly ||
+                  (_sessionFor(g.playlistId)?.catalogInDb ?? false)) &&
+              catalogCategoryVisible(kind, g.playlistId, g.title))
+          .toList();
+
+  /// Every own group's first titles, by `kind` NUL `title`: what the rows
+  /// show ([vodGroupItems]), read on demand ([ensureVodGroupRows]).
+  final Map<String, List<Object>> _vodRows = {};
+  final Map<String, String> _vodRowsKey = {};
+  final Map<String, Future<void>> _vodRowsLoading = {};
+
+  /// When a load that found no title may be tried again, by kind.
+  final Map<String, DateTime> _vodRowsRetryAt = {};
+
+  /// Titles a group's row shows.
+  static const vodGroupRowItems = 60;
+
+  /// Own group [title]'s first titles the viewer can see ([Channel]s for
+  /// 'vod', [XtreamSeries] for 'series'); a title gone from its provider is
+  /// left out (it stays in the group).
+  List<Object> vodGroupItems(String kind, String title) {
+    final out = <Object>[];
+    // A group's titles share a few categories: each checked once (a kids
+    // profile's allowlist is read from storage).
+    final checked = <String, bool>{};
+    bool shown(String playlistId, String category) =>
+        checked.putIfAbsent('$playlistId\u0000$category',
+            () => catalogCategoryVisible(kind, playlistId, category));
+    for (final o in _vodRows['$kind\u0000$title'] ?? const <Object>[]) {
+      final visible = switch (o) {
+        Channel c => shown(c.playlistId, c.group),
+        XtreamSeries s =>
+          !GoneSeries.has(s.id) && shown(s.playlistId, s.categoryId),
+        _ => false,
+      };
+      if (visible) out.add(o);
+      if (out.length >= vodGroupRowItems) break;
+    }
+    return out;
+  }
+
+  /// Loads the rows' titles of [kind]'s own groups (each group's first
+  /// titles, 120 at a time, 960 looked at most); notifies once when done.
+  Future<void> ensureVodGroupRows(String kind) async {
+    await ensureVodGroupsRead();
+    final key = '${_storage.getActiveViewerId()}|$_vodGroupsGen|'
+        '${_enabledSessionsSorted.map((s) => s.profile.id).join(',')}';
+    if (_vodRowsKey[kind] == key) return;
+    final retryAt = _vodRowsRetryAt[kind];
+    if (retryAt != null && DateTime.now().isBefore(retryAt)) return;
+    final running = _vodRowsLoading[kind];
+    if (running != null) return running;
+    final groups = List.of(_myVodGroups.of(kind).groups);
+    if (groups.isEmpty &&
+        !_vodRows.keys.any((k) => k.startsWith('$kind\u0000'))) {
+      _vodRowsKey[kind] = key; // nothing to show, nothing to tell
+      return;
+    }
+    final load = () async {
+      final rows = <String, List<Object>>{};
+      for (final g in groups) {
+        final found = <Object>[];
+        final ids = g.ids(kind).take(960).toList();
+        for (var at = 0;
+            at < ids.length && found.length < vodGroupRowItems * 2;
+            at += 120) {
+          found.addAll(await resolveCatalogTitles(
+              kind, ids.sublist(at, math.min(at + 120, ids.length))));
+        }
+        rows['$kind\u0000${g.title}'] = found;
+      }
+      _vodRows.removeWhere((k, _) => k.startsWith('$kind\u0000'));
+      _vodRows.addAll(rows);
+      // Every group with titles came back empty (its playlists' catalogs
+      // not there yet, a read refused): not kept, so the next look tries
+      // again (at most every 30 s) instead of showing no groups until the
+      // groups change.
+      final allEmpty = groups.any((g) => g.count > 0) &&
+          rows.values.every((r) => r.isEmpty);
+      if (allEmpty) {
+        _vodRowsRetryAt[kind] = DateTime.now().add(const Duration(seconds: 30));
+        debugPrint('Own groups: ${groups.length} $kind group(s), no title '
+            'found in the catalog yet');
+      } else {
+        _vodRowsKey[kind] = key;
+      }
+      notifyListeners();
+    }();
+    _vodRowsLoading[kind] = load;
+    try {
+      await load;
+    } catch (e) {
+      debugPrint('Own groups: rows not loaded ($e)');
+    } finally {
+      _vodRowsLoading.remove(kind);
+    }
+  }
+
+  /// The titles of [ids] ([kind] 'vod' / 'series') in [ids]' order: from
+  /// the catalog database, or an M3U kept in memory; an id gone is left
+  /// out.
+  Future<List<Object>> resolveCatalogTitles(
+      String kind, List<String> ids) async {
+    if (ids.isEmpty) return const [];
+    final byId = <String, Object>{};
+    final inDb = <String>[];
+    Map<String, Channel>? memory;
+    for (final id in ids) {
+      final at = id.indexOf('::');
+      final s = at > 0 ? _sessionFor(id.substring(0, at)) : null;
+      if (s == null) continue;
+      if (s.catalogInDb) {
+        inDb.add(id);
+      } else if (kind == 'vod') {
+        memory ??= {
+          for (final x in _sessions.where((x) => !x.catalogInDb))
+            for (final c in x.m3uEntriesOf('vod')) c.id: c
+        };
+        if (memory[id] case final c?) byId[id] = c;
+      }
+    }
+    for (var at = 0; at < inDb.length; at += 400) {
+      final chunk = inDb.sublist(at, math.min(at + 400, inDb.length));
+      if (kind == 'series') {
+        for (final s in await _catalogDb.getSeriesByIds(chunk)) {
+          byId[s.id] = s;
+        }
+      } else {
+        for (final c in await _catalogDb.getVodByIds(chunk)) {
+          byId[c.id] = c;
+        }
+      }
+    }
+    return [
+      for (final id in ids)
+        if (byId[id] case final o?) o
+    ];
+  }
+
+  /// Every id of own group [title] (its Expand catalog), in the row's order.
+  List<String> vodGroupIds(String kind, String title) =>
+      _myVodGroups.of(kind).named(title)?.ids(kind).toList() ?? const [];
+
   /// The viewer's own live groups, in display order (top of the TV tab's
   /// groups column, under Favourites / History).
   List<String> get userGroups => _myGroups.groups;
@@ -4814,11 +5552,19 @@ class PlaylistManager extends ChangeNotifier {
   /// True if *any* enabled Xtream playlist, or M3U link, is due for a full
   /// sync — see `PlaylistSession.needsFullSync`. main.dart checks this once at
   /// startup to decide whether to block behind [runFullCatalogSync].
-  bool needsFullSync() => _loadedSessionsSorted.any((s) => s.needsFullSync());
+  ///
+  /// Only the playlists the viewer in use sees ([_enabledSessionsSorted]):
+  /// one turned off in this profile but on in another stays loaded for the
+  /// household, and asked "Update content now?" at every launch of the
+  /// profile that doesn't use it (owner, 2026-12-19: "the playlist has
+  /// always been off"). Update Content itself, the closed-app job and the
+  /// other profile's own launches still update it.
+  bool needsFullSync() =>
+      _enabledSessionsSorted.any((s) => s.needsFullSync());
 
   /// Every playlist that needs a full sync has "Update automatically" on
   /// ([PlaylistProfile.autoSync]): launch runs it without asking.
-  bool dueSyncIsAutomatic() => _loadedSessionsSorted
+  bool dueSyncIsAutomatic() => _enabledSessionsSorted
       .where((s) => s.needsFullSync())
       .every((s) => s.profile.autoSync);
 
@@ -4913,12 +5659,18 @@ class PlaylistManager extends ChangeNotifier {
   /// its saved list has at most [ContentDue.closedAppM3uLimit] entries (a
   /// bigger one waits for the launch: its import can't be cut short), and
   /// is never switched to its Xtream login.
+  ///
+  /// [all]: Update content at a set time: every playlist that updates on a
+  /// schedule (Xtream logins, M3U links), due or not.
   Future<(int, int)> runDueCatalogSync(
       {bool Function()? stop,
       bool early = false,
-      bool closedApp = false}) async {
-    bool wanted(PlaylistSession s) => s.needsFullSync(
-        early: early ? ContentDue.earlyFor(s.profile.syncInterval) : null);
+      bool closedApp = false,
+      bool all = false}) async {
+    bool wanted(PlaylistSession s) => all
+        ? s.isXtream || s.updatesOnSchedule
+        : s.needsFullSync(
+            early: early ? ContentDue.earlyFor(s.profile.syncInterval) : null);
     bool due(PlaylistSession s) {
       if (!wanted(s)) return false;
       if (!closedApp || s.isXtream) return true;
@@ -4959,6 +5711,9 @@ class PlaylistManager extends ChangeNotifier {
     }
     return (synced, todo.length);
   }
+
+  /// A full sync runs now (launch, Update Content, a content update).
+  bool get fullSyncRunning => _fullSyncs > 0;
 
   /// The catalog database's queue wait ([PerfDiagnostics]).
   Future<void> pingCatalog() => _catalogDb.ping();

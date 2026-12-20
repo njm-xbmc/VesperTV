@@ -132,9 +132,11 @@ jobs:
                 -authenticationKeyID "$ASC_KEY_ID"
                 -authenticationKeyIssuerID "$ASC_ISSUER_ID")
           # Flutter's generated settings + pod install, without building.
+          # VESPER_PAYWALL: the subscription (lib/services/app_purchase.dart),
+          # only in the TestFlight / App Store archive, never the sideloaded .ipa.
           # The define reaches the archive's Flutter build through
           # Generated.xcconfig (DART_DEFINES).
-          flutter build ios --release --config-only --no-codesign --dart-define=VESPER_APPSTORE=true 2>&1 | tee build-ios.log
+          flutter build ios --release --config-only --no-codesign --dart-define=VESPER_APPSTORE=true --dart-define=VESPER_PAYWALL=true 2>&1 | tee build-ios.log
           # Archived UNSIGNED, like the Apple TV build (tvos-build.yml): an
           # automatically signed archive made an Apple Development
           # certificate on this throwaway runner every run, and the account

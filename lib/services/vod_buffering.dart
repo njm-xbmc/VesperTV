@@ -13,6 +13,29 @@ class VodBuffering {
   static bool appliesTo(Channel channel) =>
       !channel.isLive && !channel.transientPlayback;
 
+  /// The native player's reserved header (HttpVideoAsset takes it out before
+  /// any request): a movie / episode from the player's very first start.
+  /// [configure] only runs once the player is ready, so a film started on the
+  /// live reserve and then stopped 7.5 s at 0:00 for the rebuffer reserve
+  /// (owner's Homatics, 2026-12-13).
+  static const onDemandHeader = 'X-VesperTV-OnDemand';
+
+  /// [headers] plus [onDemandHeader] for a movie / episode on Android; its
+  /// value is where the player starts ([startMs], a resume), so it loads
+  /// once there instead of 5 s at 0:00 first. Null = no hint: a resume point
+  /// saved as a fraction (Trakt / Simkl) is only known once the length is.
+  static Map<String, String> withOnDemandHint(
+      Map<String, String> headers, Channel channel,
+      {int? startMs = 0}) {
+    if (kIsWeb ||
+        defaultTargetPlatform != TargetPlatform.android ||
+        startMs == null ||
+        !appliesTo(channel)) {
+      return headers;
+    }
+    return {...headers, onDemandHeader: '${startMs < 0 ? 0 : startMs}'};
+  }
+
   /// Settings > Playback > Live buffer, in ms (0 = off). Set from
   /// [StorageService.getLiveBufferMs] at startup and on change.
   static int liveBufferMs = 0;

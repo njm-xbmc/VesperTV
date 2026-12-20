@@ -16,7 +16,23 @@ void main() {
     }
   });
 
-  test('only devices before Android 7.1.1 get them', () {
+  test('a context that has them takes them again (Windows)', () {
+    final context = SecurityContext(withTrustedRoots: true);
+    ExtraRootCerts.addTo(context);
+    // Already there: taken or refused, never a crash at startup.
+    expect(() => ExtraRootCerts.addTo(context), returnsNormally);
+  });
+
+  test('Windows gets them at startup, and tells its background isolates',
+      () async {
+    ExtraRootCerts.needed = false;
+    await ExtraRootCerts.installIfNeeded();
+    expect(ExtraRootCerts.needed, Platform.isWindows);
+    expect(() => ExtraRootCerts.installInIsolate(ExtraRootCerts.needed),
+        returnsNormally);
+  });
+
+  test('only Android before 7.1.1 gets them among Android devices', () {
     expect(ExtraRootCerts.neededOn(24), isTrue); // Android 7.0
     expect(ExtraRootCerts.neededOn(25), isFalse); // 7.1.1 has ISRG Root X1
     expect(ExtraRootCerts.neededOn(34), isFalse);

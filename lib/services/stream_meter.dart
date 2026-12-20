@@ -110,7 +110,7 @@ class _Sample {
   final double speed;
 }
 
-/// What the overlay's Stream needs line is based on.
+/// What the overlay's Bitrate line is based on.
 enum StreamNeedSource { file, declared, measured }
 
 /// One reading for the overlay, from either player.

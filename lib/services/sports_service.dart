@@ -79,17 +79,18 @@ class SportsService {
               'The scores provider asked us to slow down. Scores will be back in a few minutes.'))
       : tr('Some scores could not be loaded. Check the connection.');
 
-  /// ESPN refused the connection: through the Sports helper = the helper is
-  /// still in the VPN; on Android without it = offer it; else try another
-  /// server or no VPN.
+  /// ESPN refused the connection: through the helper = the helper is still
+  /// in the VPN; on Android without it = offer it; else try another server
+  /// or no VPN. (Sports Trak's empty page shows [VpnHelperPrompt] instead
+  /// when a VPN is on.)
   static String _refusedText() {
     if (SportsHelper.lastViaHelper) {
       return tr(
-          'ESPN refused the Sports helper too: in your VPN app, leave VesperTV Sports helper out of the VPN (split tunneling).');
+          'ESPN refused the VPN helper too: in your VPN app, leave VesperTV VPN helper out of the VPN (split tunneling).');
     }
     if (SportsHelper.supported && !SportsHelper.installed) {
       return tr(
-          'ESPN refused this connection. VPNs are often blocked: try another VPN server, turn the VPN off, or add the Sports helper (Settings > Sports Trak) and leave it out of the VPN.');
+          'ESPN refused this connection. VPNs are often blocked: try another VPN server, turn the VPN off, or add the VPN helper (Settings > Sports Trak) and leave it out of the VPN.');
     }
     return tr(
         'ESPN refused this connection. VPNs are often blocked: try another VPN server or turn the VPN off.');
@@ -280,6 +281,11 @@ class SportsService {
   /// Set when the most recent load had at least one failed request.
   String? lastError;
 
+  /// Whether [lastError] is ESPN / TheSportsDB refusing this connection
+  /// (a 403: a VPN most of the time). Sports Trak then offers the VPN helper
+  /// ([VpnHelperNeed]).
+  bool lastRefused = false;
+
   static const _standingsBase = 'https://site.api.espn.com/apis/v2/sports';
 
   /// A league's scoreboard filter ([SportsLeague.espnGroup], else
@@ -414,16 +420,31 @@ class SportsService {
   /// Carabao Cup, Champions League…) come with the league games, each
   /// [SportsGame.league] being its own competition. Other sports and the
   /// non-ESPN sources are [teamSchedule].
-  Future<SportsTeamSchedule?> teamSeason(
-      SportsLeague league, String teamId) async {
+  ///
+  /// [forRow]: a team's own row in Sports Trak (asked on every 30 s poll):
+  /// kept 3 h, or 50 s while one of its games is on or about to be.
+  Future<SportsTeamSchedule?> teamSeason(SportsLeague league, String teamId,
+      {bool forRow = false}) async {
     if (!league.soccer || league.isCfl || league.sportsDbId != null) {
+      final cached = _scheduleCache['${league.id}|$teamId'];
+      if (forRow &&
+          cached != null &&
+          !teamScheduleActive(cached.$1, DateTime.now()) &&
+          DateTime.now().difference(cached.$2) < const Duration(hours: 3)) {
+        return cached.$1;
+      }
       return teamSchedule(league, teamId);
     }
     final key = '${league.id}|$teamId';
     final cached = _seasonCache[key];
-    if (cached != null &&
-        DateTime.now().difference(cached.$2) < const Duration(minutes: 10)) {
-      return cached.$1;
+    if (cached != null) {
+      final now = DateTime.now();
+      final maxAge = teamScheduleActive(cached.$1, now)
+          ? const Duration(seconds: 50)
+          : forRow
+              ? const Duration(hours: 3)
+              : const Duration(minutes: 10);
+      if (now.difference(cached.$2) < maxAge) return cached.$1;
     }
     final base = '$_base/soccer/all/teams/$teamId/schedule';
     try {
@@ -444,6 +465,53 @@ class SportsService {
       return _seasonCache[key]?.$1 ?? await teamSchedule(league, teamId);
     }
   }
+
+  final Map<String, (Map<String, SportsTeam>, DateTime)> _looksCache = {};
+  final Map<String, Future<Map<String, SportsTeam>>> _looksInFlight = {};
+
+  /// Every team of [league] with its colours, codes and logo (ESPN's team
+  /// list, one request per competition, kept a day): a team schedule's
+  /// events name the opponent without colours, so a team row's card fell
+  /// back to the plain look (owner's photo, 2026-12-16). Empty for other
+  /// sources or when ESPN can't be reached (asked again in an hour).
+  Future<Map<String, SportsTeam>> teamLooks(SportsLeague league) {
+    if (league.isCfl || league.sportsDbId != null) {
+      return Future.value(const {});
+    }
+    final cached = _looksCache[league.id];
+    if (cached != null &&
+        DateTime.now().difference(cached.$2) <
+            (cached.$1.isEmpty
+                ? const Duration(hours: 1)
+                : const Duration(hours: 24))) {
+      return Future.value(cached.$1);
+    }
+    return _looksInFlight[league.id] ??= () async {
+      try {
+        final r = await _espn.get(
+            _client, Uri.parse('$_base/${league.espnPath}/teams?limit=500'));
+        if (r.statusCode != 200) throw Exception('HTTP ${r.statusCode}');
+        final looks = parseEspnTeamLooks(r.body);
+        _looksCache[league.id] = (looks, DateTime.now());
+        return looks;
+      } catch (e) {
+        debugPrint('SportsService: ${league.id} teams failed: $e');
+        final looks = _looksCache[league.id]?.$1 ?? const <String, SportsTeam>{};
+        _looksCache[league.id] = (looks, DateTime.now());
+        return looks;
+      }
+    }()
+        .whenComplete(() => _looksInFlight.remove(league.id));
+  }
+
+  /// A game of [schedule] is on, or due within the next minutes and not
+  /// reported started yet: its row's schedule is read again soon.
+  static bool teamScheduleActive(SportsTeamSchedule schedule, DateTime now) =>
+      schedule.games.any((g) =>
+          g.state == GameState.live ||
+          (g.state == GameState.pre &&
+              g.start.isBefore(now.add(const Duration(minutes: 5))) &&
+              g.start.isAfter(now.subtract(const Duration(hours: 4)))));
 
   /// [teamSchedule] for a TheSportsDB league: the free key gives only the
   /// last and the next game; the table line when the team is in its top 5.
@@ -936,11 +1004,13 @@ class SportsService {
           _CacheEntry(games, DateTime.now(), sportsDb: db, reliable: parsed.$2);
       _failedScheduleKeys.remove(key);
       lastError = null;
+      lastRefused = false;
       return games;
     } catch (e) {
       debugPrint('SportsService: ${league.id} ${_espnDate(date)} failed: $e');
       _failedScheduleKeys.add(key);
       lastError = _failureText(e);
+      lastRefused = e is EspnBackoffException && e.refused;
       _fallbacks[league.id] = fallbackCount(league.id) + 1;
       return _cache[key]?.games ?? const [];
     }
@@ -1090,6 +1160,7 @@ SportsGame? _parseCricketMatch(Map<String, dynamic> e, SportsLeague league) {
       abbreviation: t.abbreviation,
       logoUrl: t.logoUrl,
       color: t.color,
+      altColor: t.altColor,
       record: t.record,
       score: cut > 0 ? score!.substring(0, cut) : score,
       pollRank: t.pollRank,
@@ -1501,6 +1572,25 @@ SportsGame? _parseFightCard(Map<String, dynamic> e, SportsLeague league) {
   );
 }
 
+/// ESPN's `/teams` list: team id -> the team (colours, code, logo).
+@visibleForTesting
+Map<String, SportsTeam> parseEspnTeamLooks(String body) {
+  final json = jsonDecode(body);
+  final out = <String, SportsTeam>{};
+  if (json is! Map) return out;
+  for (final s in (json['sports'] as List?) ?? const []) {
+    for (final l in ((s as Map)['leagues'] as List?) ?? const []) {
+      for (final e in ((l as Map)['teams'] as List?) ?? const []) {
+        final t = ((e as Map)['team'] as Map?)?.cast<String, dynamic>();
+        if (t == null || t['id'] == null) continue;
+        final team = _parseTeam({'team': t});
+        out[team.id] = team;
+      }
+    }
+  }
+  return out;
+}
+
 /// Top-level so [compute] can run it on a background isolate. [bodies] are
 /// the team schedule responses (soccer: results + fixtures); events are
 /// merged by id and sorted oldest first. Null when there's no team.
@@ -1533,6 +1623,7 @@ SportsTeamSchedule? parseEspnTeamSchedule((List<String>, SportsLeague) args) {
     abbreviation: (t['abbreviation'] ?? '').toString(),
     logoUrl: t['logo']?.toString(),
     color: t['color']?.toString(),
+    altColor: t['alternateColor']?.toString(),
     record: t['recordSummary']?.toString(),
   );
   // Schedule events leave out team colours; give the followed team its own
@@ -1546,6 +1637,7 @@ SportsTeamSchedule? parseEspnTeamSchedule((List<String>, SportsLeague) args) {
           abbreviation: s.abbreviation,
           logoUrl: s.logoUrl,
           color: team.color,
+          altColor: team.altColor,
           record: s.record,
           score: s.score,
         );
@@ -2248,6 +2340,7 @@ SportsStandingRow _parseStandingRow(Map<String, dynamic> e) {
       logoUrl:
           logos.isNotEmpty ? (logos.first as Map)['href']?.toString() : null,
       color: t['color']?.toString(),
+      altColor: t['alternateColor']?.toString(),
     ),
     position: 0,
     stats: stats,
@@ -2327,6 +2420,7 @@ SportsTeam _parseTeam(Map<String, dynamic> c) {
     abbreviation: (t['abbreviation'] ?? '').toString(),
     logoUrl: logo,
     color: t['color']?.toString(),
+    altColor: t['alternateColor']?.toString(),
     record: record,
     score: score,
     pollRank: pollRank,

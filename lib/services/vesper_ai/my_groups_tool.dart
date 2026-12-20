@@ -66,7 +66,23 @@ final _myGroupsTool = VesperTool(
       'up / down (steps) or a position. rename: a group (group = its name '
       'now, name = the new one): an own group, else a playlist\'s live group '
       'as the TV shows it (playlist narrows it; a name that group\'s playlist '
-      'already has merges the two, like the playlist editor).',
+      'already has merges the two, like the playlist editor). '
+      'TAB movies / series: the viewer\'s own Movies / TV Shows groups '
+      'instead (read vesper_help topic "vod_groups" first). A title is '
+      'copied in (it stays in its category, can be in several groups). '
+      'categories: the tab\'s categories with counts. titles: a page (up to '
+      '500) of a category\'s titles, or the whole section\'s: ref, title, '
+      'year, TMDB id. list / create / add (refs, up to 500 a call) / remove '
+      '/ rename / delete / order / move as above. streaming: where up to 100 '
+      'titles stream in the viewer\'s country (TMDB watch providers, data by '
+      'JustWatch; needs the viewer\'s TMDB key). sort_by_service: the app '
+      'sorts a category, several or the whole section into one group per '
+      'subscription service (services: every one by default, or a list), '
+      'with "Other services" and "Not on a streaming service"; first an '
+      'estimate, nothing starts until confirm true. Tell the viewer "This '
+      'may take several minutes or hours depending on your list size" with '
+      'the estimate first. job_status / job_stop follow it. hide_categories '
+      '/ show_categories: the tab shows only the own groups (ask first).',
   schema: {
     'type': 'object',
     'properties': {
@@ -80,8 +96,89 @@ final _myGroupsTool = VesperTool(
           'delete',
           'order',
           'move',
-          'rename'
+          'rename',
+          'categories',
+          'titles',
+          'streaming',
+          'sort_by_service',
+          'job_status',
+          'job_stop',
+          'hide_categories',
+          'show_categories',
         ],
+      },
+      'tab': {
+        'type': 'string',
+        'enum': ['tv', 'movies', 'series'],
+        'description': 'tv (default): live groups. movies / series: the own '
+            'Movies / TV Shows groups and the actions categories, titles, '
+            'streaming, sort_by_service, job_status, job_stop, '
+            'hide_categories, show_categories.',
+      },
+      'category': {
+        'type': 'string',
+        'description': 'tab movies / series, titles or sort_by_service: one '
+            'category (as categories lists it). Omit for the whole section.',
+      },
+      'categories': {
+        'type': 'array',
+        'items': {'type': 'string'},
+        'description': 'sort_by_service: several categories.',
+      },
+      'page': {
+        'type': 'integer',
+        'description': 'titles, or list with a group: the page (1 = first).',
+      },
+      'per_page': {
+        'type': 'integer',
+        'description': 'titles per page (default 200, at most 500).',
+      },
+      'services': {
+        'type': 'array',
+        'items': {'type': 'string'},
+        'description': 'sort_by_service: the services to sort into, each '
+            '"Netflix" or "Disney Plus=Disney+" (service=group name). Omit '
+            'for every subscription service found.',
+      },
+      'min_titles': {
+        'type': 'integer',
+        'description': 'sort_by_service with every service: a service with '
+            'fewer titles goes into "Other services" (default 10).',
+      },
+      'leftovers': {
+        'type': 'boolean',
+        'description': 'sort_by_service: titles on no service or without a '
+            'TMDB id into "Not on a streaming service" (default true with '
+            'every service, false with a list).',
+      },
+      'include_free': {
+        'type': 'boolean',
+        'description': 'sort_by_service: free and with-ads services count '
+            'too (default false: subscriptions only).',
+      },
+      'hide_categories': {
+        'type': 'boolean',
+        'description': 'sort_by_service: when it ends, hide the provider\'s '
+            'categories so the tab shows the service groups. Ask the viewer '
+            'first.',
+      },
+      'confirm': {
+        'type': 'boolean',
+        'description': 'sort_by_service: true starts it (after the viewer '
+            'agreed to the estimate).',
+      },
+      'offers': {
+        'type': 'array',
+        'items': {
+          'type': 'string',
+          'enum': ['free', 'rent', 'buy']
+        },
+        'description': 'streaming: also these offers (subscriptions always).',
+      },
+      'country': {
+        'type': 'string',
+        'description': 'streaming / sort_by_service: a 2-letter country '
+            '(default the TV\'s).',
       },
       'group': {
         'type': 'string',
@@ -106,7 +203,9 @@ final _myGroupsTool = VesperTool(
       'refs': {
         'type': 'array',
         'items': {'type': 'string'},
-        'description': 'For add / remove / order: live channel refs.',
+        'description': 'For add / remove / order: live channel refs (tab '
+            'movies / series: title refs from titles or search; streaming: '
+            'up to 100).',
       },
       'from_group': {
         'type': 'string',
@@ -135,6 +234,8 @@ final _myGroupsTool = VesperTool(
     'required': ['action'],
   },
   run: (box, args, caller) async {
+    final vodKind = _vodKindOf(_str(args, 'tab'));
+    if (vodKind != null) return _runVodGroups(box, args, caller, vodKind);
     final action = _str(args, 'action');
     final playlist = box.playlist;
     await playlist.ensureLiveChannelsLoaded();

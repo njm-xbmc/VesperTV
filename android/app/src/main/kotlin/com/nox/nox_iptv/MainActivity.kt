@@ -36,6 +36,8 @@ import java.io.File
  * AndroidManifest.xml/res/xml/file_paths.xml.
  */
 class MainActivity : FlutterActivity() {
+    private var assistBridge: RemoteAssistBridge? = null
+    private var remoteShortcut: RemoteShortcut? = null
     companion object {
         // Activity recreation must not delete an APK downloaded in this
         // process while the system installer may still be reading it.
@@ -184,6 +186,7 @@ class MainActivity : FlutterActivity() {
     }
 
     private val phonePip by lazy { PhonePictureInPicture(this) }
+    private val tvSystemPip by lazy { TvSystemPip(this) { isTelevisionDevice() } }
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
@@ -195,16 +198,20 @@ class MainActivity : FlutterActivity() {
     override fun onPictureInPictureModeChanged(active: Boolean, config: Configuration) {
         super.onPictureInPictureModeChanged(active, config)
         phonePip.onModeChanged(active)
+        tvSystemPip.onModeChanged(active)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         AutoStart.noteStart(intent)
         setIntent(intent)
+        AppFront.onNewIntent(this, intent)
         voiceBridge.onIntent(intent)
         launcherChannels.onIntent(intent)
         syncLinks.onIntent(intent)
         ytmLinks.onIntent(intent)
+        // Vesper Remote's shortcut while the app runs: the remote page over what's open.
+        remoteShortcut?.onIntent(intent)
         // V-Musik's notification tapped: Dart opens what's playing.
         if (intent.getStringExtra(MusicService.EXTRA_OPEN) == "music") {
             MusicLink.send(mapOf("kind" to "open"))
@@ -213,6 +220,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onResume() {
         super.onResume()
+        AppFront.onResume(this)
         // After any onActivityResult: a hand-off still open came back without one.
         externalPlayer.onResume()
         RemoteKeysLink.onResume(this)
@@ -226,6 +234,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onStart() {
         super.onStart()
+        tvSystemPip.onStart()
         EpisodeAlertsWork.gate.setVisible(true)
         ContentUpdateWork.gate.setVisible(true)
         SportsNotifications.onVisible(applicationContext, true)
@@ -237,6 +246,8 @@ class MainActivity : FlutterActivity() {
         SportsNotifications.onVisible(applicationContext, false)
         super.onStop()
         phonePip.onStop()
+        AppFront.onStop()
+        tvSystemPip.onStop()
     }
 
     override fun onDestroy() {
@@ -244,6 +255,7 @@ class MainActivity : FlutterActivity() {
         // waiting for a connection it no longer holds (a full exit while
         // a one-connection account was playing).
         DownloadPolicy.clearStreams()
+        assistBridge?.release()
         localImportStore.close()
         externalPlayer.close()
         voiceBridge.dispose()
@@ -340,6 +352,7 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler(localImportStore::handle)
 
         phonePip.connect(flutterEngine.dartExecutor.binaryMessenger)
+        tvSystemPip.connect(flutterEngine.dartExecutor.binaryMessenger)
 
         // V-Musik's player (MusicService) and the song lookups it asks Dart for.
         MusicLink.connect(flutterEngine.dartExecutor.binaryMessenger, applicationContext)
@@ -371,12 +384,24 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vespertv/remote_keys")
             .setMethodCallHandler { call, result -> RemoteKeysLink.handle(this, call, result) }
 
+        // The full-screen player's left / right swipes on a phone: the media volume (MediaVolume.kt).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vespertv/media_volume")
+            .setMethodCallHandler { call, result -> MediaVolume.handle(this, call, result) }
+
         // Sports Trak through the "VesperTV Sports helper" add-on (SportsHelperLink.kt).
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vespertv/sports_helper")
             .setMethodCallHandler { call, result -> SportsHelperLink.handle(this, call, result) }
 
         // Settings > Help > Remote assistance: a helper's presses + screen frames (RemoteAssistBridge.kt).
+        // Vesper Remote's shortcuts (the app icon's long press, Add to Home screen, the remote-only start).
+        val remoteChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vespertv/remote_shortcut")
+        val remote = RemoteShortcut(this, remoteChannel)
+        remoteShortcut = remote
+        remoteChannel.setMethodCallHandler(remote::handle)
+
+        // Vesper Remote's keys (keyDown / keyUp) and its low-latency Wi-Fi go through it too.
         val remoteAssist = RemoteAssistBridge(this)
+        assistBridge = remoteAssist
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vespertv/assist")
             .setMethodCallHandler(remoteAssist::handle)
 
@@ -466,6 +491,27 @@ class MainActivity : FlutterActivity() {
                 result.success(isTelevisionDevice())
             } else if (call.method == "sdkInt") {
                 result.success(Build.VERSION.SDK_INT)
+            } else if (call.method == "deviceName") {
+                // The name the owner gave this device in Android's settings
+                // (Settings.Global.DEVICE_NAME, API 25+). Null = none / can't
+                // read; Dart then falls back to the model.
+                result.success(
+                    try {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1) {
+                            android.provider.Settings.Global.getString(
+                                contentResolver,
+                                android.provider.Settings.Global.DEVICE_NAME
+                            )?.trim()?.takeIf { it.isNotEmpty() }
+                        } else {
+                            null
+                        }
+                    } catch (e: Exception) {
+                        null
+                    }
+                )
+            } else if (call.method == "takeFrontNote") {
+                // Who brought VesperTV back to the front (AppFront).
+                result.success(AppFront.take())
             } else if (call.method == "lastArrow") {
                 result.success(lastArrow?.let { "$it, $lastArrowLate ms late" })
             } else if (call.method == "keyboardShown") {
@@ -492,6 +538,11 @@ class MainActivity : FlutterActivity() {
                 // Warm exit (AppExit.warm): like the remote's Home key, the
                 // process and engine stay, so the next launch is instant.
                 result.success(moveTaskToBack(true))
+            } else if (call.method == "resetApp") {
+                // Settings > Help > Reset VesperTV: the process ends when it
+                // worked (AppReset.kt).
+                val ok = AppReset.run(applicationContext)
+                result.success(ok)
             } else if (call.method == "restartApp") {
                 // Sync's Restart now: a cold start loads the settings held for
                 // the next launch. Fire TV only has the Leanback launch intent.

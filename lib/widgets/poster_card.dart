@@ -10,6 +10,7 @@ import '../utils/image_urls.dart';
 import '../utils/poster_look.dart';
 import '../utils/wide_art_queue.dart';
 import 'hd_network_image.dart';
+import 'wide_card_art.dart';
 import 'hold_to_activate.dart';
 import '../utils/desktop_platform.dart';
 import 'ink_layer.dart';
@@ -84,13 +85,16 @@ class PosterCard extends StatefulWidget {
   /// card is the focused one, the artwork grows to this width and shows
   /// [wideImageUrl] (the backdrop) with [wideLogoUrl] over it. Same height,
   /// so the row keeps its shape; the caller widens the list slot to match.
+  /// Without a backdrop (or with one that doesn't load) the whole poster
+  /// sits in the middle over a soft, dimmed copy of itself.
   final double? wideWidth;
   final String? wideImageUrl;
   final String? wideLogoUrl;
 
-  /// Drawn over the wide card's backdrop, under its logo: Media Hub's
-  /// trailer ([CardTrailer]). Only while [wideWidth] is set or the card is
-  /// a [wideStyle] 16:9 one (Expand collection / catalog).
+  /// Drawn over the card's picture, under its logo: Media Hub's trailer
+  /// ([CardTrailer]). On a wide card, or a [wideStyle] 16:9 one (Expand
+  /// collection / catalog); a card with no backdrop holds it while still
+  /// narrow and widens once it plays.
   final Widget? wideVideo;
 
   /// A wide card's width for [posterHeight]: 16:9 artwork.
@@ -261,7 +265,9 @@ class _PosterCardState extends State<PosterCard> {
 
   String? get _backdrop {
     final given = widget.backdropUrl;
-    if (given != null && given.isNotEmpty) return given;
+    if (given != null && given.isNotEmpty && !DeadArt.contains(given)) {
+      return given;
+    }
     return _loadedBackdrop;
   }
 
@@ -324,11 +330,18 @@ class _PosterCardState extends State<PosterCard> {
     final wideBackdrop = widget.wideStyle ? _backdrop : null;
     // Wide cards without a backdrop yet: the poster beside the title area.
     final posterBeside = widget.wideStyle && wideBackdrop == null;
-    final imageUrl = wide
-        ? (widget.wideImageUrl ?? widget.imageUrl)
-        : (wideBackdrop ?? widget.imageUrl);
+    final wideArt = widget.wideImageUrl;
+    final hasWideArt = wide &&
+        wideArt != null &&
+        wideArt.isNotEmpty &&
+        !DeadArt.contains(wideArt);
+    final imageUrl = hasWideArt
+        ? wideArt
+        : (wide ? widget.imageUrl : (wideBackdrop ?? widget.imageUrl));
     final hasImage = imageUrl != null && imageUrl.isNotEmpty;
-    final logoUrl = wide ? widget.wideLogoUrl : null;
+    // A wide card with no backdrop to show: the poster has the title on it.
+    final posterWhole = wide && !hasWideArt && hasImage;
+    final logoUrl = hasWideArt ? widget.wideLogoUrl : null;
     final showProgress = !widget.watched && widget.progressFraction != null;
     // Derived from however much bigger than the TV-tuned default
     // `cardWidth` actually is (1.0 for every caller that doesn't override
@@ -496,14 +509,18 @@ class _PosterCardState extends State<PosterCard> {
                             errorWidget: (_) => const _PosterFallbackIcon(),
                           ),
                         ),
-                      ] else if (hasImage)
+                      ] else if (posterWhole)
+                        Positioned.fill(
+                            child: _PosterWhole(
+                                url: imageUrl,
+                                posterHeight: widget.cardPosterHeight))
+                      else if (hasImage)
                         Positioned.fill(
                           child: HdNetworkImage(
                             // Keyed: the wide card swaps poster -> backdrop.
                             key: ValueKey(imageUrl),
                             url: imageUrl,
-                            kind: (wide && widget.wideImageUrl != null) ||
-                                    wideBackdrop != null
+                            kind: hasWideArt || wideBackdrop != null
                                 ? ImageKind.backdrop
                                 : ImageKind.poster,
                             fit: widget.fit,
@@ -537,14 +554,27 @@ class _PosterCardState extends State<PosterCard> {
                             // which the memory cache ceiling alone
                             // couldn't do.
                             fadeInDuration: const Duration(milliseconds: 250),
-                            errorWidget: (_) => const _PosterFallbackIcon(),
+                            errorWidget: (_) {
+                              // A backdrop that doesn't load: never a grey
+                              // box, and not asked for again for a while.
+                              if (hasWideArt || wideBackdrop != null) {
+                                DeadArt.mark(imageUrl);
+                                return _PosterWhole(
+                                    url: widget.imageUrl,
+                                    posterHeight: widget.cardPosterHeight);
+                              }
+                              return const _PosterFallbackIcon();
+                            },
                           ),
                         )
                       else
                         const _PosterFallbackIcon(),
-                      if ((wide || widget.wideStyle) &&
-                          widget.wideVideo != null)
-                        Positioned.fill(child: widget.wideVideo!),
+                      // Keyed: the trailer keeps playing when the card under
+                      // it widens (the picture's widgets change).
+                      if (widget.wideVideo != null)
+                        Positioned.fill(
+                            key: const ValueKey('card-video'),
+                            child: widget.wideVideo!),
                       if (logoUrl != null)
                         Positioned(
                           left: 10,
@@ -779,6 +809,44 @@ class _PosterCardState extends State<PosterCard> {
     if (onToggleFavorite == null) return card;
     return HoldToActivate(
         onTap: widget.onTap, onHold: onToggleFavorite, child: card);
+  }
+}
+
+/// A wide card without a backdrop: the whole poster in the middle over a
+/// dim copy of itself. The copy is soft because it is decoded 24 px wide and
+/// stretched, once: no live blur (a weak box pays for one every frame).
+class _PosterWhole extends StatelessWidget {
+  const _PosterWhole({required this.url, required this.posterHeight});
+  final String? url;
+  final double posterHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = this.url;
+    if (url == null || url.isEmpty) return const _PosterFallbackIcon();
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        HdNetworkImage(
+          url: url,
+          kind: ImageKind.poster,
+          fit: BoxFit.cover,
+          decodeWidth: 24,
+          fadeInDuration: Duration.zero,
+          errorWidget: (_) => const SizedBox.shrink(),
+        ),
+        const ColoredBox(color: Color(0x99000000)),
+        HdNetworkImage(
+          url: url,
+          kind: ImageKind.poster,
+          fit: BoxFit.contain,
+          decodeWidth:
+              HdNetworkImage.cardDecodeWidth(context, posterHeight * 0.68),
+          fadeInDuration: Duration.zero,
+          errorWidget: (_) => const _PosterFallbackIcon(),
+        ),
+      ],
+    );
   }
 }
 

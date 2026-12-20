@@ -8,6 +8,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+
+import '../services/channel_name_events.dart';
 import 'package:video_player_hdr/video_player_hdr.dart';
 
 import '../models/channel.dart';
@@ -167,7 +169,11 @@ class VideoPlayerPane extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(friendlyPlaybackError(playback.error!),
+              // An event channel opened before its event: when it starts,
+              // not the provider's 404.
+              Text(
+                  eventNotStartedMessage(channel.name, playback.error!) ??
+                      friendlyPlaybackError(playback.error!),
                   textAlign: TextAlign.center),
               if (linkedChannel != null) ...[
                 const SizedBox(height: 16),
@@ -430,6 +436,13 @@ String friendlyPlaybackError(String raw) {
     return tr(
         'This stream kept dropping and restarting, so playback was stopped. Try the channel again in a moment, or pick another one.');
   }
+  // The video's protection can't be opened here (ExoPlayerEventListener's
+  // [UNSUPPORTED_DRM: ...] tag: every video track unsupported for its DRM),
+  // not the codec: a 320x240 H.264 track is decodable anywhere (LOG-SWFYNR).
+  if (raw.contains('[UNSUPPORTED_DRM:')) {
+    return tr(
+        "This channel's protection (DRM) couldn't be opened on this device, so its picture can't play. Check that your playlist's keys for it are current; if another app plays it here, please report it with a photo of the technical details below.");
+  }
   // ExoPlayer's DRM errors (6000s): the playlist's ClearKey keys are wrong
   // or old, the license server refused, or the box has no such DRM.
   if (raw.contains('ERROR_CODE_DRM_')) {
@@ -442,7 +455,9 @@ String friendlyPlaybackError(String raw) {
   }
   // What the link really served (PlaybackService._sniffUnreadable).
   final reply = RegExp(r'\[SOURCE_REPLY:(\w+)[^\]]*\] ?(.*)').firstMatch(raw);
-  if (reply != null) {
+  // A manifest (HLS / DASH) is the video, never "a message": the normal
+  // error below.
+  if (reply != null && reply[1] != 'dash' && reply[1] != 'hls') {
     // A success status with no body (sniffStream): the server sent nothing.
     if (reply[1] == 'empty') {
       return tr(

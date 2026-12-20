@@ -144,7 +144,8 @@ void main() {
           startMs: from,
           stopMs: from + 3600000,
           title: i.isEven ? 'Bills vs Raiders' : 'Other title',
-          description: null
+          description: null,
+          image: null
         )
     ];
     await epg.insertBatch(rows, 'example', 1);
@@ -166,7 +167,7 @@ void main() {
         startMs: from,
         stopMs: from + 3600000,
         title: 'BILLS',
-        description: null
+        image: null, description: null
       )
     ], 'example', 1);
     expect(

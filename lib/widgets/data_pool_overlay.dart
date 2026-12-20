@@ -122,7 +122,7 @@ class DataPoolOverlayPanel extends StatelessWidget {
         case DataOverlayOptions.need:
           final need = r.needBps;
           lines.add((
-            tr('Stream needs'),
+            tr('Bitrate'),
             need == null
                 ? tr('Measuring…')
                 : '${DataPoolOverlay.rate(need)} ${switch (r.needSource) {
@@ -246,7 +246,7 @@ class AndroidDataPoolOverlay extends StatefulWidget {
   /// [DataPoolOverlayPanel.fontSize].
   final double? fontSize;
 
-  /// A movie / episode: Stream needs = the file's average when its size is
+  /// A movie / episode: Bitrate = the file's average when its size is
   /// known.
   final bool onDemand;
   final int? fileSizeBytes;

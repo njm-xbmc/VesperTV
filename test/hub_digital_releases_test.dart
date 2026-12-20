@@ -515,4 +515,70 @@ void main() {
           isNot(contains("What's New")));
     });
   });
+
+  // Owner, 2026-12-16: the slideshow showed the same titles for two weeks.
+  group('the slideshow\'s pick', () {
+    // [0] is the best known; the days of the 30 in a mixed order, so best
+    // known and newest aren't the same titles.
+    List<ArchiveMeta> row(int count) => [
+          for (var i = 0; i < count; i++)
+            ArchiveMeta(
+              id: 'tt90${i.toString().padLeft(5, '0')}',
+              type: ArchiveType.movie,
+              name: 'Film $i',
+              released:
+                  '2026-11-${(1 + (i * 7) % 29).toString().padLeft(2, '0')}',
+            ),
+        ];
+    List<String> slides(List<ArchiveMeta> items, DateTime day) => [
+          for (final m in HubDigitalReleases.slidesOf(items, ArchiveType.movie,
+              now: day))
+            m.name
+        ];
+    final today = DateTime(2026, 12, 1, 9);
+
+    test('the 10 newest of the 20 best known, never one outside them', () {
+      final items = row(25);
+      final top = items.take(20).toList()
+        ..sort((a, b) => b.released!.compareTo(a.released!));
+      final expected = [for (final m in top.take(10)) m.name];
+      expect(slides(items, today), unorderedEquals(expected));
+      // Not simply the 10 best known, the old pick.
+      expect(expected,
+          isNot(unorderedEquals([for (final m in items.take(10)) m.name])));
+      for (var d = 0; d < 30; d++) {
+        final picked = slides(items, today.add(Duration(days: d)));
+        for (final name in picked) {
+          expect(int.parse(name.split(' ').last), lessThan(20));
+        }
+      }
+    });
+
+    test('the same order all day, another the next', () {
+      final items = row(25);
+      final first = slides(items, today);
+      expect(slides(items, DateTime(2026, 12, 1, 23, 59)), first);
+      // The votes moving during the day don't reorder the slides.
+      expect(
+          slides(
+              [...items.take(20).toList().reversed, ...items.skip(20)], today),
+          first);
+      final next = slides(items, today.add(const Duration(days: 1)));
+      expect(next, isNot(first));
+      expect(next, unorderedEquals(first));
+      // Films and shows shuffle apart.
+      expect([
+        for (final m in HubDigitalReleases.slidesOf(items, ArchiveType.series,
+            now: today))
+          m.name
+      ], isNot(first));
+    });
+
+    test('fewer than 10: all of them', () {
+      final items = row(6);
+      expect(slides(items, today),
+          unorderedEquals([for (final m in items) m.name]));
+      expect(slides(const [], today), isEmpty);
+    });
+  });
 }

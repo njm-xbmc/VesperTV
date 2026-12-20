@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Vesper Remote's shortcut (adaptive icon foreground, 108 x 108, art inside
+     the 66 px safe circle): a remote in white over the brand's black, with
+     the gold four-point star (the logo's star). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- The remote's body. -->
+    <path
+        android:fillColor="#FF1E2128"
+        android:strokeColor="#FFF2F2F2"
+        android:strokeWidth="2.2"
+        android:pathData="M48,31 L60,31 A8,8 0 0 1 68,39 L68,75 A8,8 0 0 1 60,83 L48,83 A8,8 0 0 1 40,75 L40,39 A8,8 0 0 1 48,31 Z" />
+    <!-- The D-pad ring and OK. -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFF2F2F2"
+        android:strokeWidth="2"
+        android:pathData="M54,39.5 A8.5,8.5 0 1 1 54,56.5 A8.5,8.5 0 1 1 54,39.5 Z" />
+    <path
+        android:fillColor="#FFF0C75E"
+        android:pathData="M54,44.8 A3.2,3.2 0 1 1 54,51.2 A3.2,3.2 0 1 1 54,44.8 Z" />
+    <!-- Two buttons and a line under them. -->
+    <path
+        android:fillColor="#FFF2F2F2"
+        android:pathData="M49,61.2 A2.4,2.4 0 1 1 49,66 A2.4,2.4 0 1 1 49,61.2 Z M59,61.2 A2.4,2.4 0 1 1 59,66 A2.4,2.4 0 1 1 59,61.2 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFF2F2F2"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M48,72 L60,72" />
+    <!-- The gold star. -->
+    <path
+        android:fillColor="#FFF0C75E"
+        android:strokeColor="#FF0B0C10"
+        android:strokeWidth="1.2"
+        android:pathData="M72,24 L74.4,31.6 L82,34 L74.4,36.4 L72,44 L69.6,36.4 L62,34 L69.6,31.6 Z" />
+</vector>

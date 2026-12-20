@@ -6,7 +6,9 @@ import 'package:provider/provider.dart';
 
 import '../../../l10n/l10n.dart';
 import '../../../services/app_preferences.dart';
+import '../../../services/app_purchase.dart';
 import '../../../utils/app_store.dart';
+import '../../purchase/paywall_screen.dart';
 import '../../settings/remote_tips_screen.dart';
 import '../walkthrough_card.dart';
 import '../walkthrough_step.dart';
@@ -26,6 +28,11 @@ class FinishStep extends WalkthroughStep {
   Widget build(BuildContext context, WalkthroughHost host) {
     final prefs = context.watch<AppPreferences?>();
     final lines = <(IconData, String)>[
+      if (AppPurchase.required && !AppPurchase.instance.unlocked)
+        (
+          Icons.workspace_premium_outlined,
+          tr('Videos play with the VesperTV subscription. Start the free trial with Subscription below, or later from Settings > Help.')
+        ),
       (
         Icons.settings_outlined,
         tr('Everything you set here is in Settings, to change any time.')
@@ -53,6 +60,11 @@ class FinishStep extends WalkthroughStep {
       body: tr('Enjoy VesperTV.'),
       actions: [
         WalkthroughAction(tr('Done'), host.finish, primary: true),
+        if (AppPurchase.required && !AppPurchase.instance.unlocked)
+          WalkthroughAction(
+              tr('Subscription'),
+              () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => const PaywallScreen()))),
         if (!appStoreBuild && (prefs?.isTelevision ?? false))
           WalkthroughAction(
               tr('Remote tips'),

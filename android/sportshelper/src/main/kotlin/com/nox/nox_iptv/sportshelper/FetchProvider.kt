@@ -7,6 +7,7 @@ import android.content.ContentValues
 import android.content.pm.PackageManager
 import android.database.Cursor
 import android.net.Uri
+import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.util.Log
 import java.io.FileNotFoundException
@@ -22,9 +23,8 @@ import java.net.HttpURLConnection
 class FetchProvider : ContentProvider() {
     override fun onCreate(): Boolean = true
 
-    override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
-        if (mode != "r") throw SecurityException("read only")
-        val context = context ?: throw FileNotFoundException("no context")
+    private fun checkCaller() {
+        val context = context ?: throw SecurityException("no context")
         val caller = callingPackage
         val pm = context.packageManager
         if (caller != HelperRules.VESPERTV ||
@@ -32,6 +32,73 @@ class FetchProvider : ContentProvider() {
         ) {
             throw SecurityException("VesperTV only")
         }
+    }
+
+    /**
+     * Version 2: V-Musik's lookups ([HelperRules.allowedMusic]): `call("music", null, extras)` with
+     * `url`, `method` (GET / POST), `headers` (a Bundle of strings, [HelperRules.HEADERS] only) and
+     * `body` (bytes, POST). Answers `status`, `body` (bytes, at most [HelperRules.MAX_CALL_BYTES]).
+     * Runs on the caller's Binder thread (VesperTV calls it off its main thread).
+     */
+    override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
+        if (method != "music" || extras == null) return null
+        checkCaller()
+        val verb = extras.getString("method") ?: "GET"
+        val target = HelperRules.allowedMusic(extras.getString("url"), verb)
+            ?: throw SecurityException("not a lookup this helper does")
+        val given = extras.getBundle("headers")
+        val headers = HelperRules.headersToPass(buildMap {
+            given?.keySet()?.forEach { k -> given.getString(k)?.let { put(k, it) } }
+        })
+        val body = extras.getByteArray("body")
+        if (body != null && body.size > HelperRules.MAX_POST_BYTES) {
+            throw SecurityException("too big")
+        }
+        var connection: HttpURLConnection? = null
+        try {
+            connection = (java.net.URL(target.toString()).openConnection() as HttpURLConnection).apply {
+                requestMethod = verb
+                connectTimeout = 8_000
+                readTimeout = 10_000
+                instanceFollowRedirects = true
+                for ((k, v) in headers) setRequestProperty(k, v)
+                if (verb == "POST") {
+                    doOutput = true
+                    outputStream.use { it.write(body ?: ByteArray(0)) }
+                }
+            }
+            val status = connection.responseCode
+            val input: InputStream? =
+                if (status >= 400) connection.errorStream else connection.inputStream
+            val out = java.io.ByteArrayOutputStream()
+            input?.use {
+                val buffer = ByteArray(16 * 1024)
+                while (true) {
+                    val n = it.read(buffer)
+                    if (n < 0) break
+                    if (out.size() + n > HelperRules.MAX_CALL_BYTES) {
+                        throw IllegalStateException("answer too big")
+                    }
+                    out.write(buffer, 0, n)
+                }
+            }
+            return Bundle().apply {
+                putInt("status", status)
+                putByteArray("body", out.toByteArray())
+            }
+        } catch (e: SecurityException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("VesperVpnHelper", "music lookup failed: ${e.javaClass.simpleName}")
+            return Bundle().apply { putString("error", e.javaClass.simpleName) }
+        } finally {
+            connection?.disconnect()
+        }
+    }
+
+    override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
+        if (mode != "r") throw SecurityException("read only")
+        checkCaller()
         val target = HelperRules.allowed(uri.getQueryParameter("u"))
             ?: throw FileNotFoundException("not a score site")
         val pipe = ParcelFileDescriptor.createReliablePipe()

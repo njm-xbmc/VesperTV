@@ -228,12 +228,36 @@ void _providerFailed(BuildContext context) {
   ));
 }
 
+/// A title's runtime from its details' text ("120 min", "2h 5min", "45m",
+/// "1h", or a bare number of minutes); null when it names none.
+@visibleForTesting
+Duration? archiveRuntime(String? text) {
+  final t = text?.trim().toLowerCase() ?? '';
+  if (t.isEmpty) return null;
+  final bare = int.tryParse(t);
+  if (bare != null) return bare > 0 ? Duration(minutes: bare) : null;
+  final h = RegExp(r'(\d+)\s*h').firstMatch(t);
+  final m = RegExp(r'(\d+)\s*m(?:in)?').firstMatch(t);
+  if (h == null && m == null) return null;
+  final minutes = int.parse(h?.group(1) ?? '0') * 60 + int.parse(m?.group(1) ?? '0');
+  return minutes > 0 ? Duration(minutes: minutes) : null;
+}
+
 /// Lets the players report this title to Trakt/Simkl (by IMDb id; titles
 /// without one aren't reported). See `WatchTracker`. Also lets them tell a
 /// source's "being downloaded" clip from the title (`ArchiveReadyWatch`).
-void _track(Channel channel, ArchiveMeta meta, ArchiveVideo? episode) {
-  ArchiveReadyWatch.instance
-      .register(channel.id, metaId: meta.id, url: channel.url);
+void _track(Channel channel, ArchiveMeta meta, ArchiveVideo? episode,
+    {ArchiveStreamOption? option}) {
+  // The stream's advertised size and the title's runtime tell a debrid's
+  // longer "not ready" clip (2:00) from the film (LOG-DEDW4W).
+  final bytes = option == null
+      ? channel.mediaFileInfo?.sizeBytes
+      : archiveMediaFileInfo(option).sizeBytes;
+  ArchiveReadyWatch.instance.register(channel.id,
+      metaId: meta.id,
+      url: channel.url,
+      bytes: bytes,
+      runtime: archiveRuntime(meta.runtime));
   final imdb = meta.imdb;
   if (imdb == null) return;
   WatchTracker.instance.register(
@@ -535,7 +559,7 @@ Future<void> playArchiveTitle(
       picked = option; // subsequent episodes follow this source/quality
       final tracked = service.channelFor(source, meta, option.stream,
           episode: videoFor(id));
-      _track(tracked, meta, videoFor(id));
+      _track(tracked, meta, videoFor(id), option: option);
       try {
         await ArchiveResumeSource(storage, id).remember(option);
       } catch (_) {/* A preference failure must not prevent playback. */}

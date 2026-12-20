@@ -326,7 +326,8 @@ void main() {
     }
 
     var rows = await ids();
-    expect(rows, ['data_overlay', 'data_overlay_multiview']);
+    expect(
+        rows, ['data_overlay', 'data_overlay_multiview', 'stream_dashboard']);
     final toggle = categories
         .expand((c) => c.items)
         .whereType<SettingsToggle>()

@@ -13,6 +13,7 @@ import 'playlist_manager.dart';
 import 'storage_service.dart';
 import 'catchup_session.dart';
 import 'desktop_stream_setup.dart';
+import 'tuliprox.dart';
 
 /// Catch-up on Windows (dev-notes/catchup-plan.md, task C4): Android's
 /// model on the media_kit player. A session is the live channel replayed
@@ -164,6 +165,10 @@ class DesktopCatchup {
       await _goLive(live);
       return false;
     }
+    // Tuliprox: the stream left ends on the server (uzumaki, 2026-12-16:
+    // catch-up released like live): an earlier catch-up, or the live one.
+    final before = session;
+    unawaited(Tuliprox.instance.release(before?.channel ?? live));
     session = s;
     _lastNote = _sessionSince = clock();
     debugPrint('DesktopCatchup: ${live.name} from '
@@ -173,6 +178,7 @@ class DesktopCatchup {
     _watch(s, gen);
     await openDesktopStream(player, s.channel,
         start: s.startOffset > Duration.zero ? s.startOffset : null);
+    if (gen == _gen) Tuliprox.instance.noteStarted(s.channel);
     return true;
   }
 
@@ -312,6 +318,8 @@ class DesktopCatchup {
     _completed?.cancel();
     _position?.cancel();
     _stopFormatWatch();
+    final left = session;
+    if (left != null) unawaited(Tuliprox.instance.release(left.channel));
     session = null;
     debugPrint('DesktopCatchup: back to live ${live.name}');
     await onLive(live);
@@ -324,6 +332,8 @@ class DesktopCatchup {
     _completed?.cancel();
     _position?.cancel();
     _stopFormatWatch();
+    final left = session;
+    if (left != null) unawaited(Tuliprox.instance.release(left.channel));
     session = null;
   }
 

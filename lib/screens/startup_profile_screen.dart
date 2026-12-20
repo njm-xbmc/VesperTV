@@ -63,7 +63,7 @@ class _StartupProfileScreenState extends State<StartupProfileScreen> {
   Future<void> _loadWallpapers() async {
     final storage = context.read<StorageService>();
     final ids = [
-      for (final p in context.read<ViewerProfileService>().profiles)
+      for (final p in context.read<ViewerProfileService>().shownProfiles)
         if (storage.getWallpaperOnProfiles(viewerId: p.id)) p.id,
     ];
     for (final id in ids) {
@@ -252,7 +252,7 @@ class _StartupProfileScreenState extends State<StartupProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final viewers = context.watch<ViewerProfileService>();
-    final profiles = viewers.profiles;
+    final profiles = viewers.shownProfiles;
     for (final profile in profiles) {
       _nodes.putIfAbsent(profile.id, () => FocusNode());
     }

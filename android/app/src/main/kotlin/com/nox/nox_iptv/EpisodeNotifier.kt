@@ -61,6 +61,7 @@ class EpisodeNotifier(private val context: Context, private val activity: Activi
         }
         val open = context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
             it.putExtra("vespertv_episode_alert", true)
+            it.putExtra(AppFront.EXTRA, "episode_notification")
             it.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             PendingIntent.getActivity(
                 context, id, it,

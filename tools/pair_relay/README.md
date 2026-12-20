@@ -20,8 +20,12 @@ Server half of Add Playlist > **From my phone** when the phone is *not* on the T
   at most once a day. Wrong token = 403, stale version = 412, over 4 MB = 413,
   over 1,200 requests/hour/IP = 429. Shares the vault's 2 GB disk cap (507).
   Files use an `s.` prefix, so even identical vault/sync ids never collide.
-  Each sync has **4 device slots** identified by hashed random `X-Sync-Device` ids.
-  A fourth device gets 403 plus `X-Sync-Error: device-limit` / `X-Sync-Max-Devices: 3`.
+  Each sync has **6 device slots** (`SYNC_MAX_DEVICES`; 4 until 2026-12-18) identified by hashed
+  random `X-Sync-Device` ids. A seventh device gets 403 plus `X-Sync-Error: device-limit` /
+  `X-Sync-Max-Devices: 6`. Why 6 (owner, 2026-12-18): "easier to give away to users than to take away";
+  reassess with growth. ~866 synced devices used ~8 GB a month (2026-12-18) and the Oracle server has
+  10 TB/month, so the limit is a cap against abuse, not a cost. The app also caps a household at 6
+  devices across its household sync and its profile syncs (`ProfileSync`, dev-notes/cloud-sync.md).
   `DELETE /api/sync/<id>/device` frees the caller's slot; 30 days idle frees it automatically.
   **Devices on this sync (2026-11-29):** `GET /api/sync/<id>/devices` (X-Vault-Token) lists the live
   slots (hash, last check-in, `you`, and the device's `X-Sync-Label`: its name sealed with the sync key,
@@ -78,7 +82,8 @@ python -m unittest discover -s tools/pair_relay -p 'test_*.py' -v
 
 Standard library only; binds an ephemeral loopback port and uses a temporary folder,
 fixture tokens and a patched clock. Covers 90-day expiry/pruning, daily touch (including
-304), the exact 4 MB cap, 429 per IP/hour, 412/403/304, fourth-device GET/PUT refusal,
+304), the exact 4 MB cap, 429 per IP/hour, 412/403/304, seventh-device GET/PUT refusal,
+the hourly traffic counters (bytes by kind, sync GET 200 / 304, PUTs; no ids in the line),
 leave and 30-day slot expiry, reset wipe/410/fixed marker expiry, hashed device metadata,
 single-use links versus multi-read Transfer, device-header enforcement and shared disk cap.
 `test_play_link.py` (Play on TV): a message to a polling TV and its answer back, offline / no-answer / no-device,
@@ -128,7 +133,8 @@ deploy other files or delete user data. Resolve the exact timestamped backup and
 for any rollback command. No certificates, keys or private environment files need changing.
 
 `smoke_sync.py` creates one random disposable 16 KB fixture under `/api/sync/`, verifies
-GET/304/412/update, fourth-device refusal on GET and PUT, leaving/replacing a slot, then reset
+GET/304/412/update, seventh-device refusal on GET and PUT (`MAX_DEVICES` = 6: against a relay
+still on 4 it fails until the new relay.py is deployed), leaving/replacing a slot, then reset
 overwrite and 410 on the old id. It deletes its own marker in `finally`, then checks 404.
 All device ids and tokens are random fixtures and are never printed. The public smoke also
 verifies the nginx body limit/proxy route and new `/device` endpoint. It sends no logs, calls
@@ -224,3 +230,13 @@ relay logs an hourly count of calls with/without it (`journalctl -u pair-relay`)
 403. 1.0.14/1.0.15 installs don't send the header, so their Transfer and From-phone pairing stop
 working until they update. It's not a secret, only a speed bump: a fork that
 copies the header on purpose is deliberate abuse and can be blocked at nginx.
+
+**Traffic line (2026-12-18).** Next to that count, once an hour, the relay prints one line of totals
+(no ids, tokens or addresses), counted where each request is read and its answer written (request
+line, headers and body both ways):
+
+    traffic last hour: in 2.1 MB, out 11.4 MB (in/out: sync 1.6 MB/10.2 MB, vault 12 KB/900 KB, ai+mcp 300 KB/240 KB, other 150 KB/60 KB); sync GET 200=310 304=5120, PUT=290
+
+Kinds: sync (`/api/sync/<id>` + devices), vault (`/api/v/`), logs (`/api/log`), assist (`/api/assist/`,
+`/help`), ai+mcp (`/api/ai/`, `/mcp/`, `/oauth/`, `/ai`, `/hub`), play (`/api/sync/<id>/play`), other
+(pairing, pages). A kind with no bytes that hour is left out.

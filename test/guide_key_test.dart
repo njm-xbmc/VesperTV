@@ -37,6 +37,15 @@ class _HomeState extends State<_Home> implements GuideTarget {
   }
 
   @override
+  bool openMainTab(String id) {
+    setState(() => section = 'tab:$id');
+    return true;
+  }
+
+  @override
+  String remoteSection({required bool isTop}) => isTop ? 'TV' : '';
+
+  @override
   void initState() {
     super.initState();
     GuideKey.register(this);

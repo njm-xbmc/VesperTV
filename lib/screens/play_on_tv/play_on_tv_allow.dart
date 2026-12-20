@@ -13,8 +13,11 @@ import '../../widgets/tv_dialog_option.dart';
 /// taken away, as Who's watching? does with the whole app). Nothing is
 /// remembered for null. It always completes: a page disposed without being
 /// popped never completes `showDialog`'s own future.
+///
+/// [remote]: a Vesper Remote asks ("Allow <phone> to control VesperTV on
+/// this TV?"); the answer is the same permission (one allowed list).
 Future<bool?> showPlayOnTvAllow(BuildContext context, String phone,
-    {Duration timeout = const Duration(minutes: 1)}) {
+    {Duration timeout = const Duration(minutes: 1), bool remote = false}) {
   final answer = Completer<bool?>();
   void done(bool? value) {
     if (!answer.isCompleted) answer.complete(value);
@@ -22,17 +25,21 @@ Future<bool?> showPlayOnTvAllow(BuildContext context, String phone,
 
   unawaited(showDialog<bool>(
     context: context,
-    builder: (_) =>
-        _AllowDialog(phone: phone, timeout: timeout, onAnswer: done),
+    builder: (_) => _AllowDialog(
+        phone: phone, timeout: timeout, remote: remote, onAnswer: done),
   ).then(done));
   return answer.future;
 }
 
 class _AllowDialog extends StatefulWidget {
   const _AllowDialog(
-      {required this.phone, required this.timeout, required this.onAnswer});
+      {required this.phone,
+      required this.timeout,
+      required this.onAnswer,
+      this.remote = false});
 
   final String phone;
+  final bool remote;
   final Duration timeout;
   final void Function(bool? answer) onAnswer;
 
@@ -94,12 +101,16 @@ class _AllowDialogState extends State<_AllowDialog>
         side: BorderSide(color: accent.withValues(alpha: 0.6)),
       ),
       title: Row(children: [
-        Icon(Icons.cast, color: accent),
+        Icon(widget.remote ? Icons.settings_remote_outlined : Icons.cast,
+            color: accent),
         const SizedBox(width: 10),
-        Flexible(child: Text(tr('Play on TV'))),
+        Flexible(
+            child: Text(widget.remote ? 'Vesper Remote' : tr('Play on TV'))),
       ]),
-      content: Text(
-          tr('Allow {phone} to play on this TV?', {'phone': widget.phone})),
+      content: Text(widget.remote
+          ? tr('Allow {phone} to control VesperTV on this TV?',
+              {'phone': widget.phone})
+          : tr('Allow {phone} to play on this TV?', {'phone': widget.phone})),
       actions: [
         TvDialogOption(
           onPressed: () => Navigator.of(context).pop(false),

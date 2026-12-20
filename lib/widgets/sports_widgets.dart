@@ -66,14 +66,15 @@ Future<bool> showSportsFollowDialog(BuildContext context,
 
 /// Hold OK on a team (Standings, My Teams): its season Schedule, or
 /// Follow / Unfollow; My Teams also offers a preferred channel. Null = cancelled.
-enum SportsTeamAction { schedule, follow, preferredChannel }
+enum SportsTeamAction { schedule, follow, preferredChannel, ownRow }
 
 Future<SportsTeamAction?> showSportsTeamMenu(BuildContext context,
     {required SportsTeam team,
     required bool followed,
     bool canFollow = true,
     bool canPickChannel = false,
-    String? preferredChannelName}) {
+    String? preferredChannelName,
+    bool? ownRow}) {
   return showGlassMenu<SportsTeamAction>(
     context: context,
     builder: (context) => SwallowHeldActivate(
@@ -113,6 +114,18 @@ Future<SportsTeamAction?> showSportsTeamMenu(BuildContext context,
                           {'tab': AppConstants.sportsTabName}),
                   onTap: () =>
                       Navigator.of(context).pop(SportsTeamAction.follow),
+                ),
+              // Followed teams: a row of their own in Sports Trak (null =
+              // not offered, false / true = off / on).
+              if (followed && ownRow != null)
+                TvMenuTile(
+                  icon: ownRow ? Icons.check_box : Icons.check_box_outline_blank,
+                  title: tr('Show on its own row'),
+                  subtitle: tr(
+                      'Its games of the next 7 days in {tab}, every competition',
+                      {'tab': AppConstants.sportsTabName}),
+                  onTap: () =>
+                      Navigator.of(context).pop(SportsTeamAction.ownRow),
                 ),
               if (canPickChannel)
                 TvMenuTile(

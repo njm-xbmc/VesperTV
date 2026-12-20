@@ -12,6 +12,7 @@ import '../../services/music/music_player.dart';
 import '../music/music_settings_screen.dart';
 import '../../l10n/l10n.dart';
 import 'wireguard_screen.dart';
+import '../../services/tv_pip.dart';
 import '../../services/playlist_wireguard.dart';
 import '../../models/playlist_profile.dart';
 import '../../services/aether/player_engine.dart';
@@ -29,6 +30,9 @@ import '../../services/external_player.dart';
 import '../../services/launcher_channels.dart';
 import '../../services/launcher_search.dart';
 import '../../services/playback_service.dart';
+import '../../services/cloud_sync_service.dart';
+import '../../services/app_restart.dart';
+import '../../services/viewer_profile_service.dart';
 import '../../services/play_on_tv/play_on_tv.dart';
 import '../../services/playlist_manager.dart';
 import '../../services/home_rows.dart';
@@ -41,6 +45,7 @@ import '../../widgets/settings_scaffold.dart';
 import '../../services/remote_buttons.dart';
 import '../../services/storage_service.dart';
 import '../../services/subtitle_tracks.dart';
+import '../../services/title_link.dart';
 import '../../services/vod_buffering.dart';
 import '../../services/faster_downloads.dart';
 import '../../widgets/mode_button.dart';
@@ -88,15 +93,26 @@ import 'send_log_screen.dart';
 import 'remote_assist_screen.dart';
 import '../../services/remote_assist/assist_host.dart';
 import '../remote_assist/assist_helper_screen.dart';
+import 'reset_app_screen.dart';
 import 'speed_test_screen.dart';
+import 'storage_screen.dart';
 import 'sports_country_settings_screen.dart';
 import 'support_screen.dart';
 import 'sync_screen.dart';
+import 'sync/sync_how_it_works.dart';
 import 'tmdb_settings_screen.dart';
 import 'trackers_screen.dart';
 import 'transfer_screen.dart';
 import 'vesper_ai_settings_screen.dart';
 import '../walkthrough/walkthrough_screen.dart';
+import '../vesper_remote/vesper_remote_screen.dart';
+import '../vesper_remote/web_remote_qr_screen.dart';
+import '../../services/news/news_service.dart';
+import '../news/news_settings_category.dart';
+import '../../services/app_purchase.dart';
+import '../purchase/paywall_screen.dart';
+import '../../services/stream_dashboard/stream_dashboard.dart';
+import '../../widgets/stream_dashboard_qr.dart';
 
 /// One row of a Settings category. [title] stays short, [subtitle] is one
 /// line at most, and [help] (the full explanation) shows under the list
@@ -230,6 +246,12 @@ class SettingsSection {
   final bool highlight;
 }
 
+/// A category that is one page of its own ([SettingsCategory.page]): [entry]
+/// = Settings' right pane (the node its Right from the categories focuses,
+/// [help] its help line); both null = the page opened on its own (a phone).
+typedef SettingsPageBuilder = Widget Function(BuildContext context,
+    {FocusNode? entry, ValueNotifier<String?>? help});
+
 class SettingsCategory {
   const SettingsCategory(
       {required this.id,
@@ -237,7 +259,8 @@ class SettingsCategory {
       required this.title,
       required this.description,
       required this.sections,
-      this.advanced = false});
+      this.advanced = false,
+      this.page});
 
   final String id;
   final IconData icon;
@@ -247,6 +270,11 @@ class SettingsCategory {
 
   /// Shown last, after a divider: fixes and tools most people never need.
   final bool advanced;
+
+  /// The category is this page (Sync, box 1348: one layout, owner): shown in
+  /// Settings' right pane instead of [sections], opened at once on a phone.
+  /// [sections] still feed Settings search (each row opens its tab).
+  final SettingsPageBuilder? page;
 
   Iterable<SettingsItem> get items => sections.expand((s) => s.items);
 }
@@ -307,6 +335,15 @@ class SettingsCatalog {
     'auto_start',
     'ask_before_exit',
     'sync',
+    'sync_restart',
+    'sync_join',
+    'sync_add',
+    'sync_this_device',
+    'sync_profiles',
+    'sync_add_profile',
+    'sync_how',
+    'sync_devices',
+    'sync_advanced',
     'transfer',
     'backup',
     'updates',
@@ -316,6 +353,7 @@ class SettingsCatalog {
     'discord',
     'send_log',
     'support',
+    'reset_app',
   };
 
   /// [categories] with only [musicOnlyRows] (custom rows, such as the
@@ -326,7 +364,7 @@ class SettingsCatalog {
         for (final c in categories)
           if (c.id == 'vesper')
             c
-          else if (const {'appearance', 'profiles', 'devices', 'help'}
+          else if (const {'appearance', 'profiles', 'sync', 'devices', 'help'}
               .contains(c.id))
             SettingsCategory(
               id: c.id,
@@ -334,6 +372,7 @@ class SettingsCatalog {
               title: c.title,
               description: c.description,
               advanced: c.advanced,
+              page: c.page,
               sections: [
                 for (final section in c.sections)
                   if (section.items.any((i) =>
@@ -468,7 +507,11 @@ class SettingsCatalog {
       _appearance(prefs),
       _playback(prefs),
       _sports(prefs),
+      // News (Android + computers; never in an App Store build).
+      if (!kAppStoreBinary && NewsService.instance != null)
+        newsSettingsCategory(prefs, NewsService.instance!, refresh),
       _profiles(prefs),
+      _sync(),
       if (RecordingService.downloadsSupported)
         _recordings()
       else if (RecordingService.networkBrowseOnly)
@@ -613,6 +656,26 @@ class SettingsCatalog {
               ],
               selected: prefs.quietFocus ? 'quiet' : 'standard',
               onPick: (v) => prefs.setQuietFocus(v == 'quiet')),
+          // Owner, 2026-12-14 (FrostScope): users find the app "not very
+          // modern"; frosted glass beside plain black.
+          SettingsToggle(
+              id: 'frost_theme',
+              icon: Icons.blur_on,
+              title: tr('Frost theme'),
+              help: tr(
+                  'Frosted glass panels over a soft glow in your theme colours, or over your Home wallpaper. Just for this profile.'),
+              value: prefs.frostTheme,
+              onChanged: prefs.setFrostTheme),
+          // Owner, 2026-12-18 (utils/deep_blue.dart): the original look,
+          // the black made a night-sky blue with golden stars.
+          SettingsToggle(
+              id: 'deep_blue',
+              icon: Icons.nights_stay_outlined,
+              title: tr('Deep blue'),
+              help: tr(
+                  'The original look on a deep night-sky blue with golden stars, and now and then a shooting star. Turns Frost theme and OLED black off. Just for this profile.'),
+              value: prefs.deepBlue,
+              onChanged: prefs.setDeepBlue),
           SettingsToggle(
               id: 'minimalist',
               icon: Icons.crop_square,
@@ -913,6 +976,14 @@ class SettingsCatalog {
                 tr('Adds a tab with your favourite movies and shows.'),
                 prefs.showFavouritesTab,
                 prefs.setShowFavouritesTab),
+          if (!kAppStoreBinary && NewsService.instance != null)
+            _tab(
+                'tab_news',
+                Icons.newspaper,
+                tr('News'),
+                tr('Adds a News tab: headlines from public news feeds for your country and region (Settings > News).'),
+                prefs.showNewsTab,
+                prefs.setShowNewsTab),
           _tab(
               'tab_whats_new',
               Icons.new_releases_outlined,
@@ -1228,6 +1299,17 @@ class SettingsCatalog {
                   'The TV tab\'s History row (the channels you watched last). Each profile has its own.'),
               value: !prefs.hideHistoryGroup,
               onChanged: (v) => prefs.setHideHistoryGroup(!v)),
+          // Owner, 2026-12-17: "a toggle to allow search to look through
+          // hidden groups" (Sports Trak had its own).
+          SettingsToggle(
+              id: 'search_hidden_groups',
+              icon: Icons.manage_search,
+              title: tr('Search in hidden groups'),
+              help: tr(
+                  'Search also finds the channels, movies and shows of the groups you hid. Channels you hid one by one and groups locked with the PIN stay out. Never on a Kids profile. Saved for this viewer.'),
+              value: _storage.getSearchHiddenGroups(),
+              onChanged: (v) =>
+                  _saveViewer(() => _storage.setSearchHiddenGroups(v))),
           if (!isDesktop)
             SettingsToggle(
                 id: 'catchup_group',
@@ -1421,6 +1503,39 @@ class SettingsCatalog {
                     await _storage.setSkipSeconds(sec);
                     SkipStep.seconds = sec;
                   })),
+          // TV boxes: VesperTV's PiP window or Android's own (TvSystemPip).
+          if (TvPip.supported)
+            SettingsChoice(
+                id: 'pip_style',
+                icon: Icons.picture_in_picture_alt_outlined,
+                title: tr('PiP window style'),
+                help:
+                    '${tr("How the player's PiP plays over other apps. Automatic: VesperTV's own window when the box allows Display over other apps, else Android's picture in picture. Google TV's home screen hides VesperTV's window: pick Android's picture in picture there.")} '
+                    '${tr('On this box: {style}.', {
+                      'style': switch (TvPip.instance.styleNow) {
+                        TvPipStyle.system => tr("Android's picture in picture"),
+                        TvPipStyle.window => tr("VesperTV's window"),
+                        _ => tr('No PiP'),
+                      }
+                    })}',
+                options: [
+                  SettingsOption(TvPipStyle.automatic.name, tr('Automatic')),
+                  SettingsOption(
+                      TvPipStyle.window.name, tr("VesperTV's window"),
+                      dimmed: !TvPip.instance.windowAvailable,
+                      subtitle: TvPip.instance.windowAvailable
+                          ? null
+                          : tr("This box doesn't offer it")),
+                  SettingsOption(TvPipStyle.system.name,
+                      tr("Android's picture in picture"),
+                      dimmed: !TvPip.instance.systemAvailable,
+                      subtitle: TvPip.instance.systemAvailable
+                          ? null
+                          : tr("This box doesn't offer it")),
+                ],
+                selected: TvPip.instance.style.name,
+                onPick: (v) => _save(() => TvPip.instance.setStyle(
+                    TvPipStyle.values.asNameMap()[v] ?? TvPipStyle.automatic))),
           // Android only: other systems keep their own player.
           if (ExternalPlayer.onAndroid()) ..._externalPlayer(),
         ]),
@@ -1735,6 +1850,26 @@ class SettingsCatalog {
                     'When you start a Media Hub movie or episode, its Sources list also offers the same title from your IPTV playlists (matched by name and year, or TMDB id). Off by default.'),
                 value: archive.iptvSources,
                 onChanged: archive.setIptvSources),
+          // Vesper Home (KC900/vesper-home#9; owner, 2026-12-18): a
+          // vespertv://title link from another app, when both Media Hub and
+          // the playlists have the title (TitleLinkOpens). Title links reach
+          // Android only (Apple TV's AppDelegate takes launcher links alone).
+          if (archive != null && Platform.isAndroid)
+            SettingsChoice(
+                id: 'title_link_opens',
+                icon: Icons.open_in_browser,
+                title: tr('Titles opened from other apps'),
+                help: tr(
+                    'When another app (a launcher such as Vesper Home) opens a movie or show that both Media Hub and your playlists have: ask each time, or open its Media Hub page or its playlist page right away. A title only one of them has opens there.'),
+                options: [
+                  SettingsOption(TitleLinkOpens.ask.name, tr('Ask each time')),
+                  SettingsOption(TitleLinkOpens.hub.name, tr('Media Hub')),
+                  SettingsOption(
+                      TitleLinkOpens.playlists.name, tr('My playlists')),
+                ],
+                selected: TitleLinkOpens.of(_storage.getTitleLinkOpens()).name,
+                onPick: (v) =>
+                    _saveViewer(() => _storage.setTitleLinkOpens(v))),
           // The Android player only (vendored ExoPlayer's ReadAhead).
           if (Platform.isAndroid) ...fasterDownloads(),
           SettingsLink(
@@ -1837,7 +1972,12 @@ class SettingsCatalog {
     final preferred = _storage.getSportsPreferredPlaylist();
     // On for this profile (a playlist another profile keeps is off here).
     final off = _storage.getPlaylistsOff();
-    bool on(PlaylistProfile p) => p.enabled && !off.contains(p.id);
+    // Another profile's own playlist isn't offered (step 5).
+    final viewer = _storage.getActiveViewerId();
+    bool on(PlaylistProfile p) =>
+        p.enabled &&
+        !off.contains(p.id) &&
+        (p.owner == null || p.owner == viewer);
     final preferredGone =
         preferred != null && !playlists.any((p) => p.id == preferred && on(p));
     return SettingsCategory(
@@ -2014,17 +2154,18 @@ class SettingsCatalog {
                   id: 'sports_helper',
                   icon: Icons.vpn_lock_outlined,
                   title: SportsHelper.installed
-                      ? tr('Sports helper installed')
-                      : tr('Add the Sports helper'),
+                      ? tr('VPN helper installed')
+                      : tr('Add the VPN helper'),
                   help: tr(
-                      "ESPN, where Sports Trak gets its scores, refuses most VPN servers. The free Sports helper is a small separate app: leave it out of your VPN (split tunneling) and Sports Trak's score requests skip the VPN, while VesperTV and your channels stay in it. It only fetches scores, only for VesperTV."),
+                      "ESPN, where Sports Trak gets its scores, and V-Musik's song lookups refuse most VPN servers. The free VesperTV VPN helper is a small separate app: leave it out of your VPN (split tunneling) and those requests skip the VPN, while VesperTV, your channels and your music stay in it. It only does that, only for VesperTV."),
                   value: SportsHelper.installed
                       ? tr('Leave it out of your VPN')
                       : null,
                   run: (context) async {
-                    if (await SportsHelper.refresh()) {
+                    if (await SportsHelper.refresh() &&
+                        SportsHelper.installedForMusic) {
                       _tell(tr(
-                          'The Sports helper is installed. In your VPN app, leave VesperTV Sports helper out of the VPN (split tunneling).'));
+                          'The VPN helper is installed. In your VPN app, leave VesperTV VPN helper out of the VPN (split tunneling).'));
                       return;
                     }
                     final message =
@@ -2456,7 +2597,7 @@ class SettingsCatalog {
                 'record_before',
                 Icons.first_page,
                 tr('Start early'),
-                tr('Before the game\'s scheduled start'),
+                tr('Before a show\'s or game\'s scheduled start'),
                 const [0, 2, 5, 10, 15],
                 s.minutesBefore,
                 (v) => s.copyWith(minutesBefore: v)),
@@ -2464,8 +2605,8 @@ class SettingsCatalog {
                 'record_after',
                 Icons.last_page,
                 tr('Keep recording'),
-                tr('After the scheduled end, for overtime and delays'),
-                const [15, 30, 45, 60, 90],
+                tr('After a show\'s or game\'s scheduled end, for overtime and late programmes. Ends sooner when another recording needs the connection.'),
+                const [0, 5, 15, 30, 45, 60, 90],
                 s.minutesAfter,
                 (v) => s.copyWith(minutesAfter: v)),
           ]),
@@ -2667,6 +2808,130 @@ class SettingsCatalog {
   static bool get _recordingsTab =>
       RecordingService.supported || RecordingService.serverRecordingsOnly;
 
+  // -------------------------------------------------------------------- sync
+
+  /// Sync, its own category (owner, 2026-12-17: "intuitive for someone that
+  /// doesn't really know what they're doing"). Off: one question and I have a
+  /// code; on: the status (OK = Sync now), Add a device, This device,
+  /// Devices, Advanced. The first row is `sync` either way (search, links).
+  SettingsCategory _sync() {
+    final sync = context.watch<CloudSyncService?>();
+    final viewers = context.watch<ViewerProfileService?>();
+    final on = sync?.status == SyncStatus.on;
+    final status = sync == null ? null : syncStatusText(sync);
+    return SettingsCategory(
+      id: 'sync',
+      icon: Icons.sync,
+      title: tr('Sync'),
+      description: tr(
+          'Keep your playlists, favourites, settings and where you stopped the same on every device. No account needed.'),
+      // Box 1348 (owner: "Left being the settings tab and right the new
+      // layout"): the Sync page itself is the pane. The rows below are for
+      // Settings search only.
+      page: (context, {entry, help}) => SyncScreen(entry: entry, help: help),
+      sections: [
+        SettingsSection([
+          if (on) ...[
+            if (sync!.restartNeeded)
+              SettingsAction(
+                  id: 'sync_restart',
+                  icon: Icons.restart_alt,
+                  title: tr('Restart now'),
+                  subtitle: tr(
+                      'Your playlists and sources from your other devices are ready. Restart VesperTV to load them.'),
+                  run: (_) => restartApp()),
+            SettingsAction(
+                id: 'sync',
+                icon: Icons.sync,
+                title: status!.title,
+                subtitle: status.detail,
+                help: tr('Press OK to sync now.'),
+                run: syncNowFromSettings),
+            SettingsAction(
+                id: 'sync_add',
+                icon: Icons.add_to_queue,
+                title: tr('Add a device'),
+                subtitle:
+                    tr('Show a code to type or scan on the other device.'),
+                run: openSyncAddDevice),
+            if (syncThisDeviceOffered(sync, viewers))
+              SettingsLink(
+                  id: 'sync_this_device',
+                  icon: Icons.tune,
+                  title: tr('This device'),
+                  subtitle:
+                      tr('What this device syncs and which profiles it shows.'),
+                  page: (_) => const SyncScreen()),
+            if (viewers != null)
+              SettingsLink(
+                  id: 'sync_profiles',
+                  icon: Icons.people_alt_outlined,
+                  title: tr('Profiles'),
+                  subtitle: tr(
+                      'Each person\'s favourites, history and look, and the devices they use.'),
+                  page: (_) => const SyncScreen(tab: SyncTab.profiles)),
+            // Owner, 2026-12-18: the Sync page's tabs (Playlist Manager's
+            // look); each row opens its tab.
+            SettingsLink(
+                id: 'sync_devices',
+                icon: Icons.devices_other,
+                title: tr('Devices'),
+                subtitle: tr(
+                    'Every device on this sync. Remove one you no longer use.'),
+                page: (_) => const SyncScreen(tab: SyncTab.devices)),
+            SettingsLink(
+                id: 'sync_advanced',
+                icon: Icons.settings_outlined,
+                title: tr('Advanced'),
+                subtitle: tr(
+                    'Where the sync is stored, the recovery code, reset and stop.'),
+                page: (_) => const SyncScreen(tab: SyncTab.advanced)),
+          ] else ...[
+            // Refused for the device limit: make room first.
+            if (sync?.canListDevices ?? false)
+              SettingsLink(
+                  id: 'sync_devices',
+                  icon: Icons.devices_other,
+                  title: tr('Devices'),
+                  subtitle: tr('Remove one to make room for this device.'),
+                  page: (_) => syncDevicesPage()),
+            SettingsLink(
+                id: 'sync',
+                icon: Icons.people_outline,
+                title: tr('Who uses VesperTV on this device?'),
+                subtitle:
+                    status?.detail == null || sync?.status == SyncStatus.off
+                        ? tr('Answer one question to start syncing.')
+                        : status!.detail,
+                help: status?.detail,
+                page: (_) => const SyncScreen()),
+            SettingsLink(
+                id: 'sync_join',
+                icon: Icons.input,
+                title: tr('I have a code from another device'),
+                subtitle:
+                    tr('Another device already syncs: join it with its code.'),
+                page: (_) => syncJoinPage()),
+            SettingsAction(
+                id: 'sync_how',
+                icon: Icons.slideshow_outlined,
+                title: tr('New to sync? See how it works'),
+                subtitle: tr('Five short slides, for someone new to sync.'),
+                run: openSyncHowItWorks),
+            if (viewers != null) _addProfileRow(),
+          ],
+        ]),
+      ],
+    );
+  }
+
+  SettingsLink _addProfileRow() => SettingsLink(
+      id: 'sync_add_profile',
+      icon: Icons.person_add_alt,
+      title: tr('Add a profile from another home'),
+      subtitle: tr('Someone shared their profile with this TV: type its code.'),
+      page: (_) => syncAddProfilePage());
+
   // ----------------------------------------------------------------- devices
 
   SettingsCategory _devices() => SettingsCategory(
@@ -2681,13 +2946,6 @@ class SettingsCatalog {
         sections: [
           SettingsSection([
             SettingsLink(
-                id: 'sync',
-                icon: Icons.sync,
-                title: tr('Sync'),
-                subtitle: tr(
-                    'Keep your setup and watch progress together across devices'),
-                page: (_) => const SyncScreen()),
-            SettingsLink(
                 id: 'transfer',
                 icon: Icons.devices,
                 title: tr('Transfer to another device'),
@@ -2700,6 +2958,14 @@ class SettingsCatalog {
                   title: tr('Backup & restore'),
                   subtitle: tr('Save everything to a file on this device'),
                   page: (_) => const BackupScreen()),
+            // Discord (EyePeeTeeVee, an old TCL Fire TV): "Are there any
+            // settings to keep it less than 1GB". Every platform.
+            SettingsLink(
+                id: 'storage',
+                icon: Icons.sd_storage_outlined,
+                title: tr('Storage'),
+                subtitle: tr('What VesperTV keeps on this device, and room to free'),
+                page: (_) => const StorageScreen()),
             // App Store rules: Apple installs the updates.
             if (!appStoreBuild)
               SettingsLink(
@@ -2720,6 +2986,29 @@ class SettingsCatalog {
                   page: (_) => const ReleaseNotesScreen()),
           ]),
           if (PlayOnTv.canReceive) _playOnTv(),
+          // A phone: Vesper Remote drives VesperTV on a TV on the Wi-Fi.
+          if (VesperRemoteScreen.available)
+            SettingsSection(title: 'Vesper Remote', [
+              SettingsLink(
+                  id: 'vesper_remote',
+                  icon: Icons.settings_remote_outlined,
+                  title: 'Vesper Remote',
+                  subtitle: tr('Drive VesperTV on your TV from this phone'),
+                  page: (_) => const VesperRemoteScreen()),
+            ]),
+          // A TV box: a QR code for the remote's page on a phone, no app
+          // needed (Vesper Remote on the web).
+          if (WebRemoteQrScreen.available)
+            SettingsSection(title: 'Vesper Remote', [
+              SettingsLink(
+                  id: 'vesper_remote_web',
+                  floating: true,
+                  icon: Icons.settings_remote_outlined,
+                  title: 'Vesper Remote',
+                  subtitle: tr(
+                      'Your phone as the remote: scan a code, no app needed'),
+                  page: (_) => const WebRemoteQrScreen()),
+            ]),
           if (_prefs.isTelevision) _remote(),
         ],
       );
@@ -2735,8 +3024,11 @@ class SettingsCatalog {
           icon: Icons.cast,
           title: tr('Play on TV'),
           subtitle: tr('Phones can send what to play here'),
-          help: tr(
-              'A phone with VesperTV on the same Wi-Fi asks once: OK on this screen allows it. Your devices linked with Sync work from anywhere. Only while VesperTV is open.'),
+          help: Platform.isWindows
+              ? '${tr('A phone with VesperTV on the same Wi-Fi asks once: OK on this screen allows it. Your devices linked with Sync work from anywhere. Only while VesperTV is open.')} '
+                  '${tr('Windows may ask the first time: allow VesperTV on private networks.')}'
+              : tr(
+                  'A phone with VesperTV on the same Wi-Fi asks once: OK on this screen allows it. Your devices linked with Sync work from anywhere. Only while VesperTV is open.'),
           value: play.enabled,
           onChanged: (v) async {
             await play.setEnabled(v);
@@ -2885,6 +3177,16 @@ class SettingsCatalog {
         description: tr('Tips, support and how to reach us.'),
         sections: [
           SettingsSection([
+            // App Store builds on iPhone / iPad / Apple TV: what this Apple
+            // Account has, and the page to subscribe / restore / manage.
+            if (AppPurchase.required)
+              SettingsLink(
+                  id: 'subscription',
+                  icon: Icons.workspace_premium_outlined,
+                  title: tr('VesperTV subscription'),
+                  subtitle:
+                      statusText(context, AppPurchase.instance.entitlement),
+                  page: (_) => const PaywallScreen()),
             // App Store rules: a TV-box remote guide naming other platforms.
             if (!appStoreBuild)
               SettingsLink(
@@ -3004,8 +3306,23 @@ class SettingsCatalog {
                 id: 'setup_walkthrough',
                 icon: Icons.assistant_navigation,
                 title: tr('Setup walkthrough'),
-                subtitle: tr('Playlist, groups, the look and more, step by step'),
+                subtitle:
+                    tr('Playlist, groups, the look and more, step by step'),
                 run: WalkthroughScreen.rerunFrom),
+            // Owner, 2026-12-18: this device back to a fresh install
+            // (services/app_reset.dart). Never on a kids profile; the page
+            // asks the household PIN and refuses during Remote assistance.
+            if (!(context.watch<ViewerProfileService?>()?.isActiveRestricted ??
+                false))
+              SettingsAction(
+                  id: 'reset_app',
+                  icon: Icons.restart_alt,
+                  title: tr('Reset VesperTV'),
+                  subtitle:
+                      tr('Erase this device and start like a fresh install'),
+                  help: tr(
+                      'Your backups and your other devices on the sync stay.'),
+                  run: openAppReset),
           ]),
         ],
       );
@@ -3040,8 +3357,18 @@ class SettingsCatalog {
                     SettingsOption('tv', tr('TV keyboard'),
                         subtitle: tr('Default')),
                     SettingsOption('vesper', tr("VesperTV's keyboard"),
-                        subtitle: tr(
-                            'Letters, numbers and symbols; no voice typing')),
+                        // Fire TV gives apps no speech recognizer (its
+                        // remote's microphone is Alexa's): no microphone key.
+                        subtitle: isAppleTv
+                            ? tr(
+                                'Letters, numbers and symbols; no voice typing')
+                            : DeviceDefaults.fingerprint.manufacturer
+                                        .toLowerCase() ==
+                                    'amazon'
+                                ? tr(
+                                    "Letters, numbers and symbols. Fire TV gives apps no voice typing: for the remote's microphone, keep the TV keyboard")
+                                : tr(
+                                    'Letters, numbers, symbols, and a microphone key where the box can type by voice')),
                   ],
                   selected: prefs.tvKeyboard ? 'vesper' : 'tv',
                   onPick: (v) {
@@ -3212,6 +3539,16 @@ class SettingsCatalog {
                     "Every Multiview screen shows the lines ticked below for its own stream. Multiview's top bar and each screen's OK menu have a Stream info button that turns it on and off."),
                 value: prefs.dataOverlayMultiview,
                 onChanged: prefs.setDataOverlayMultiview),
+            // The stream dashboard on a phone (owner, 2026-12-19): Android.
+            if (StreamDashboard.supported)
+              SettingsAction(
+                  id: 'stream_dashboard',
+                  icon: Icons.query_stats,
+                  title: tr('Stream dashboard on your phone'),
+                  subtitle: tr('Live charts of the stream playing here'),
+                  help: tr(
+                      'A QR code for a phone on the same Wi-Fi: live charts of the stream playing on this TV (download speed against what it needs, buffer, freezes, reconnects, source switches), the last 5, 15 or 60 minutes. The player\'s Stream info shows the same code.'),
+                  run: showStreamDashboardDialog),
             if (prefs.dataOverlay || prefs.dataOverlayMultiview) ...[
               SettingsChoice(
                   id: 'data_overlay_corner',
@@ -3274,7 +3611,7 @@ class SettingsCatalog {
                 (
                   DataOverlayOptions.need,
                   Icons.ssid_chart,
-                  tr('Stream needs'),
+                  tr('Bitrate'),
                   tr('The bitrate the stream plays at'),
                 ),
                 (

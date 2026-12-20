@@ -775,7 +775,9 @@ test build after a few Android-tested features, and every Apple build double-che
 
 ## Sideloading (no Mac, no TestFlight review)
 
-Every `tvos-build.yml` run (TestFlight or not) uploads the artifact
+Every `tvos-build.yml` run without "testflight" ticked uploads the artifact (a
+TestFlight run doesn't: its build asks for the subscription, VESPER_PAYWALL,
+dev-notes/apple-purchase.md; run once more with testflight=false for Game Room)
 **VesperTV-tvOS-ipa**: the release device build as an unsigned
 `VesperTV-tvOS-<version>-<build>.ipa` (`tools/tvos/package_ipa.sh`). Install it
 from Windows with **atvloadly** (github.com/bitxeno/atvloadly, Windows installer

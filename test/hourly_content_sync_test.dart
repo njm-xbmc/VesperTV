@@ -1,9 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/playlist_profile.dart';
+import 'package:nox_iptv/models/viewer_profile.dart';
 import 'package:nox_iptv/services/catalog_database.dart';
+import 'package:nox_iptv/services/content_updates.dart';
 import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/playlist_session.dart';
 import 'package:nox_iptv/services/storage_service.dart';
+import 'package:nox_iptv/services/xtream_api_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -86,6 +89,62 @@ void main() {
       expect(s.needsFullSync(), isTrue);
     }
     expect(session(profile(mode: 'm3u')).needsFullSync(), isFalse);
+  });
+
+  // Owner, 2026-12-19: "Update content now?" at every launch, five updates
+  // in a row: one playlist's account had expired, so no update could ever
+  // finish. While the panel says not active, it isn't asked for a day.
+  test('an account the panel called not active is not due for a day',
+      () async {
+    final p = profile(id: 'gone', hours: 1);
+    await storage.setPlaylists([p]);
+    final s = session(p);
+    expect(s.needsFullSync(), isTrue);
+    expect(ContentDue.playlistsDue(storage, DateTime.now()), 1);
+    await storage.setXtreamInactiveAt('gone', DateTime.now());
+    expect(s.needsFullSync(), isFalse);
+    expect(ContentDue.playlistsDue(storage, DateTime.now()), 0,
+        reason: 'the closed-app job waits too');
+    await storage.setXtreamInactiveAt(
+        'gone', DateTime.now().subtract(const Duration(hours: 25)));
+    expect(s.needsFullSync(), isTrue, reason: 'tried again after a day');
+    await storage.setXtreamInactiveAt('gone', null);
+    expect(s.needsFullSync(), isTrue);
+  });
+
+  // Owner, 2026-12-19: a playlist turned off in his profile, on in another
+  // (so still loaded for the household), kept the launch question coming.
+  test('a playlist off in this profile is not asked about at launch',
+      () async {
+    await storage.setViewerProfiles([
+      ViewerProfile.main(),
+      ViewerProfile(
+          id: 'wife',
+          name: 'Wife',
+          colorIndex: 1,
+          isRestricted: false,
+          createdAt: DateTime(2026))
+    ]);
+    final manager = PlaylistManager(storage, CatalogDatabase());
+    addTearDown(manager.dispose);
+    await manager.addPlaylist(profile(id: 'mine', days: 1));
+    await manager.addPlaylist(profile(id: 'theirs', hours: 1));
+    await storage.setLastFullSyncAt('mine', DateTime.now());
+    await storage.setLastFullSyncAt(
+        'theirs', DateTime.now().subtract(const Duration(hours: 2)));
+    expect(manager.needsFullSync(), isTrue);
+    await manager.setPlaylistShown('theirs', false);
+    expect(manager.profiles.firstWhere((p) => p.id == 'theirs').enabled,
+        isTrue,
+        reason: 'still on for the household (another profile may use it)');
+    expect(manager.needsFullSync(), isFalse);
+    await manager.setPlaylistShown('theirs', true);
+    expect(manager.needsFullSync(), isTrue);
+  });
+
+  test('the expired error still reads as before', () {
+    expect(const XtreamAccountInactive('Expired').toString(),
+        'Exception: Xtream account is not active (status: Expired)');
   });
 
   test('prompt/automatic decision uses due hourly playlists and enabled state',

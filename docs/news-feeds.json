@@ -1,0 +1,4931 @@
+{
+ "version": 1,
+ "updated": "2026-12-15",
+ "topics": [
+  "top",
+  "world",
+  "national",
+  "politics",
+  "economy",
+  "tech",
+  "science",
+  "health",
+  "climate",
+  "sports",
+  "entertainment",
+  "gaming"
+ ],
+ "googleNews": {
+  "note": "fallback for any region: https://news.google.com/rss?hl={hl}&gl={gl}&ceid={ceid}; search: https://news.google.com/rss/search?q={query}&hl={hl}&gl={gl}&ceid={ceid}; topic: https://news.google.com/rss/headlines/section/topic/{WORLD|NATION|BUSINESS|TECHNOLOGY|SCIENCE|HEALTH|SPORTS|ENTERTAINMENT}?hl={hl}&gl={gl}&ceid={ceid}"
+ },
+ "countries": {
+  "CA": {
+   "name": "Canada",
+   "lang": "en",
+   "googleNews": {
+    "hl": "en-CA",
+    "gl": "CA",
+    "ceid": "CA:en"
+   },
+   "outlets": [
+    {
+     "id": "cbc",
+     "name": "CBC News",
+     "lang": "en",
+     "feeds": {
+      "top": "https://www.cbc.ca/webfeed/rss/rss-topstories",
+      "world": "https://www.cbc.ca/webfeed/rss/rss-world",
+      "national": "https://www.cbc.ca/webfeed/rss/rss-canada",
+      "politics": "https://www.cbc.ca/webfeed/rss/rss-politics",
+      "economy": "https://www.cbc.ca/webfeed/rss/rss-business",
+      "tech": "https://www.cbc.ca/webfeed/rss/rss-technology",
+      "science": "https://www.cbc.ca/webfeed/rss/rss-technology",
+      "health": "https://www.cbc.ca/webfeed/rss/rss-health",
+      "sports": "https://www.cbc.ca/webfeed/rss/rss-sports",
+      "entertainment": "https://www.cbc.ca/webfeed/rss/rss-arts"
+     }
+    },
+    {
+     "id": "ctv",
+     "name": "CTV News",
+     "lang": "en",
+     "feeds": {
+      "top": "https://www.ctvnews.ca/arc/outboundfeeds/rss/?outputType=xml",
+      "world": "https://www.ctvnews.ca/arc/outboundfeeds/rss/category/world/?outputType=xml",
+      "national": "https://www.ctvnews.ca/arc/outboundfeeds/rss/category/canada/?outputType=xml",
+      "politics": "https://www.ctvnews.ca/arc/outboundfeeds/rss/category/politics/?outputType=xml",
+      "economy": "https://www.ctvnews.ca/arc/outboundfeeds/rss/category/business/?outputType=xml",
+      "tech": "https://www.ctvnews.ca/arc/outboundfeeds/rss/category/sci-tech/?outputType=xml",
+      "health": "https://www.ctvnews.ca/arc/outboundfeeds/rss/category/health/?outputType=xml",
+      "sports": "https://www.ctvnews.ca/arc/outboundfeeds/rss/category/sports/?outputType=xml",
+      "entertainment": "https://www.ctvnews.ca/arc/outboundfeeds/rss/category/entertainment/?outputType=xml"
+     }
+    },
+    {
+     "id": "global",
+     "name": "Global News",
+     "lang": "en",
+     "feeds": {
+      "top": "https://globalnews.ca/feed/",
+      "world": "https://globalnews.ca/world/feed/",
+      "national": "https://globalnews.ca/canada/feed/",
+      "politics": "https://globalnews.ca/politics/feed/",
+      "economy": "https://globalnews.ca/money/feed/",
+      "tech": "https://globalnews.ca/tech/feed/",
+      "science": "https://globalnews.ca/science/feed/",
+      "health": "https://globalnews.ca/health/feed/",
+      "climate": "https://globalnews.ca/environment/feed/",
+      "sports": "https://globalnews.ca/sports/feed/",
+      "entertainment": "https://globalnews.ca/entertainment/feed/"
+     }
+    },
+    {
+     "id": "radiocanada",
+     "name": "Radio-Canada Info",
+     "lang": "fr",
+     "feeds": {
+      "top": "https://ici.radio-canada.ca/rss/4159",
+      "world": "https://ici.radio-canada.ca/rss/96",
+      "politics": "https://ici.radio-canada.ca/rss/4175",
+      "economy": "https://ici.radio-canada.ca/rss/5717",
+      "science": "https://ici.radio-canada.ca/rss/4165",
+      "health": "https://ici.radio-canada.ca/rss/4171",
+      "sports": "https://ici.radio-canada.ca/rss/1000055",
+      "entertainment": "https://ici.radio-canada.ca/rss/4167"
+     }
+    },
+    {
+     "id": "lapresse",
+     "name": "La Presse",
+     "lang": "fr",
+     "feeds": {
+      "top": "https://www.lapresse.ca/actualites/rss",
+      "world": "https://www.lapresse.ca/international/rss",
+      "politics": "https://www.lapresse.ca/actualites/politique/rss",
+      "economy": "https://www.lapresse.ca/affaires/rss",
+      "tech": "https://www.lapresse.ca/affaires/techno/rss",
+      "science": "https://www.lapresse.ca/actualites/sciences/rss",
+      "health": "https://www.lapresse.ca/actualites/sante/rss",
+      "climate": "https://www.lapresse.ca/actualites/environnement/rss",
+      "sports": "https://www.lapresse.ca/sports/rss",
+      "entertainment": "https://www.lapresse.ca/arts/rss"
+     }
+    },
+    {
+     "id": "ledevoir",
+     "name": "Le Devoir",
+     "lang": "fr",
+     "feeds": {
+      "top": "https://www.ledevoir.com/rss/manchettes.xml",
+      "world": "https://www.ledevoir.com/rss/section/monde.xml?id=76",
+      "politics": "https://www.ledevoir.com/rss/section/politique.xml?id=51",
+      "economy": "https://www.ledevoir.com/rss/section/economie.xml?id=49",
+      "sports": "https://www.ledevoir.com/rss/section/sports.xml?id=85",
+      "entertainment": "https://www.ledevoir.com/rss/section/culture.xml?id=48"
+     }
+    },
+    {
+     "id": "tvanouvelles",
+     "name": "TVA Nouvelles",
+     "lang": "fr",
+     "feeds": {
+      "top": "https://www.tvanouvelles.ca/rss.xml",
+      "economy": "https://www.tvanouvelles.ca/argent/rss.xml",
+      "sports": "https://www.tvanouvelles.ca/sports/rss.xml"
+     }
+    },
+    {
+     "id": "journaldemontreal",
+     "name": "Le Journal de Montréal",
+     "lang": "fr",
+     "feeds": {
+      "top": "https://www.journaldemontreal.com/rss.xml",
+      "world": "https://www.journaldemontreal.com/monde/rss.xml",
+      "politics": "https://www.journaldemontreal.com/actualite/politique/rss.xml",
+      "sports": "https://www.journaldemontreal.com/sports/rss.xml",
+      "entertainment": "https://www.journaldemontreal.com/spectacles/rss.xml"
+     }
+    },
+    {
+     "id": "cp24",
+     "name": "CP24",
+     "lang": "en",
+     "feeds": {
+      "top": "https://www.cp24.com/arc/outboundfeeds/rss/?outputType=xml"
+     }
+    },
+    {
+     "id": "cbc-sports",
+     "name": "CBC Sports",
+     "lang": "en",
+     "feeds": {
+      "top": "https://www.cbc.ca/webfeed/rss/rss-sports",
+      "sports": "https://www.cbc.ca/webfeed/rss/rss-sports"
+     }
+    },
+    {
+     "id": "sportsnet",
+     "name": "Sportsnet",
+     "lang": "en",
+     "feeds": {
+      "top": "https://www.sportsnet.ca/feed/",
+      "sports": "https://www.sportsnet.ca/feed/"
+     }
+    }
+   ],
+   "regions": {
+    "AB": {
+     "name": "Alberta",
+     "outlets": [
+      {
+       "id": "cbc-calgary",
+       "name": "CBC Calgary",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.cbc.ca/webfeed/rss/rss-canada-calgary"
+       }
+      },
+      {
+       "id": "cbc-edmonton",
+       "name": "CBC Edmonton",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.cbc.ca/webfeed/rss/rss-canada-edmonton"
+       }
+      },
+      {
+       "id": "global-calgary",
+       "name": "Global News Calgary",
+       "lang": "en",
+       "feeds": {
+        "top": "https://globalnews.ca/calgary/feed/"
+       }
+      },
+      {
+       "id": "global-edmonton",
+       "name": "Global News Edmonton",
+       "lang": "en",
+       "feeds": {
+        "top": "https://globalnews.ca/edmonton/feed/"
+       }
+      },
+      {
+       "id": "radiocanada-ab",
+       "name": "Radio-Canada Alberta",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://ici.radio-canada.ca/rss/1000052"
+       }
+      }
+     ]
+    },
+    "BC": {
+     "name": "British Columbia",
+     "outlets": [
+      {
+       "id": "cbc-bc",
+       "name": "CBC British Columbia",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.cbc.ca/webfeed/rss/rss-canada-britishcolumbia"
+       }
+      },
+      {
+       "id": "global-bc",
+       "name": "Global News BC",
+       "lang": "en",
+       "feeds": {
+        "top": "https://globalnews.ca/bc/feed/"
+       }
+      },
+      {
+       "id": "theprovince",
+       "name": "The Province",
+       "lang": "en",
+       "feeds": {
+        "top": "https://theprovince.com/feed/"
+       }
+      },
+      {
+       "id": "radiocanada-bc",
+       "name": "Radio-Canada Colombie-Britannique",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://ici.radio-canada.ca/rss/1000051"
+       }
+      }
+     ]
+    },
+    "MB": {
+     "name": "Manitoba",
+     "outlets": [
+      {
+       "id": "cbc-mb",
+       "name": "CBC Manitoba",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.cbc.ca/webfeed/rss/rss-canada-manitoba"
+       }
+      },
+      {
+       "id": "global-winnipeg",
+       "name": "Global News Winnipeg",
+       "lang": "en",
+       "feeds": {
+        "top": "https://globalnews.ca/winnipeg/feed/"
+       }
+      },
+      {
+       "id": "winnipegfreepress",
+       "name": "Winnipeg Free Press",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.winnipegfreepress.com/rss/?path=%2Flocal"
+       }
+      },
+      {
+       "id": "radiocanada-mb",
+       "name": "Radio-Canada Manitoba",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://ici.radio-canada.ca/rss/1000054"
+       }
+      }
+     ]
+    },
+    "NB": {
+     "name": "New Brunswick",
+     "outlets": [
+      {
+       "id": "cbc-nb",
+       "name": "CBC New Brunswick",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.cbc.ca/webfeed/rss/rss-canada-newbrunswick"
+       }
+      },
+      {
+       "id": "global-nb",
+       "name": "Global News New Brunswick",
+       "lang": "en",
+       "feeds": {
+        "top": "https://globalnews.ca/new-brunswick/feed/"
+       }
+      },
+      {
+       "id": "acadienouvelle",
+       "name": "Acadie Nouvelle",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://acadienouvelle.com/feed/"
+       }
+      },
+      {
+       "id": "radiocanada-nb",
+       "name": "Radio-Canada Acadie Nouveau-Brunswick",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://ici.radio-canada.ca/rss/1000085"
+       }
+      }
+     ]
+    },
+    "NL": {
+     "name": "Newfoundland and Labrador",
+     "outlets": [
+      {
+       "id": "cbc-nl",
+       "name": "CBC Newfoundland and Labrador",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.cbc.ca/webfeed/rss/rss-canada-newfoundland"
+       }
+      },
+      {
+       "id": "vocm",
+       "name": "VOCM",
+       "lang": "en",
+       "feeds": {
+        "top": "https://vocm.com/feed/"
+       }
+      },
+      {
+       "id": "radiocanada-nl",
+       "name": "Radio-Canada Acadie Terre-Neuve-et-Labrador",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://ici.radio-canada.ca/rss/1000088"
+       }
+      }
+     ]
+    },
+    "NS": {
+     "name": "Nova Scotia",
+     "outlets": [
+      {
+       "id": "cbc-ns",
+       "name": "CBC Nova Scotia",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.cbc.ca/webfeed/rss/rss-canada-novascotia"
+       }
+      },
+      {
+       "id": "global-halifax",
+       "name": "Global News Halifax",
+       "lang": "en",
+       "feeds": {
+        "top": "https://globalnews.ca/halifax/feed/"
+       }
+      },
+      {
+       "id": "halifaxexaminer",
+       "name": "Halifax Examiner",
+       "lang": "en",
+       "feeds": {
+        "top": "https://halifaxexaminer.ca/feed/"
+       }
+      },
+      {
+       "id": "radiocanada-ns",
+       "name": "Radio-Canada Acadie Nouvelle-Écosse",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://ici.radio-canada.ca/rss/1000086"
+       }
+      }
+     ]
+    },
+    "ON": {
+     "name": "Ontario",
+     "outlets": [
+      {
+       "id": "cbc-toronto",
+       "name": "CBC Toronto",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.cbc.ca/webfeed/rss/rss-canada-toronto"
+       }
+      },
+      {
+       "id": "cbc-ottawa",
+       "name": "CBC Ottawa",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.cbc.ca/webfeed/rss/rss-canada-ottawa"
+       }
+      },
+      {
+       "id": "cbc-kw",
+       "name": "CBC Kitchener-Waterloo",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.cbc.ca/webfeed/rss/rss-canada-kitchenerwaterloo"
+       }
+      },
+      {
+       "id": "cbc-london",
+       "name": "CBC London",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.cbc.ca/webfeed/rss/rss-canada-london"
+       }
+      },
+      {
+       "id": "cbc-windsor",
+       "name": "CBC Windsor",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.cbc.ca/webfeed/rss/rss-canada-windsor"
+       }
+      },
+      {
+       "id": "cbc-sudbury",
+       "name": "CBC Sudbury",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.cbc.ca/webfeed/rss/rss-canada-sudbury"
+       }
+      },
+      {
+       "id": "cbc-thunderbay",
+       "name": "CBC Thunder Bay",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.cbc.ca/webfeed/rss/rss-canada-thunderbay"
+       }
+      },
+      {
+       "id": "global-toronto",
+       "name": "Global News Toronto",
+       "lang": "en",
+       "feeds": {
+        "top": "https://globalnews.ca/toronto/feed/"
+       }
+      },
+      {
+       "id": "torontosun",
+       "name": "Toronto Sun",
+       "lang": "en",
+       "feeds": {
+        "top": "https://torontosun.com/feed/"
+       }
+      },
+      {
+       "id": "radiocanada-ottawa",
+       "name": "Radio-Canada Ottawa-Gatineau",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://ici.radio-canada.ca/rss/1000034"
+       }
+      },
+      {
+       "id": "radiocanada-toronto",
+       "name": "Radio-Canada Toronto",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://ici.radio-canada.ca/rss/1000071"
+       }
+      },
+      {
+       "id": "radiocanada-nordon",
+       "name": "Radio-Canada Nord de l'Ontario",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://ici.radio-canada.ca/rss/1000072"
+       }
+      },
+      {
+       "id": "radiocanada-windsor",
+       "name": "Radio-Canada Windsor",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://ici.radio-canada.ca/rss/1000092"
+       }
+      }
+     ]
+    },
+    "PE": {
+     "name": "Prince Edward Island",
+     "outlets": [
+      {
+       "id": "cbc-pei",
+       "name": "CBC PEI",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.cbc.ca/webfeed/rss/rss-canada-pei"
+       }
+      },
+      {
+       "id": "radiocanada-pe",
+       "name": "Radio-Canada Acadie Île-du-Prince-Édouard",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://ici.radio-canada.ca/rss/1000087"
+       }
+      }
+     ]
+    },
+    "QC": {
+     "name": "Québec",
+     "outlets": [
+      {
+       "id": "cbc-montreal",
+       "name": "CBC Montreal",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.cbc.ca/webfeed/rss/rss-canada-montreal"
+       }
+      },
+      {
+       "id": "global-montreal",
+       "name": "Global News Montreal",
+       "lang": "en",
+       "feeds": {
+        "top": "https://globalnews.ca/montreal/feed/"
+       }
+      },
+      {
+       "id": "journaldequebec",
+       "name": "Le Journal de Québec",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://www.journaldequebec.com/rss.xml"
+       }
+      },
+      {
+       "id": "radiocanada-mtl",
+       "name": "Radio-Canada Grand Montréal",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://ici.radio-canada.ca/rss/1000030"
+       }
+      },
+      {
+       "id": "radiocanada-qc",
+       "name": "Radio-Canada Québec",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://ici.radio-canada.ca/rss/1000035"
+       }
+      },
+      {
+       "id": "radiocanada-saguenay",
+       "name": "Radio-Canada Saguenay-Lac-Saint-Jean",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://ici.radio-canada.ca/rss/1000061"
+       }
+      },
+      {
+       "id": "radiocanada-mauricie",
+       "name": "Radio-Canada Mauricie",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://ici.radio-canada.ca/rss/1000062"
+       }
+      },
+      {
+       "id": "radiocanada-estrie",
+       "name": "Radio-Canada Estrie",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://ici.radio-canada.ca/rss/1000063"
+       }
+      },
+      {
+       "id": "radiocanada-abitibi",
+       "name": "Radio-Canada Abitibi-Témiscamingue",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://ici.radio-canada.ca/rss/1000064"
+       }
+      },
+      {
+       "id": "radiocanada-bsl",
+       "name": "Radio-Canada Bas-Saint-Laurent",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://ici.radio-canada.ca/rss/1000068"
+       }
+      },
+      {
+       "id": "radiocanada-gaspesie",
+       "name": "Radio-Canada Gaspésie-Îles-de-la-Madeleine",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://ici.radio-canada.ca/rss/1000069"
+       }
+      },
+      {
+       "id": "radiocanada-cotenord",
+       "name": "Radio-Canada Côte-Nord",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://ici.radio-canada.ca/rss/1000070"
+       }
+      }
+     ]
+    },
+    "SK": {
+     "name": "Saskatchewan",
+     "outlets": [
+      {
+       "id": "cbc-sk",
+       "name": "CBC Saskatchewan",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.cbc.ca/webfeed/rss/rss-canada-saskatchewan"
+       }
+      },
+      {
+       "id": "cbc-saskatoon",
+       "name": "CBC Saskatoon",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.cbc.ca/webfeed/rss/rss-canada-saskatoon"
+       }
+      },
+      {
+       "id": "global-regina",
+       "name": "Global News Regina",
+       "lang": "en",
+       "feeds": {
+        "top": "https://globalnews.ca/regina/feed/"
+       }
+      },
+      {
+       "id": "global-saskatoon",
+       "name": "Global News Saskatoon",
+       "lang": "en",
+       "feeds": {
+        "top": "https://globalnews.ca/saskatoon/feed/"
+       }
+      },
+      {
+       "id": "radiocanada-sk",
+       "name": "Radio-Canada Saskatchewan",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://ici.radio-canada.ca/rss/1000053"
+       }
+      }
+     ]
+    },
+    "NT": {
+     "name": "Northwest Territories",
+     "outlets": [
+      {
+       "id": "cbc-north-nt",
+       "name": "CBC North",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.cbc.ca/webfeed/rss/rss-canada-north"
+       }
+      }
+     ]
+    },
+    "NU": {
+     "name": "Nunavut",
+     "outlets": [
+      {
+       "id": "cbc-north-nu",
+       "name": "CBC North",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.cbc.ca/webfeed/rss/rss-canada-north"
+       }
+      },
+      {
+       "id": "nunatsiaq",
+       "name": "Nunatsiaq News",
+       "lang": "en",
+       "feeds": {
+        "top": "https://nunatsiaq.com/feed/"
+       }
+      }
+     ]
+    },
+    "YT": {
+     "name": "Yukon",
+     "outlets": [
+      {
+       "id": "cbc-north-yt",
+       "name": "CBC North",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.cbc.ca/webfeed/rss/rss-canada-north"
+       }
+      },
+      {
+       "id": "yukonnews",
+       "name": "Yukon News",
+       "lang": "en",
+       "feeds": {
+        "top": "https://yukon-news.com/feed/"
+       }
+      }
+     ]
+    }
+   }
+  },
+  "US": {
+   "name": "United States",
+   "lang": "en",
+   "googleNews": {
+    "hl": "en-US",
+    "gl": "US",
+    "ceid": "US:en"
+   },
+   "outlets": [
+    {
+     "id": "npr",
+     "name": "NPR",
+     "lang": "en",
+     "feeds": {
+      "top": "https://feeds.npr.org/1001/rss.xml",
+      "world": "https://feeds.npr.org/1004/rss.xml",
+      "national": "https://feeds.npr.org/1003/rss.xml",
+      "politics": "https://feeds.npr.org/1014/rss.xml",
+      "economy": "https://feeds.npr.org/1006/rss.xml",
+      "tech": "https://feeds.npr.org/1019/rss.xml",
+      "science": "https://feeds.npr.org/1007/rss.xml",
+      "health": "https://feeds.npr.org/1128/rss.xml",
+      "climate": "https://feeds.npr.org/1025/rss.xml",
+      "sports": "https://feeds.npr.org/1055/rss.xml",
+      "entertainment": "https://feeds.npr.org/1008/rss.xml"
+     }
+    },
+    {
+     "id": "cbsnews",
+     "name": "CBS News",
+     "lang": "en",
+     "feeds": {
+      "top": "https://www.cbsnews.com/latest/rss/main",
+      "world": "https://www.cbsnews.com/latest/rss/world",
+      "national": "https://www.cbsnews.com/latest/rss/us",
+      "politics": "https://www.cbsnews.com/latest/rss/politics",
+      "economy": "https://www.cbsnews.com/latest/rss/moneywatch",
+      "tech": "https://www.cbsnews.com/latest/rss/technology",
+      "science": "https://www.cbsnews.com/latest/rss/science",
+      "health": "https://www.cbsnews.com/latest/rss/health",
+      "entertainment": "https://www.cbsnews.com/latest/rss/entertainment"
+     }
+    },
+    {
+     "id": "abcnews",
+     "name": "ABC News",
+     "lang": "en",
+     "feeds": {
+      "top": "https://abcnews.go.com/abcnews/topstories",
+      "world": "https://abcnews.go.com/abcnews/internationalheadlines",
+      "national": "https://abcnews.go.com/abcnews/usheadlines",
+      "politics": "https://abcnews.go.com/abcnews/politicsheadlines",
+      "economy": "https://abcnews.go.com/abcnews/moneyheadlines",
+      "tech": "https://abcnews.go.com/abcnews/technologyheadlines",
+      "health": "https://abcnews.go.com/abcnews/healthheadlines",
+      "sports": "https://abcnews.go.com/abcnews/sportsheadlines",
+      "entertainment": "https://abcnews.go.com/abcnews/entertainmentheadlines"
+     }
+    },
+    {
+     "id": "nbcnews",
+     "name": "NBC News",
+     "lang": "en",
+     "feeds": {
+      "top": "https://feeds.nbcnews.com/nbcnews/public/news",
+      "world": "https://feeds.nbcnews.com/nbcnews/public/world",
+      "national": "https://feeds.nbcnews.com/nbcnews/public/us-news",
+      "politics": "https://feeds.nbcnews.com/nbcnews/public/politics",
+      "economy": "https://feeds.nbcnews.com/nbcnews/public/business",
+      "science": "https://feeds.nbcnews.com/nbcnews/public/science",
+      "health": "https://feeds.nbcnews.com/nbcnews/public/health",
+      "entertainment": "https://feeds.nbcnews.com/nbcnews/public/pop-culture"
+     }
+    },
+    {
+     "id": "foxnews",
+     "name": "Fox News",
+     "lang": "en",
+     "feeds": {
+      "top": "https://moxie.foxnews.com/google-publisher/latest.xml",
+      "world": "https://moxie.foxnews.com/google-publisher/world.xml",
+      "national": "https://moxie.foxnews.com/google-publisher/us.xml",
+      "politics": "https://moxie.foxnews.com/google-publisher/politics.xml",
+      "tech": "https://moxie.foxnews.com/google-publisher/tech.xml",
+      "science": "https://moxie.foxnews.com/google-publisher/science.xml",
+      "health": "https://moxie.foxnews.com/google-publisher/health.xml",
+      "sports": "https://moxie.foxnews.com/google-publisher/sports.xml",
+      "entertainment": "https://moxie.foxnews.com/google-publisher/entertainment.xml"
+     }
+    },
+    {
+     "id": "thehill",
+     "name": "The Hill",
+     "lang": "en",
+     "feeds": {
+      "top": "https://thehill.com/feed/",
+      "politics": "https://thehill.com/homenews/feed/",
+      "economy": "https://thehill.com/business/feed/",
+      "tech": "https://thehill.com/policy/technology/feed/",
+      "health": "https://thehill.com/policy/healthcare/feed/",
+      "climate": "https://thehill.com/policy/energy-environment/feed/"
+     }
+    },
+    {
+     "id": "politico",
+     "name": "Politico",
+     "lang": "en",
+     "feeds": {
+      "top": "https://rss.politico.com/politics-news.xml",
+      "politics": "https://rss.politico.com/politics-news.xml",
+      "economy": "https://rss.politico.com/economy.xml",
+      "health": "https://rss.politico.com/healthcare.xml"
+     }
+    },
+    {
+     "id": "axios",
+     "name": "Axios",
+     "lang": "en",
+     "feeds": {
+      "top": "https://api.axios.com/feed/"
+     }
+    },
+    {
+     "id": "cnbc",
+     "name": "CNBC",
+     "lang": "en",
+     "feeds": {
+      "top": "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100003114",
+      "world": "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100727362",
+      "politics": "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000113",
+      "economy": "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10001147",
+      "tech": "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=19854910"
+     }
+    },
+    {
+     "id": "arstechnica",
+     "name": "Ars Technica",
+     "lang": "en",
+     "feeds": {
+      "top": "https://feeds.arstechnica.com/arstechnica/index",
+      "tech": "https://feeds.arstechnica.com/arstechnica/index",
+      "science": "https://feeds.arstechnica.com/arstechnica/science",
+      "gaming": "https://feeds.arstechnica.com/arstechnica/gaming"
+     }
+    },
+    {
+     "id": "theverge",
+     "name": "The Verge",
+     "lang": "en",
+     "feeds": {
+      "top": "https://www.theverge.com/rss/index.xml",
+      "tech": "https://www.theverge.com/rss/index.xml",
+      "entertainment": "https://www.theverge.com/rss/entertainment/index.xml",
+      "gaming": "https://www.theverge.com/rss/games/index.xml"
+     }
+    },
+    {
+     "id": "sciencedaily",
+     "name": "ScienceDaily",
+     "lang": "en",
+     "feeds": {
+      "top": "https://www.sciencedaily.com/rss/top/science.xml",
+      "tech": "https://www.sciencedaily.com/rss/top/technology.xml",
+      "science": "https://www.sciencedaily.com/rss/top/science.xml",
+      "health": "https://www.sciencedaily.com/rss/top/health.xml",
+      "climate": "https://www.sciencedaily.com/rss/earth_climate/climate.xml"
+     }
+    },
+    {
+     "id": "insideclimate",
+     "name": "Inside Climate News",
+     "lang": "en",
+     "feeds": {
+      "top": "https://insideclimatenews.org/feed/",
+      "climate": "https://insideclimatenews.org/feed/"
+     }
+    },
+    {
+     "id": "cbssports",
+     "name": "CBS Sports",
+     "lang": "en",
+     "feeds": {
+      "top": "https://www.cbssports.com/rss/headlines/",
+      "sports": "https://www.cbssports.com/rss/headlines/"
+     }
+    },
+    {
+     "id": "variety",
+     "name": "Variety",
+     "lang": "en",
+     "feeds": {
+      "top": "https://variety.com/feed/",
+      "entertainment": "https://variety.com/feed/"
+     }
+    },
+    {
+     "id": "deadline",
+     "name": "Deadline",
+     "lang": "en",
+     "feeds": {
+      "top": "https://deadline.com/feed/",
+      "entertainment": "https://deadline.com/feed/"
+     }
+    },
+    {
+     "id": "ign",
+     "name": "IGN",
+     "lang": "en",
+     "feeds": {
+      "top": "https://feeds.ign.com/ign/all",
+      "gaming": "https://feeds.ign.com/ign/games-all"
+     }
+    },
+    {
+     "id": "gamespot",
+     "name": "GameSpot",
+     "lang": "en",
+     "feeds": {
+      "top": "https://www.gamespot.com/feeds/mashup/",
+      "gaming": "https://www.gamespot.com/feeds/game-news/"
+     }
+    },
+    {
+     "id": "polygon",
+     "name": "Polygon",
+     "lang": "en",
+     "feeds": {
+      "top": "https://www.polygon.com/rss/index.xml",
+      "gaming": "https://www.polygon.com/rss/index.xml"
+     }
+    },
+    {
+     "id": "kotaku",
+     "name": "Kotaku",
+     "lang": "en",
+     "feeds": {
+      "top": "https://kotaku.com/feed",
+      "gaming": "https://kotaku.com/feed"
+     }
+    },
+    {
+     "id": "stateline",
+     "name": "Stateline",
+     "lang": "en",
+     "feeds": {
+      "top": "https://stateline.org/feed/",
+      "politics": "https://stateline.org/feed/"
+     }
+    }
+   ],
+   "regions": {
+    "AL": {
+     "name": "Alabama",
+     "outlets": [
+      {
+       "id": "alreflector",
+       "name": "Alabama Reflector",
+       "lang": "en",
+       "feeds": {
+        "top": "https://alabamareflector.com/feed/"
+       }
+      },
+      {
+       "id": "aldotcom",
+       "name": "AL.com",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.al.com/arc/outboundfeeds/rss/?outputType=xml"
+       }
+      }
+     ]
+    },
+    "AK": {
+     "name": "Alaska",
+     "outlets": [
+      {
+       "id": "akbeacon",
+       "name": "Alaska Beacon",
+       "lang": "en",
+       "feeds": {
+        "top": "https://alaskabeacon.com/feed/"
+       }
+      },
+      {
+       "id": "adn",
+       "name": "Anchorage Daily News",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.adn.com/arc/outboundfeeds/rss/?outputType=xml"
+       }
+      }
+     ]
+    },
+    "AZ": {
+     "name": "Arizona",
+     "outlets": [
+      {
+       "id": "azmirror",
+       "name": "Arizona Mirror",
+       "lang": "en",
+       "feeds": {
+        "top": "https://azmirror.com/feed/"
+       }
+      }
+     ]
+    },
+    "AR": {
+     "name": "Arkansas",
+     "outlets": [
+      {
+       "id": "aradvocate",
+       "name": "Arkansas Advocate",
+       "lang": "en",
+       "feeds": {
+        "top": "https://arkansasadvocate.com/feed/"
+       }
+      },
+      {
+       "id": "arktimes",
+       "name": "Arkansas Times",
+       "lang": "en",
+       "feeds": {
+        "top": "https://arktimes.com/feed/"
+       }
+      }
+     ]
+    },
+    "CA": {
+     "name": "California",
+     "outlets": [
+      {
+       "id": "calmatters",
+       "name": "CalMatters",
+       "lang": "en",
+       "feeds": {
+        "top": "https://calmatters.org/feed/"
+       }
+      },
+      {
+       "id": "kqed",
+       "name": "KQED News",
+       "lang": "en",
+       "feeds": {
+        "top": "https://ww2.kqed.org/news/feed/"
+       }
+      },
+      {
+       "id": "laist",
+       "name": "LAist",
+       "lang": "en",
+       "feeds": {
+        "top": "https://laist.com/index.atom"
+       }
+      },
+      {
+       "id": "sfgate",
+       "name": "SFGATE",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.sfgate.com/bayarea/feed/Bay-Area-News-429.php"
+       }
+      }
+     ]
+    },
+    "CO": {
+     "name": "Colorado",
+     "outlets": [
+      {
+       "id": "conewsline",
+       "name": "Colorado Newsline",
+       "lang": "en",
+       "feeds": {
+        "top": "https://coloradonewsline.com/feed/"
+       }
+      },
+      {
+       "id": "coloradosun",
+       "name": "The Colorado Sun",
+       "lang": "en",
+       "feeds": {
+        "top": "https://coloradosun.com/feed/"
+       }
+      }
+     ]
+    },
+    "CT": {
+     "name": "Connecticut",
+     "outlets": [
+      {
+       "id": "ctmirror",
+       "name": "CT Mirror",
+       "lang": "en",
+       "feeds": {
+        "top": "https://ctmirror.org/feed/"
+       }
+      },
+      {
+       "id": "ctnewsjunkie",
+       "name": "CT News Junkie",
+       "lang": "en",
+       "feeds": {
+        "top": "https://ctnewsjunkie.com/feed/"
+       }
+      }
+     ]
+    },
+    "DE": {
+     "name": "Delaware",
+     "outlets": [
+      {
+       "id": "spotlightde",
+       "name": "Spotlight Delaware",
+       "lang": "en",
+       "feeds": {
+        "top": "https://spotlightdelaware.org/feed/"
+       }
+      }
+     ]
+    },
+    "DC": {
+     "name": "District of Columbia",
+     "outlets": [
+      {
+       "id": "wtop",
+       "name": "WTOP",
+       "lang": "en",
+       "feeds": {
+        "top": "https://wtop.com/feed/"
+       }
+      },
+      {
+       "id": "dcitypaper",
+       "name": "Washington City Paper",
+       "lang": "en",
+       "feeds": {
+        "top": "https://washingtoncitypaper.com/feed/"
+       }
+      }
+     ]
+    },
+    "FL": {
+     "name": "Florida",
+     "outlets": [
+      {
+       "id": "flphoenix",
+       "name": "Florida Phoenix",
+       "lang": "en",
+       "feeds": {
+        "top": "https://floridaphoenix.com/feed/"
+       }
+      }
+     ]
+    },
+    "GA": {
+     "name": "Georgia",
+     "outlets": [
+      {
+       "id": "garecorder",
+       "name": "Georgia Recorder",
+       "lang": "en",
+       "feeds": {
+        "top": "https://georgiarecorder.com/feed/"
+       }
+      }
+     ]
+    },
+    "HI": {
+     "name": "Hawaii",
+     "outlets": [
+      {
+       "id": "civilbeat",
+       "name": "Honolulu Civil Beat",
+       "lang": "en",
+       "feeds": {
+        "top": "https://civilbeat.org/feed/"
+       }
+      },
+      {
+       "id": "hawaiinewsnow",
+       "name": "Hawaii News Now",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.hawaiinewsnow.com/arc/outboundfeeds/rss/?outputType=xml"
+       }
+      }
+     ]
+    },
+    "ID": {
+     "name": "Idaho",
+     "outlets": [
+      {
+       "id": "idcapsun",
+       "name": "Idaho Capital Sun",
+       "lang": "en",
+       "feeds": {
+        "top": "https://idahocapitalsun.com/feed/"
+       }
+      }
+     ]
+    },
+    "IL": {
+     "name": "Illinois",
+     "outlets": [
+      {
+       "id": "capitolnewsil",
+       "name": "Capitol News Illinois",
+       "lang": "en",
+       "feeds": {
+        "top": "https://capitolnewsillinois.com/feed/"
+       }
+      },
+      {
+       "id": "blockclub",
+       "name": "Block Club Chicago",
+       "lang": "en",
+       "feeds": {
+        "top": "https://blockclubchicago.org/feed/"
+       }
+      },
+      {
+       "id": "suntimes",
+       "name": "Chicago Sun-Times",
+       "lang": "en",
+       "feeds": {
+        "top": "https://chicago.suntimes.com/rss/index.xml"
+       }
+      },
+      {
+       "id": "wbez",
+       "name": "WBEZ Chicago",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.wbez.org/rss/index.xml"
+       }
+      }
+     ]
+    },
+    "IN": {
+     "name": "Indiana",
+     "outlets": [
+      {
+       "id": "incapchron",
+       "name": "Indiana Capital Chronicle",
+       "lang": "en",
+       "feeds": {
+        "top": "https://indianacapitalchronicle.com/feed/"
+       }
+      },
+      {
+       "id": "mirrorindy",
+       "name": "Mirror Indy",
+       "lang": "en",
+       "feeds": {
+        "top": "https://mirrorindy.org/feed/"
+       }
+      }
+     ]
+    },
+    "IA": {
+     "name": "Iowa",
+     "outlets": [
+      {
+       "id": "iacapdispatch",
+       "name": "Iowa Capital Dispatch",
+       "lang": "en",
+       "feeds": {
+        "top": "https://iowacapitaldispatch.com/feed/"
+       }
+      },
+      {
+       "id": "bleedingheartland",
+       "name": "Bleeding Heartland",
+       "lang": "en",
+       "feeds": {
+        "top": "https://bleedingheartland.com/feed/"
+       }
+      }
+     ]
+    },
+    "KS": {
+     "name": "Kansas",
+     "outlets": [
+      {
+       "id": "ksreflector",
+       "name": "Kansas Reflector",
+       "lang": "en",
+       "feeds": {
+        "top": "https://kansasreflector.com/feed/"
+       }
+      }
+     ]
+    },
+    "KY": {
+     "name": "Kentucky",
+     "outlets": [
+      {
+       "id": "kylantern",
+       "name": "Kentucky Lantern",
+       "lang": "en",
+       "feeds": {
+        "top": "https://kentuckylantern.com/feed/"
+       }
+      },
+      {
+       "id": "lpm",
+       "name": "Louisville Public Media",
+       "lang": "en",
+       "feeds": {
+        "top": "https://lpm.org/feed/"
+       }
+      }
+     ]
+    },
+    "LA": {
+     "name": "Louisiana",
+     "outlets": [
+      {
+       "id": "lailluminator",
+       "name": "Louisiana Illuminator",
+       "lang": "en",
+       "feeds": {
+        "top": "https://lailluminator.com/feed/"
+       }
+      },
+      {
+       "id": "thelens",
+       "name": "The Lens",
+       "lang": "en",
+       "feeds": {
+        "top": "https://thelensnola.org/feed/"
+       }
+      },
+      {
+       "id": "veritenews",
+       "name": "Verite News",
+       "lang": "en",
+       "feeds": {
+        "top": "https://veritenews.org/feed/"
+       }
+      }
+     ]
+    },
+    "ME": {
+     "name": "Maine",
+     "outlets": [
+      {
+       "id": "memorningstar",
+       "name": "Maine Morning Star",
+       "lang": "en",
+       "feeds": {
+        "top": "https://mainemorningstar.com/feed/"
+       }
+      },
+      {
+       "id": "bangordailynews",
+       "name": "Bangor Daily News",
+       "lang": "en",
+       "feeds": {
+        "top": "https://bangordailynews.com/feed/"
+       }
+      }
+     ]
+    },
+    "MD": {
+     "name": "Maryland",
+     "outlets": [
+      {
+       "id": "mdmatters",
+       "name": "Maryland Matters",
+       "lang": "en",
+       "feeds": {
+        "top": "https://marylandmatters.org/feed/"
+       }
+      },
+      {
+       "id": "baltimorebanner",
+       "name": "The Baltimore Banner",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.thebanner.com/arc/outboundfeeds/public-feed-rss/"
+       }
+      }
+     ]
+    },
+    "MA": {
+     "name": "Massachusetts",
+     "outlets": [
+      {
+       "id": "masslive",
+       "name": "MassLive",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.masslive.com/arc/outboundfeeds/rss/?outputType=xml"
+       }
+      },
+      {
+       "id": "wbur",
+       "name": "WBUR",
+       "lang": "en",
+       "feeds": {
+        "top": "https://rss.wbur.org/wbur/rss"
+       }
+      },
+      {
+       "id": "commonwealthbeacon",
+       "name": "CommonWealth Beacon",
+       "lang": "en",
+       "feeds": {
+        "top": "https://commonwealthbeacon.org/feed/"
+       }
+      }
+     ]
+    },
+    "MI": {
+     "name": "Michigan",
+     "outlets": [
+      {
+       "id": "miadvance",
+       "name": "Michigan Advance",
+       "lang": "en",
+       "feeds": {
+        "top": "https://michiganadvance.com/feed/"
+       }
+      },
+      {
+       "id": "mlive",
+       "name": "MLive",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.mlive.com/arc/outboundfeeds/rss/?outputType=xml"
+       }
+      },
+      {
+       "id": "bridgemi",
+       "name": "Bridge Michigan",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.bridgemi.com/rss"
+       }
+      }
+     ]
+    },
+    "MN": {
+     "name": "Minnesota",
+     "outlets": [
+      {
+       "id": "mnreformer",
+       "name": "Minnesota Reformer",
+       "lang": "en",
+       "feeds": {
+        "top": "https://minnesotareformer.com/feed/"
+       }
+      },
+      {
+       "id": "mprnews",
+       "name": "MPR News",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.mprnews.org/feed/homepage"
+       }
+      },
+      {
+       "id": "sahanjournal",
+       "name": "Sahan Journal",
+       "lang": "en",
+       "feeds": {
+        "top": "https://sahanjournal.com/feed/"
+       }
+      }
+     ]
+    },
+    "MS": {
+     "name": "Mississippi",
+     "outlets": [
+      {
+       "id": "mstoday",
+       "name": "Mississippi Today",
+       "lang": "en",
+       "feeds": {
+        "top": "https://mississippitoday.org/feed/"
+       }
+      },
+      {
+       "id": "mississippifreepress",
+       "name": "Mississippi Free Press",
+       "lang": "en",
+       "feeds": {
+        "top": "https://mississippifreepress.org/feed/"
+       }
+      }
+     ]
+    },
+    "MO": {
+     "name": "Missouri",
+     "outlets": [
+      {
+       "id": "moindependent",
+       "name": "Missouri Independent",
+       "lang": "en",
+       "feeds": {
+        "top": "https://missouriindependent.com/feed/"
+       }
+      }
+     ]
+    },
+    "MT": {
+     "name": "Montana",
+     "outlets": [
+      {
+       "id": "dailymontanan",
+       "name": "Daily Montanan",
+       "lang": "en",
+       "feeds": {
+        "top": "https://dailymontanan.com/feed/"
+       }
+      }
+     ]
+    },
+    "NE": {
+     "name": "Nebraska",
+     "outlets": [
+      {
+       "id": "neexaminer",
+       "name": "Nebraska Examiner",
+       "lang": "en",
+       "feeds": {
+        "top": "https://nebraskaexaminer.com/feed/"
+       }
+      }
+     ]
+    },
+    "NV": {
+     "name": "Nevada",
+     "outlets": [
+      {
+       "id": "nvcurrent",
+       "name": "Nevada Current",
+       "lang": "en",
+       "feeds": {
+        "top": "https://nevadacurrent.com/feed/"
+       }
+      },
+      {
+       "id": "nvindependent",
+       "name": "The Nevada Independent",
+       "lang": "en",
+       "feeds": {
+        "top": "https://thenevadaindependent.com/feed/"
+       }
+      }
+     ]
+    },
+    "NH": {
+     "name": "New Hampshire",
+     "outlets": [
+      {
+       "id": "nhbulletin",
+       "name": "New Hampshire Bulletin",
+       "lang": "en",
+       "feeds": {
+        "top": "https://newhampshirebulletin.com/feed/"
+       }
+      },
+      {
+       "id": "indepthnh",
+       "name": "InDepthNH",
+       "lang": "en",
+       "feeds": {
+        "top": "https://indepthnh.org/feed/"
+       }
+      }
+     ]
+    },
+    "NJ": {
+     "name": "New Jersey",
+     "outlets": [
+      {
+       "id": "njmonitor",
+       "name": "New Jersey Monitor",
+       "lang": "en",
+       "feeds": {
+        "top": "https://newjerseymonitor.com/feed/"
+       }
+      },
+      {
+       "id": "njcom",
+       "name": "NJ.com",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.nj.com/arc/outboundfeeds/rss/?outputType=xml"
+       }
+      },
+      {
+       "id": "njspotlight",
+       "name": "NJ Spotlight News",
+       "lang": "en",
+       "feeds": {
+        "top": "https://njspotlightnews.org/feed/"
+       }
+      }
+     ]
+    },
+    "NM": {
+     "name": "New Mexico",
+     "outlets": [
+      {
+       "id": "sourcenm",
+       "name": "Source NM",
+       "lang": "en",
+       "feeds": {
+        "top": "https://sourcenm.com/feed/"
+       }
+      },
+      {
+       "id": "nmindepth",
+       "name": "Searchlight New Mexico",
+       "lang": "en",
+       "feeds": {
+        "top": "https://searchlightnm.org/feed/"
+       }
+      }
+     ]
+    },
+    "NY": {
+     "name": "New York",
+     "outlets": [
+      {
+       "id": "thecity",
+       "name": "THE CITY",
+       "lang": "en",
+       "feeds": {
+        "top": "https://thecity.nyc/feed/"
+       }
+      },
+      {
+       "id": "gothamist",
+       "name": "Gothamist",
+       "lang": "en",
+       "feeds": {
+        "top": "https://gothamist.com/feed"
+       }
+      },
+      {
+       "id": "syracuse",
+       "name": "Syracuse.com",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.syracuse.com/arc/outboundfeeds/rss/?outputType=xml"
+       }
+      },
+      {
+       "id": "nysfocus",
+       "name": "New York Focus",
+       "lang": "en",
+       "feeds": {
+        "top": "https://nysfocus.com/feed/"
+       }
+      }
+     ]
+    },
+    "NC": {
+     "name": "North Carolina",
+     "outlets": [
+      {
+       "id": "ncnewsline",
+       "name": "NC Newsline",
+       "lang": "en",
+       "feeds": {
+        "top": "https://ncnewsline.com/feed/"
+       }
+      },
+      {
+       "id": "assemblync",
+       "name": "The Assembly",
+       "lang": "en",
+       "feeds": {
+        "top": "https://theassemblync.com/feed/"
+       }
+      }
+     ]
+    },
+    "ND": {
+     "name": "North Dakota",
+     "outlets": [
+      {
+       "id": "ndmonitor",
+       "name": "North Dakota Monitor",
+       "lang": "en",
+       "feeds": {
+        "top": "https://northdakotamonitor.com/feed/"
+       }
+      },
+      {
+       "id": "inforum",
+       "name": "InForum",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.inforum.com/index.rss"
+       }
+      }
+     ]
+    },
+    "OH": {
+     "name": "Ohio",
+     "outlets": [
+      {
+       "id": "ohcapjournal",
+       "name": "Ohio Capital Journal",
+       "lang": "en",
+       "feeds": {
+        "top": "https://ohiocapitaljournal.com/feed/"
+       }
+      },
+      {
+       "id": "clevelandcom",
+       "name": "Cleveland.com",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.cleveland.com/arc/outboundfeeds/rss/?outputType=xml"
+       }
+      },
+      {
+       "id": "signalcleveland",
+       "name": "Signal Cleveland",
+       "lang": "en",
+       "feeds": {
+        "top": "https://signalcleveland.org/feed/"
+       }
+      }
+     ]
+    },
+    "OK": {
+     "name": "Oklahoma",
+     "outlets": [
+      {
+       "id": "okvoice",
+       "name": "Oklahoma Voice",
+       "lang": "en",
+       "feeds": {
+        "top": "https://oklahomavoice.com/feed/"
+       }
+      },
+      {
+       "id": "oklahomawatch",
+       "name": "Oklahoma Watch",
+       "lang": "en",
+       "feeds": {
+        "top": "https://oklahomawatch.org/feed/"
+       }
+      }
+     ]
+    },
+    "OR": {
+     "name": "Oregon",
+     "outlets": [
+      {
+       "id": "orcapchron",
+       "name": "Oregon Capital Chronicle",
+       "lang": "en",
+       "feeds": {
+        "top": "https://oregoncapitalchronicle.com/feed/"
+       }
+      },
+      {
+       "id": "oregonlive",
+       "name": "OregonLive",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.oregonlive.com/arc/outboundfeeds/rss/?outputType=xml"
+       }
+      },
+      {
+       "id": "opb",
+       "name": "OPB",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.opb.org/arc/outboundfeeds/rss/?outputType=xml"
+       }
+      }
+     ]
+    },
+    "PA": {
+     "name": "Pennsylvania",
+     "outlets": [
+      {
+       "id": "pacapstar",
+       "name": "Pennsylvania Capital-Star",
+       "lang": "en",
+       "feeds": {
+        "top": "https://penncapital-star.com/feed/"
+       }
+      },
+      {
+       "id": "pennlive",
+       "name": "PennLive",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.pennlive.com/arc/outboundfeeds/rss/?outputType=xml"
+       }
+      }
+     ]
+    },
+    "RI": {
+     "name": "Rhode Island",
+     "outlets": [
+      {
+       "id": "ricurrent",
+       "name": "Rhode Island Current",
+       "lang": "en",
+       "feeds": {
+        "top": "https://rhodeislandcurrent.com/feed/"
+       }
+      }
+     ]
+    },
+    "SC": {
+     "name": "South Carolina",
+     "outlets": [
+      {
+       "id": "scdailygazette",
+       "name": "SC Daily Gazette",
+       "lang": "en",
+       "feeds": {
+        "top": "https://scdailygazette.com/feed/"
+       }
+      }
+     ]
+    },
+    "SD": {
+     "name": "South Dakota",
+     "outlets": [
+      {
+       "id": "sdsearchlight",
+       "name": "South Dakota Searchlight",
+       "lang": "en",
+       "feeds": {
+        "top": "https://southdakotasearchlight.com/feed/"
+       }
+      },
+      {
+       "id": "sdnewswatch",
+       "name": "South Dakota News Watch",
+       "lang": "en",
+       "feeds": {
+        "top": "https://sdnewswatch.org/feed/"
+       }
+      }
+     ]
+    },
+    "TN": {
+     "name": "Tennessee",
+     "outlets": [
+      {
+       "id": "tnlookout",
+       "name": "Tennessee Lookout",
+       "lang": "en",
+       "feeds": {
+        "top": "https://tennesseelookout.com/feed/"
+       }
+      },
+      {
+       "id": "tennessean-banner",
+       "name": "Nashville Banner",
+       "lang": "en",
+       "feeds": {
+        "top": "https://nashvillebanner.com/feed/"
+       }
+      },
+      {
+       "id": "wpln",
+       "name": "WPLN",
+       "lang": "en",
+       "feeds": {
+        "top": "https://wpln.org/feed/"
+       }
+      }
+     ]
+    },
+    "TX": {
+     "name": "Texas",
+     "outlets": [
+      {
+       "id": "texastribune",
+       "name": "The Texas Tribune",
+       "lang": "en",
+       "feeds": {
+        "top": "https://feeds.texastribune.org/feeds/main/"
+       }
+      },
+      {
+       "id": "houstonpublicmedia",
+       "name": "Houston Public Media",
+       "lang": "en",
+       "feeds": {
+        "top": "https://houstonpublicmedia.org/feed/"
+       }
+      },
+      {
+       "id": "texasobserver",
+       "name": "Texas Observer",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.texasobserver.org/feed/"
+       }
+      }
+     ]
+    },
+    "UT": {
+     "name": "Utah",
+     "outlets": [
+      {
+       "id": "utahnewsdispatch",
+       "name": "Utah News Dispatch",
+       "lang": "en",
+       "feeds": {
+        "top": "https://utahnewsdispatch.com/feed/"
+       }
+      },
+      {
+       "id": "deseret",
+       "name": "Deseret News",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.deseret.com/arc/outboundfeeds/rss/?outputType=xml"
+       }
+      },
+      {
+       "id": "kuer",
+       "name": "KUER",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.kuer.org/news.rss"
+       }
+      }
+     ]
+    },
+    "VT": {
+     "name": "Vermont",
+     "outlets": [
+      {
+       "id": "vtdigger",
+       "name": "VTDigger",
+       "lang": "en",
+       "feeds": {
+        "top": "https://vtdigger.org/feed/"
+       }
+      },
+      {
+       "id": "sevendays",
+       "name": "Seven Days",
+       "lang": "en",
+       "feeds": {
+        "top": "https://sevendaysvt.com/feed/"
+       }
+      }
+     ]
+    },
+    "VA": {
+     "name": "Virginia",
+     "outlets": [
+      {
+       "id": "vamercury",
+       "name": "Virginia Mercury",
+       "lang": "en",
+       "feeds": {
+        "top": "https://virginiamercury.com/feed/"
+       }
+      },
+      {
+       "id": "cardinalnews",
+       "name": "Cardinal News",
+       "lang": "en",
+       "feeds": {
+        "top": "https://cardinalnews.org/feed/"
+       }
+      },
+      {
+       "id": "vpm",
+       "name": "VPM News",
+       "lang": "en",
+       "feeds": {
+        "top": "https://vpm.org/feed/"
+       }
+      }
+     ]
+    },
+    "WA": {
+     "name": "Washington",
+     "outlets": [
+      {
+       "id": "wastandard",
+       "name": "Washington State Standard",
+       "lang": "en",
+       "feeds": {
+        "top": "https://washingtonstatestandard.com/feed/"
+       }
+      },
+      {
+       "id": "seattletimes",
+       "name": "The Seattle Times",
+       "lang": "en",
+       "feeds": {
+        "top": "https://seattletimes.com/feed/"
+       }
+      }
+     ]
+    },
+    "WV": {
+     "name": "West Virginia",
+     "outlets": [
+      {
+       "id": "wvwatch",
+       "name": "West Virginia Watch",
+       "lang": "en",
+       "feeds": {
+        "top": "https://westvirginiawatch.com/feed/"
+       }
+      },
+      {
+       "id": "mountainstatespotlight",
+       "name": "Mountain State Spotlight",
+       "lang": "en",
+       "feeds": {
+        "top": "https://mountainstatespotlight.org/feed/"
+       }
+      }
+     ]
+    },
+    "WI": {
+     "name": "Wisconsin",
+     "outlets": [
+      {
+       "id": "wiexaminer",
+       "name": "Wisconsin Examiner",
+       "lang": "en",
+       "feeds": {
+        "top": "https://wisconsinexaminer.com/feed/"
+       }
+      },
+      {
+       "id": "wpr",
+       "name": "WPR",
+       "lang": "en",
+       "feeds": {
+        "top": "https://wpr.org/feed/"
+       }
+      },
+      {
+       "id": "wisconsinwatch",
+       "name": "Wisconsin Watch",
+       "lang": "en",
+       "feeds": {
+        "top": "https://wisconsinwatch.org/feed/"
+       }
+      }
+     ]
+    },
+    "WY": {
+     "name": "Wyoming",
+     "outlets": [
+      {
+       "id": "wyofile",
+       "name": "WyoFile",
+       "lang": "en",
+       "feeds": {
+        "top": "https://wyofile.com/feed/"
+       }
+      }
+     ]
+    }
+   }
+  },
+  "GB": {
+   "name": "United Kingdom",
+   "lang": "en",
+   "googleNews": {
+    "hl": "en-GB",
+    "gl": "GB",
+    "ceid": "GB:en"
+   },
+   "outlets": [
+    {
+     "id": "bbc",
+     "name": "BBC News",
+     "lang": "en",
+     "feeds": {
+      "top": "https://feeds.bbci.co.uk/news/rss.xml",
+      "world": "https://feeds.bbci.co.uk/news/world/rss.xml",
+      "national": "https://feeds.bbci.co.uk/news/uk/rss.xml",
+      "politics": "https://feeds.bbci.co.uk/news/politics/rss.xml",
+      "economy": "https://feeds.bbci.co.uk/news/business/rss.xml",
+      "tech": "https://feeds.bbci.co.uk/news/technology/rss.xml",
+      "science": "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml",
+      "health": "https://feeds.bbci.co.uk/news/health/rss.xml",
+      "climate": "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml",
+      "sports": "https://feeds.bbci.co.uk/sport/rss.xml",
+      "entertainment": "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml"
+     }
+    },
+    {
+     "id": "guardian",
+     "name": "The Guardian",
+     "lang": "en",
+     "feeds": {
+      "top": "https://www.theguardian.com/uk/rss",
+      "world": "https://www.theguardian.com/world/rss",
+      "national": "https://www.theguardian.com/uk-news/rss",
+      "politics": "https://www.theguardian.com/politics/rss",
+      "economy": "https://www.theguardian.com/uk/business/rss",
+      "tech": "https://www.theguardian.com/uk/technology/rss",
+      "science": "https://www.theguardian.com/science/rss",
+      "health": "https://www.theguardian.com/society/health/rss",
+      "climate": "https://www.theguardian.com/environment/climate-crisis/rss",
+      "sports": "https://www.theguardian.com/uk/sport/rss",
+      "entertainment": "https://www.theguardian.com/uk/culture/rss",
+      "gaming": "https://www.theguardian.com/games/rss"
+     }
+    },
+    {
+     "id": "skynews",
+     "name": "Sky News",
+     "lang": "en",
+     "feeds": {
+      "top": "https://feeds.skynews.com/feeds/rss/home.xml",
+      "world": "https://feeds.skynews.com/feeds/rss/world.xml",
+      "national": "https://feeds.skynews.com/feeds/rss/uk.xml",
+      "politics": "https://feeds.skynews.com/feeds/rss/politics.xml",
+      "economy": "https://feeds.skynews.com/feeds/rss/business.xml",
+      "tech": "https://feeds.skynews.com/feeds/rss/technology.xml",
+      "science": "https://feeds.skynews.com/feeds/rss/strange.xml",
+      "entertainment": "https://feeds.skynews.com/feeds/rss/entertainment.xml"
+     }
+    },
+    {
+     "id": "independent",
+     "name": "The Independent",
+     "lang": "en",
+     "feeds": {
+      "top": "https://www.independent.co.uk/rss",
+      "world": "https://www.independent.co.uk/news/world/rss",
+      "national": "https://www.independent.co.uk/news/uk/rss",
+      "politics": "https://www.independent.co.uk/news/uk/politics/rss",
+      "economy": "https://www.independent.co.uk/news/business/rss",
+      "tech": "https://www.independent.co.uk/tech/rss",
+      "health": "https://www.independent.co.uk/news/health/rss",
+      "climate": "https://www.independent.co.uk/climate-change/rss",
+      "sports": "https://www.independent.co.uk/sport/rss",
+      "entertainment": "https://www.independent.co.uk/arts-entertainment/rss"
+     }
+    },
+    {
+     "id": "channel4news",
+     "name": "Channel 4 News",
+     "lang": "en",
+     "feeds": {
+      "top": "https://www.channel4.com/news/feed"
+     }
+    },
+    {
+     "id": "eveningstandard",
+     "name": "Evening Standard",
+     "lang": "en",
+     "feeds": {
+      "top": "https://www.standard.co.uk/rss"
+     }
+    },
+    {
+     "id": "metro",
+     "name": "Metro",
+     "lang": "en",
+     "feeds": {
+      "top": "https://metro.co.uk/feed/"
+     }
+    },
+    {
+     "id": "bbcsport",
+     "name": "BBC Sport",
+     "lang": "en",
+     "feeds": {
+      "top": "https://feeds.bbci.co.uk/sport/rss.xml",
+      "sports": "https://feeds.bbci.co.uk/sport/rss.xml"
+     }
+    },
+    {
+     "id": "eurogamer",
+     "name": "Eurogamer",
+     "lang": "en",
+     "feeds": {
+      "top": "https://www.eurogamer.net/feed",
+      "gaming": "https://www.eurogamer.net/feed"
+     }
+    },
+    {
+     "id": "rps",
+     "name": "Rock Paper Shotgun",
+     "lang": "en",
+     "feeds": {
+      "top": "https://www.rockpapershotgun.com/feed",
+      "gaming": "https://www.rockpapershotgun.com/feed"
+     }
+    },
+    {
+     "id": "newscientist",
+     "name": "New Scientist",
+     "lang": "en",
+     "feeds": {
+      "top": "https://www.newscientist.com/feed/home/",
+      "science": "https://www.newscientist.com/feed/home/"
+     }
+    }
+   ],
+   "regions": {
+    "ENG": {
+     "name": "England",
+     "outlets": [
+      {
+       "id": "bbc-england",
+       "name": "BBC News England",
+       "lang": "en",
+       "feeds": {
+        "top": "https://feeds.bbci.co.uk/news/england/rss.xml"
+       }
+      },
+      {
+       "id": "bbc-london",
+       "name": "BBC News London",
+       "lang": "en",
+       "feeds": {
+        "top": "https://feeds.bbci.co.uk/news/england/london/rss.xml"
+       }
+      }
+     ]
+    },
+    "SCT": {
+     "name": "Scotland",
+     "outlets": [
+      {
+       "id": "bbc-scotland",
+       "name": "BBC News Scotland",
+       "lang": "en",
+       "feeds": {
+        "top": "https://feeds.bbci.co.uk/news/scotland/rss.xml"
+       }
+      },
+      {
+       "id": "stvnews",
+       "name": "STV News",
+       "lang": "en",
+       "feeds": {
+        "top": "https://news.stv.tv/feed"
+       }
+      }
+     ]
+    },
+    "WLS": {
+     "name": "Wales",
+     "outlets": [
+      {
+       "id": "bbc-wales",
+       "name": "BBC News Wales",
+       "lang": "en",
+       "feeds": {
+        "top": "https://feeds.bbci.co.uk/news/wales/rss.xml"
+       }
+      },
+      {
+       "id": "nation-cymru",
+       "name": "Nation.Cymru",
+       "lang": "en",
+       "feeds": {
+        "top": "https://nation.cymru/feed/"
+       }
+      },
+      {
+       "id": "bbc-cymrufyw",
+       "name": "BBC Cymru Fyw",
+       "lang": "cy",
+       "feeds": {
+        "top": "https://feeds.bbci.co.uk/cymrufyw/rss.xml"
+       }
+      }
+     ]
+    },
+    "NIR": {
+     "name": "Northern Ireland",
+     "outlets": [
+      {
+       "id": "bbc-ni",
+       "name": "BBC News Northern Ireland",
+       "lang": "en",
+       "feeds": {
+        "top": "https://feeds.bbci.co.uk/news/northern_ireland/rss.xml"
+       }
+      },
+      {
+       "id": "irishnews",
+       "name": "The Irish News",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.irishnews.com/arc/outboundfeeds/rss/?outputType=xml"
+       }
+      },
+      {
+       "id": "newsletter-ni",
+       "name": "News Letter",
+       "lang": "en",
+       "feeds": {
+        "top": "https://www.newsletter.co.uk/rss"
+       }
+      }
+     ]
+    }
+   }
+  },
+  "FR": {
+   "name": "France",
+   "lang": "fr",
+   "googleNews": {
+    "hl": "fr",
+    "gl": "FR",
+    "ceid": "FR:fr"
+   },
+   "outlets": [
+    {
+     "id": "franceinfo",
+     "name": "franceinfo",
+     "lang": "fr",
+     "feeds": {
+      "top": "https://www.francetvinfo.fr/titres.rss",
+      "world": "https://www.francetvinfo.fr/monde.rss",
+      "national": "https://www.francetvinfo.fr/france.rss",
+      "politics": "https://www.francetvinfo.fr/politique.rss",
+      "economy": "https://www.francetvinfo.fr/economie.rss",
+      "tech": "https://www.francetvinfo.fr/internet.rss",
+      "science": "https://www.francetvinfo.fr/sciences.rss",
+      "health": "https://www.francetvinfo.fr/sante.rss",
+      "sports": "https://www.francetvinfo.fr/sports.rss",
+      "entertainment": "https://www.francetvinfo.fr/culture.rss"
+     }
+    },
+    {
+     "id": "lemonde",
+     "name": "Le Monde",
+     "lang": "fr",
+     "feeds": {
+      "top": "https://www.lemonde.fr/rss/une.xml",
+      "world": "https://www.lemonde.fr/international/rss_full.xml",
+      "national": "https://www.lemonde.fr/societe/rss_full.xml",
+      "politics": "https://www.lemonde.fr/politique/rss_full.xml",
+      "economy": "https://www.lemonde.fr/economie/rss_full.xml",
+      "tech": "https://www.lemonde.fr/pixels/rss_full.xml",
+      "science": "https://www.lemonde.fr/sciences/rss_full.xml",
+      "health": "https://www.lemonde.fr/sante/rss_full.xml",
+      "climate": "https://www.lemonde.fr/planete/rss_full.xml",
+      "sports": "https://www.lemonde.fr/sport/rss_full.xml",
+      "entertainment": "https://www.lemonde.fr/culture/rss_full.xml",
+      "gaming": "https://www.lemonde.fr/jeux-video/rss_full.xml"
+     }
+    },
+    {
+     "id": "lefigaro",
+     "name": "Le Figaro",
+     "lang": "fr",
+     "feeds": {
+      "top": "https://www.lefigaro.fr/rss/figaro_actualites.xml",
+      "world": "https://www.lefigaro.fr/rss/figaro_international.xml",
+      "national": "https://www.lefigaro.fr/rss/figaro_actualite-france.xml",
+      "politics": "https://www.lefigaro.fr/rss/figaro_politique.xml",
+      "economy": "https://www.lefigaro.fr/rss/figaro_economie.xml",
+      "science": "https://www.lefigaro.fr/rss/figaro_sciences.xml",
+      "health": "https://www.lefigaro.fr/rss/figaro_sante.xml",
+      "sports": "https://www.lefigaro.fr/rss/figaro_sport.xml",
+      "entertainment": "https://www.lefigaro.fr/rss/figaro_culture.xml"
+     }
+    },
+    {
+     "id": "france24",
+     "name": "France 24",
+     "lang": "fr",
+     "feeds": {
+      "top": "https://www.france24.com/fr/rss",
+      "world": "https://www.france24.com/fr/monde/rss",
+      "national": "https://www.france24.com/fr/france/rss",
+      "economy": "https://www.france24.com/fr/%C3%A9co-tech/rss",
+      "entertainment": "https://www.france24.com/fr/culture/rss"
+     }
+    },
+    {
+     "id": "rfi",
+     "name": "RFI",
+     "lang": "fr",
+     "feeds": {
+      "top": "https://www.rfi.fr/fr/rss",
+      "world": "https://www.rfi.fr/fr/monde/rss",
+      "national": "https://www.rfi.fr/fr/france/rss",
+      "science": "https://www.rfi.fr/fr/science/rss",
+      "sports": "https://www.rfi.fr/fr/sports/rss"
+     }
+    },
+    {
+     "id": "liberation",
+     "name": "Libération",
+     "lang": "fr",
+     "feeds": {
+      "top": "https://www.liberation.fr/arc/outboundfeeds/rss/?outputType=xml",
+      "world": "https://www.liberation.fr/arc/outboundfeeds/rss/category/international/?outputType=xml",
+      "politics": "https://www.liberation.fr/arc/outboundfeeds/rss/category/politique/?outputType=xml",
+      "economy": "https://www.liberation.fr/arc/outboundfeeds/rss/category/economie/?outputType=xml",
+      "climate": "https://www.liberation.fr/arc/outboundfeeds/rss/category/environnement/?outputType=xml",
+      "entertainment": "https://www.liberation.fr/arc/outboundfeeds/rss/category/culture/?outputType=xml"
+     }
+    },
+    {
+     "id": "20minutes-fr",
+     "name": "20 Minutes",
+     "lang": "fr",
+     "feeds": {
+      "top": "https://www.20minutes.fr/feeds/rss-une.xml",
+      "world": "https://www.20minutes.fr/feeds/rss-monde.xml",
+      "politics": "https://www.20minutes.fr/feeds/rss-politique.xml",
+      "economy": "https://www.20minutes.fr/feeds/rss-economie.xml",
+      "tech": "https://www.20minutes.fr/feeds/rss-high-tech.xml",
+      "science": "https://www.20minutes.fr/feeds/rss-sciences.xml",
+      "health": "https://www.20minutes.fr/feeds/rss-sante.xml",
+      "climate": "https://www.20minutes.fr/feeds/rss-planete.xml",
+      "sports": "https://www.20minutes.fr/feeds/rss-sport.xml",
+      "entertainment": "https://www.20minutes.fr/feeds/rss-culture.xml"
+     }
+    },
+    {
+     "id": "bfmtv",
+     "name": "BFMTV",
+     "lang": "fr",
+     "feeds": {
+      "top": "https://www.bfmtv.com/rss/news-24-7/",
+      "world": "https://www.bfmtv.com/rss/international/",
+      "national": "https://www.bfmtv.com/rss/societe/",
+      "politics": "https://www.bfmtv.com/rss/politique/",
+      "economy": "https://www.bfmtv.com/rss/economie/",
+      "tech": "https://www.bfmtv.com/rss/tech/"
+     }
+    },
+    {
+     "id": "euronews-fr",
+     "name": "Euronews",
+     "lang": "fr",
+     "feeds": {
+      "top": "https://fr.euronews.com/rss",
+      "world": "https://fr.euronews.com/rss?level=theme&name=news"
+     }
+    },
+    {
+     "id": "lequipe",
+     "name": "L'Équipe",
+     "lang": "fr",
+     "feeds": {
+      "top": "https://dwh.lequipe.fr/api/edito/rss?path=/",
+      "sports": "https://dwh.lequipe.fr/api/edito/rss?path=/"
+     }
+    },
+    {
+     "id": "jeuxvideo",
+     "name": "Jeuxvideo.com",
+     "lang": "fr",
+     "feeds": {
+      "top": "https://www.jeuxvideo.com/rss/rss.xml",
+      "gaming": "https://www.jeuxvideo.com/rss/rss.xml"
+     }
+    },
+    {
+     "id": "numerama",
+     "name": "Numerama",
+     "lang": "fr",
+     "feeds": {
+      "top": "https://www.numerama.com/feed/",
+      "tech": "https://www.numerama.com/feed/"
+     }
+    },
+    {
+     "id": "allocine",
+     "name": "AlloCiné",
+     "lang": "fr",
+     "feeds": {
+      "top": "https://www.allocine.fr/rss/news.xml",
+      "entertainment": "https://www.allocine.fr/rss/news.xml"
+     }
+    }
+   ],
+   "regions": {
+    "IDF": {
+     "name": "Île-de-France",
+     "outlets": [
+      {
+       "id": "f3-idf",
+       "name": "France 3 Paris Île-de-France",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://france3-regions.franceinfo.fr/paris-ile-de-france/rss"
+       }
+      },
+      {
+       "id": "leparisien",
+       "name": "Le Parisien",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://feeds.leparisien.fr/leparisien/rss"
+       }
+      }
+     ]
+    },
+    "BRE": {
+     "name": "Bretagne",
+     "outlets": [
+      {
+       "id": "f3-bretagne",
+       "name": "France 3 Bretagne",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://france3-regions.franceinfo.fr/bretagne/rss"
+       }
+      },
+      {
+       "id": "ouestfrance",
+       "name": "Ouest-France",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://www.ouest-france.fr/rss/une"
+       }
+      }
+     ]
+    },
+    "OCC": {
+     "name": "Occitanie",
+     "outlets": [
+      {
+       "id": "f3-occitanie",
+       "name": "France 3 Occitanie",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://france3-regions.franceinfo.fr/occitanie/rss"
+       }
+      },
+      {
+       "id": "ladepeche",
+       "name": "La Dépêche du Midi",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://www.ladepeche.fr/rss.xml"
+       }
+      },
+      {
+       "id": "midilibre",
+       "name": "Midi Libre",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://www.midilibre.fr/rss.xml"
+       }
+      }
+     ]
+    },
+    "NAQ": {
+     "name": "Nouvelle-Aquitaine",
+     "outlets": [
+      {
+       "id": "f3-naq",
+       "name": "France 3 Nouvelle-Aquitaine",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://france3-regions.franceinfo.fr/nouvelle-aquitaine/rss"
+       }
+      },
+      {
+       "id": "sudouest",
+       "name": "Sud Ouest",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://www.sudouest.fr/rss.xml"
+       }
+      }
+     ]
+    },
+    "ARA": {
+     "name": "Auvergne-Rhône-Alpes",
+     "outlets": [
+      {
+       "id": "f3-ara",
+       "name": "France 3 Auvergne-Rhône-Alpes",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://france3-regions.franceinfo.fr/auvergne-rhone-alpes/rss"
+       }
+      },
+      {
+       "id": "leprogres",
+       "name": "Le Progrès",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://www.leprogres.fr/rss"
+       }
+      },
+      {
+       "id": "ledauphine",
+       "name": "Le Dauphiné libéré",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://www.ledauphine.com/rss"
+       }
+      }
+     ]
+    },
+    "PAC": {
+     "name": "Provence-Alpes-Côte d'Azur",
+     "outlets": [
+      {
+       "id": "f3-paca",
+       "name": "France 3 Provence-Alpes-Côte d'Azur",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://france3-regions.franceinfo.fr/provence-alpes-cote-d-azur/rss"
+       }
+      },
+      {
+       "id": "nicematin",
+       "name": "Nice-Matin",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://www.nicematin.com/rss"
+       }
+      }
+     ]
+    },
+    "HDF": {
+     "name": "Hauts-de-France",
+     "outlets": [
+      {
+       "id": "f3-hdf",
+       "name": "France 3 Hauts-de-France",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://france3-regions.franceinfo.fr/hauts-de-france/rss"
+       }
+      }
+     ]
+    },
+    "GES": {
+     "name": "Grand Est",
+     "outlets": [
+      {
+       "id": "f3-grandest",
+       "name": "France 3 Grand Est",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://france3-regions.franceinfo.fr/grand-est/rss"
+       }
+      },
+      {
+       "id": "dna",
+       "name": "Dernières Nouvelles d'Alsace",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://www.dna.fr/rss"
+       }
+      },
+      {
+       "id": "estrepublicain",
+       "name": "L'Est Républicain",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://www.estrepublicain.fr/rss"
+       }
+      }
+     ]
+    },
+    "NOR": {
+     "name": "Normandie",
+     "outlets": [
+      {
+       "id": "f3-normandie",
+       "name": "France 3 Normandie",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://france3-regions.franceinfo.fr/normandie/rss"
+       }
+      }
+     ]
+    },
+    "PDL": {
+     "name": "Pays de la Loire",
+     "outlets": [
+      {
+       "id": "f3-pdl",
+       "name": "France 3 Pays de la Loire",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://france3-regions.franceinfo.fr/pays-de-la-loire/rss"
+       }
+      }
+     ]
+    },
+    "BFC": {
+     "name": "Bourgogne-Franche-Comté",
+     "outlets": [
+      {
+       "id": "f3-bfc",
+       "name": "France 3 Bourgogne-Franche-Comté",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://france3-regions.franceinfo.fr/bourgogne-franche-comte/rss"
+       }
+      }
+     ]
+    },
+    "CVL": {
+     "name": "Centre-Val de Loire",
+     "outlets": [
+      {
+       "id": "f3-cvl",
+       "name": "France 3 Centre-Val de Loire",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://france3-regions.franceinfo.fr/centre-val-de-loire/rss"
+       }
+      }
+     ]
+    },
+    "COR": {
+     "name": "Corse",
+     "outlets": [
+      {
+       "id": "f3-corse",
+       "name": "France 3 Corse ViaStella",
+       "lang": "fr",
+       "feeds": {
+        "top": "https://france3-regions.franceinfo.fr/corse/rss"
+       }
+      }
+     ]
+    }
+   }
+  },
+  "ES": {
+   "name": "España",
+   "lang": "es",
+   "googleNews": {
+    "hl": "es",
+    "gl": "ES",
+    "ceid": "ES:es"
+   },
+   "outlets": [
+    {
+     "id": "elpais",
+     "name": "El País",
+     "lang": "es",
+     "feeds": {
+      "top": "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/portada",
+      "world": "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/internacional/portada",
+      "national": "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/espana/portada",
+      "politics": "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/espana/portada",
+      "economy": "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/economia/portada",
+      "tech": "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/tecnologia/portada",
+      "science": "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/ciencia/portada",
+      "health": "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/salud-y-bienestar/portada",
+      "climate": "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/clima-y-medio-ambiente/portada",
+      "sports": "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/deportes/portada",
+      "entertainment": "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/cultura/portada"
+     }
+    },
+    {
+     "id": "elmundo",
+     "name": "El Mundo",
+     "lang": "es",
+     "feeds": {
+      "top": "https://e00-elmundo.uecdn.es/elmundo/rss/portada.xml",
+      "world": "https://e00-elmundo.uecdn.es/elmundo/rss/internacional.xml",
+      "national": "https://e00-elmundo.uecdn.es/elmundo/rss/espana.xml",
+      "economy": "https://e00-elmundo.uecdn.es/elmundo/rss/economia.xml",
+      "entertainment": "https://e00-elmundo.uecdn.es/elmundo/rss/cultura.xml"
+     }
+    },
+    {
+     "id": "lavanguardia",
+     "name": "La Vanguardia",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.lavanguardia.com/rss/home.xml",
+      "world": "https://www.lavanguardia.com/rss/internacional.xml",
+      "politics": "https://www.lavanguardia.com/rss/politica.xml",
+      "economy": "https://www.lavanguardia.com/rss/economia.xml",
+      "tech": "https://www.lavanguardia.com/rss/tecnologia.xml",
+      "science": "https://www.lavanguardia.com/rss/ciencia.xml",
+      "climate": "https://www.lavanguardia.com/rss/natural.xml",
+      "sports": "https://www.lavanguardia.com/rss/deportes.xml",
+      "entertainment": "https://www.lavanguardia.com/rss/cultura.xml"
+     }
+    },
+    {
+     "id": "20minutos-es",
+     "name": "20minutos",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.20minutos.es/rss/",
+      "world": "https://www.20minutos.es/rss/internacional/",
+      "national": "https://www.20minutos.es/rss/nacional/",
+      "economy": "https://www.20minutos.es/rss/economia/",
+      "tech": "https://www.20minutos.es/rss/tecnologia/",
+      "science": "https://www.20minutos.es/rss/ciencia/",
+      "health": "https://www.20minutos.es/rss/salud/",
+      "sports": "https://www.20minutos.es/rss/deportes/",
+      "entertainment": "https://www.20minutos.es/rss/cultura/",
+      "gaming": "https://www.20minutos.es/rss/videojuegos/"
+     }
+    },
+    {
+     "id": "eldiario",
+     "name": "elDiario.es",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.eldiario.es/rss/",
+      "world": "https://www.eldiario.es/rss/internacional/",
+      "politics": "https://www.eldiario.es/rss/politica/",
+      "economy": "https://www.eldiario.es/rss/economia/",
+      "tech": "https://www.eldiario.es/rss/tecnologia/"
+     }
+    },
+    {
+     "id": "abc-es",
+     "name": "ABC",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.abc.es/rss/2.0/portada/",
+      "world": "https://www.abc.es/rss/2.0/internacional/",
+      "national": "https://www.abc.es/rss/2.0/espana/",
+      "economy": "https://www.abc.es/rss/2.0/economia/",
+      "tech": "https://www.abc.es/rss/2.0/tecnologia/",
+      "sports": "https://www.abc.es/rss/2.0/deportes/",
+      "entertainment": "https://www.abc.es/rss/2.0/cultura/"
+     }
+    },
+    {
+     "id": "europapress",
+     "name": "Europa Press",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.europapress.es/rss/rss.aspx",
+      "world": "https://www.europapress.es/rss/rss.aspx?ch=00069",
+      "national": "https://www.europapress.es/rss/rss.aspx?ch=00066",
+      "economy": "https://www.europapress.es/rss/rss.aspx?ch=00136",
+      "tech": "https://www.europapress.es/rss/rss.aspx?ch=00564",
+      "sports": "https://www.europapress.es/rss/rss.aspx?ch=00067",
+      "entertainment": "https://www.europapress.es/rss/rss.aspx?ch=00126"
+     }
+    },
+    {
+     "id": "euronews-es",
+     "name": "Euronews",
+     "lang": "es",
+     "feeds": {
+      "top": "https://es.euronews.com/rss"
+     }
+    },
+    {
+     "id": "marca",
+     "name": "Marca",
+     "lang": "es",
+     "feeds": {
+      "top": "https://e00-marca.uecdn.es/rss/portada.xml",
+      "sports": "https://e00-marca.uecdn.es/rss/portada.xml"
+     }
+    },
+    {
+     "id": "vandal",
+     "name": "Vandal",
+     "lang": "es",
+     "feeds": {
+      "top": "https://vandal.elespanol.com/xml.cgi",
+      "gaming": "https://vandal.elespanol.com/xml.cgi"
+     }
+    },
+    {
+     "id": "3djuegos",
+     "name": "3DJuegos",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.3djuegos.com/feedburner.xml",
+      "gaming": "https://www.3djuegos.com/feedburner.xml"
+     }
+    },
+    {
+     "id": "xataka",
+     "name": "Xataka",
+     "lang": "es",
+     "feeds": {
+      "top": "https://www.xataka.com/feedburner.xml",
+      "tech": "https://www.xataka.com/feedburner.xml"
+     }
+    }
+   ],
+   "regions": {
+    "CT": {
+     "name": "Cataluña",
+     "outlets": [
+      {
+       "id": "elperiodico",
+       "name": "El Periódico",
+       "lang": "es",
+       "feeds": {
+        "top": "https://www.elperiodico.com/es/rss/barcelona/rss.xml"
+       }
+      },
+      {
+       "id": "ccma",
+       "name": "3Cat Notícies",
+       "lang": "ca",
+       "feeds": {
+        "top": "https://api.3cat.cat/noticies?_format=rss&origen=frontal&frontal=n324-portada-noticia&version=2.0"
+       }
+      }
+     ]
+    },
+    "MD": {
+     "name": "Madrid",
+     "outlets": [
+      {
+       "id": "telemadrid",
+       "name": "Telemadrid",
+       "lang": "es",
+       "feeds": {
+        "top": "https://www.telemadrid.es/rss/"
+       }
+      }
+     ]
+    },
+    "AN": {
+     "name": "Andalucía",
+     "outlets": [
+      {
+       "id": "diariodesevilla",
+       "name": "Diario de Sevilla",
+       "lang": "es",
+       "feeds": {
+        "top": "https://www.diariodesevilla.es/rss/"
+       }
+      },
+      {
+       "id": "canalsur",
+       "name": "Canal Sur",
+       "lang": "es",
+       "feeds": {
+        "top": "https://www.canalsur.es/rss/"
+       }
+      }
+     ]
+    },
+    "VC": {
+     "name": "Comunitat Valenciana",
+     "outlets": [
+      {
+       "id": "levante",
+       "name": "Levante-EMV",
+       "lang": "es",
+       "feeds": {
+        "top": "https://www.levante-emv.com/rss/"
+       }
+      },
+      {
+       "id": "lasprovincias",
+       "name": "Las Provincias",
+       "lang": "es",
+       "feeds": {
+        "top": "https://www.lasprovincias.es/rss/2.0/portada"
+       }
+      }
+     ]
+    },
+    "PV": {
+     "name": "País Vasco",
+     "outlets": [
+      {
+       "id": "elcorreo",
+       "name": "El Correo",
+       "lang": "es",
+       "feeds": {
+        "top": "https://www.elcorreo.com/rss/2.0/portada"
+       }
+      }
+     ]
+    },
+    "GA": {
+     "name": "Galicia",
+     "outlets": [
+      {
+       "id": "farodevigo",
+       "name": "Faro de Vigo",
+       "lang": "es",
+       "feeds": {
+        "top": "https://www.farodevigo.es/rss/"
+       }
+      }
+     ]
+    },
+    "IB": {
+     "name": "Illes Balears",
+     "outlets": [
+      {
+       "id": "diariodemallorca",
+       "name": "Diario de Mallorca",
+       "lang": "es",
+       "feeds": {
+        "top": "https://www.diariodemallorca.es/rss/"
+       }
+      }
+     ]
+    },
+    "CN": {
+     "name": "Canarias",
+     "outlets": [
+      {
+       "id": "canarias7",
+       "name": "Canarias7",
+       "lang": "es",
+       "feeds": {
+        "top": "https://www.canarias7.es/rss/2.0/portada"
+       }
+      }
+     ]
+    },
+    "AS": {
+     "name": "Asturias",
+     "outlets": [
+      {
+       "id": "lne",
+       "name": "La Nueva España",
+       "lang": "es",
+       "feeds": {
+        "top": "https://www.lne.es/rss/"
+       }
+      }
+     ]
+    },
+    "AR": {
+     "name": "Aragón",
+     "outlets": [
+      {
+       "id": "heraldo",
+       "name": "Heraldo de Aragón",
+       "lang": "es",
+       "feeds": {
+        "top": "https://www.heraldo.es/rss/"
+       }
+      }
+     ]
+    },
+    "CL": {
+     "name": "Castilla y León",
+     "outlets": [
+      {
+       "id": "nortecastilla",
+       "name": "El Norte de Castilla",
+       "lang": "es",
+       "feeds": {
+        "top": "https://www.elnortedecastilla.es/rss/2.0/portada"
+       }
+      }
+     ]
+    },
+    "MC": {
+     "name": "Región de Murcia",
+     "outlets": [
+      {
+       "id": "laverdad",
+       "name": "La Verdad",
+       "lang": "es",
+       "feeds": {
+        "top": "https://www.laverdad.es/rss/2.0/portada"
+       }
+      }
+     ]
+    }
+   }
+  },
+  "IT": {
+   "name": "Italia",
+   "lang": "it",
+   "googleNews": {
+    "hl": "it",
+    "gl": "IT",
+    "ceid": "IT:it"
+   },
+   "outlets": [
+    {
+     "id": "ansa",
+     "name": "ANSA",
+     "lang": "it",
+     "feeds": {
+      "top": "https://www.ansa.it/sito/notizie/topnews/topnews_rss.xml",
+      "world": "https://www.ansa.it/sito/notizie/mondo/mondo_rss.xml",
+      "national": "https://www.ansa.it/sito/notizie/cronaca/cronaca_rss.xml",
+      "politics": "https://www.ansa.it/sito/notizie/politica/politica_rss.xml",
+      "economy": "https://www.ansa.it/sito/notizie/economia/economia_rss.xml",
+      "tech": "https://www.ansa.it/canale_tecnologia/notizie/tecnologia_rss.xml",
+      "health": "https://www.ansa.it/canale_saluteebenessere/notizie/saluteebenessere_rss.xml",
+      "sports": "https://www.ansa.it/sito/notizie/sport/sport_rss.xml",
+      "entertainment": "https://www.ansa.it/sito/notizie/cultura/cultura_rss.xml"
+     }
+    },
+    {
+     "id": "corriere",
+     "name": "Corriere della Sera",
+     "lang": "it",
+     "feeds": {
+      "top": "https://xml2.corriereobjects.it/rss/cronache.xml",
+      "national": "https://xml2.corriereobjects.it/rss/cronache.xml"
+     }
+    },
+    {
+     "id": "repubblica",
+     "name": "la Repubblica",
+     "lang": "it",
+     "feeds": {
+      "top": "https://www.repubblica.it/rss/homepage/rss2.0.xml",
+      "world": "https://www.repubblica.it/rss/esteri/rss2.0.xml",
+      "national": "https://www.repubblica.it/rss/cronaca/rss2.0.xml",
+      "politics": "https://www.repubblica.it/rss/politica/rss2.0.xml",
+      "economy": "https://www.repubblica.it/rss/economia/rss2.0.xml",
+      "tech": "https://www.repubblica.it/rss/tecnologia/rss2.0.xml",
+      "health": "https://www.repubblica.it/rss/salute/rss2.0.xml",
+      "climate": "https://www.repubblica.it/rss/green-and-blue/rss2.0.xml",
+      "entertainment": "https://www.repubblica.it/rss/spettacoli/rss2.0.xml"
+     }
+    },
+    {
+     "id": "rainews",
+     "name": "RaiNews",
+     "lang": "it",
+     "feeds": {
+      "top": "https://www.rainews.it/rss/tutti",
+      "world": "https://www.rainews.it/rss/esteri",
+      "national": "https://www.rainews.it/rss/cronaca",
+      "politics": "https://www.rainews.it/rss/politica",
+      "health": "https://www.rainews.it/rss/salute",
+      "climate": "https://www.rainews.it/rss/ambiente",
+      "sports": "https://www.rainews.it/rss/sport"
+     }
+    },
+    {
+     "id": "skytg24",
+     "name": "Sky TG24",
+     "lang": "it",
+     "feeds": {
+      "top": "https://tg24.sky.it/rss/tg24.xml",
+      "world": "https://tg24.sky.it/rss/tg24_mondo.xml",
+      "national": "https://tg24.sky.it/rss/tg24_cronaca.xml",
+      "politics": "https://tg24.sky.it/rss/tg24_politica.xml",
+      "economy": "https://tg24.sky.it/rss/tg24_economia.xml",
+      "tech": "https://tg24.sky.it/rss/tg24_tecnologia.xml",
+      "sports": "https://sport.sky.it/rss/sport.xml",
+      "entertainment": "https://tg24.sky.it/rss/tg24_spettacolo.xml"
+     }
+    },
+    {
+     "id": "tgcom24",
+     "name": "TGCom24",
+     "lang": "it",
+     "feeds": {
+      "top": "https://www.tgcom24.mediaset.it/rss/homepage.xml",
+      "world": "https://www.tgcom24.mediaset.it/rss/mondo.xml",
+      "national": "https://www.tgcom24.mediaset.it/rss/cronaca.xml",
+      "politics": "https://www.tgcom24.mediaset.it/rss/politica.xml",
+      "economy": "https://www.tgcom24.mediaset.it/rss/economia.xml",
+      "sports": "https://www.tgcom24.mediaset.it/rss/sport.xml",
+      "entertainment": "https://www.tgcom24.mediaset.it/rss/spettacolo.xml"
+     }
+    },
+    {
+     "id": "euronews-it",
+     "name": "Euronews",
+     "lang": "it",
+     "feeds": {
+      "top": "https://it.euronews.com/rss"
+     }
+    },
+    {
+     "id": "gazzetta",
+     "name": "La Gazzetta dello Sport",
+     "lang": "it",
+     "feeds": {
+      "top": "https://www.gazzetta.it/dynamic-feed/rss/section/last.xml",
+      "sports": "https://www.gazzetta.it/dynamic-feed/rss/section/last.xml"
+     }
+    },
+    {
+     "id": "multiplayer",
+     "name": "Multiplayer.it",
+     "lang": "it",
+     "feeds": {
+      "top": "https://multiplayer.it/feed/rss/homepage/",
+      "gaming": "https://multiplayer.it/feed/rss/homepage/"
+     }
+    },
+    {
+     "id": "hwupgrade",
+     "name": "Hardware Upgrade",
+     "lang": "it",
+     "feeds": {
+      "top": "https://www.hwupgrade.it/rss_hwup.xml",
+      "tech": "https://www.hwupgrade.it/rss_hwup.xml"
+     }
+    }
+   ],
+   "regions": {
+    "LOM": {
+     "name": "Lombardia",
+     "outlets": [
+      {
+       "id": "ansa-lom",
+       "name": "ANSA Lombardia",
+       "lang": "it",
+       "feeds": {
+        "top": "https://www.ansa.it/lombardia/notizie/lombardia_rss.xml"
+       }
+      }
+     ]
+    },
+    "LAZ": {
+     "name": "Lazio",
+     "outlets": [
+      {
+       "id": "ansa-laz",
+       "name": "ANSA Lazio",
+       "lang": "it",
+       "feeds": {
+        "top": "https://www.ansa.it/lazio/notizie/lazio_rss.xml"
+       }
+      }
+     ]
+    },
+    "CAM": {
+     "name": "Campania",
+     "outlets": [
+      {
+       "id": "ansa-cam",
+       "name": "ANSA Campania",
+       "lang": "it",
+       "feeds": {
+        "top": "https://www.ansa.it/campania/notizie/campania_rss.xml"
+       }
+      },
+      {
+       "id": "ilmattino",
+       "name": "Il Mattino",
+       "lang": "it",
+       "feeds": {
+        "top": "https://www.ilmattino.it/rss/home.xml"
+       }
+      }
+     ]
+    },
+    "SIC": {
+     "name": "Sicilia",
+     "outlets": [
+      {
+       "id": "ansa-sic",
+       "name": "ANSA Sicilia",
+       "lang": "it",
+       "feeds": {
+        "top": "https://www.ansa.it/sicilia/notizie/sicilia_rss.xml"
+       }
+      }
+     ]
+    },
+    "PIE": {
+     "name": "Piemonte",
+     "outlets": [
+      {
+       "id": "ansa-pie",
+       "name": "ANSA Piemonte",
+       "lang": "it",
+       "feeds": {
+        "top": "https://www.ansa.it/piemonte/notizie/piemonte_rss.xml"
+       }
+      }
+     ]
+    },
+    "VEN": {
+     "name": "Veneto",
+     "outlets": [
+      {
+       "id": "ansa-ven",
+       "name": "ANSA Veneto",
+       "lang": "it",
+       "feeds": {
+        "top": "https://www.ansa.it/veneto/notizie/veneto_rss.xml"
+       }
+      }
+     ]
+    },
+    "TOS": {
+     "name": "Toscana",
+     "outlets": [
+      {
+       "id": "ansa-tos",
+       "name": "ANSA Toscana",
+       "lang": "it",
+       "feeds": {
+        "top": "https://www.ansa.it/toscana/notizie/toscana_rss.xml"
+       }
+      }
+     ]
+    },
+    "EMR": {
+     "name": "Emilia-Romagna",
+     "outlets": [
+      {
+       "id": "ansa-emr",
+       "name": "ANSA Emilia-Romagna",
+       "lang": "it",
+       "feeds": {
+        "top": "https://www.ansa.it/emiliaromagna/notizie/emiliaromagna_rss.xml"
+       }
+      }
+     ]
+    },
+    "PUG": {
+     "name": "Puglia",
+     "outlets": [
+      {
+       "id": "ansa-pug",
+       "name": "ANSA Puglia",
+       "lang": "it",
+       "feeds": {
+        "top": "https://www.ansa.it/puglia/notizie/puglia_rss.xml"
+       }
+      }
+     ]
+    },
+    "SAR": {
+     "name": "Sardegna",
+     "outlets": [
+      {
+       "id": "ansa-sar",
+       "name": "ANSA Sardegna",
+       "lang": "it",
+       "feeds": {
+        "top": "https://www.ansa.it/sardegna/notizie/sardegna_rss.xml"
+       }
+      }
+     ]
+    },
+    "LIG": {
+     "name": "Liguria",
+     "outlets": [
+      {
+       "id": "ansa-lig",
+       "name": "ANSA Liguria",
+       "lang": "it",
+       "feeds": {
+        "top": "https://www.ansa.it/liguria/notizie/liguria_rss.xml"
+       }
+      }
+     ]
+    },
+    "CAL": {
+     "name": "Calabria",
+     "outlets": [
+      {
+       "id": "ansa-cal",
+       "name": "ANSA Calabria",
+       "lang": "it",
+       "feeds": {
+        "top": "https://www.ansa.it/calabria/notizie/calabria_rss.xml"
+       }
+      }
+     ]
+    },
+    "FVG": {
+     "name": "Friuli-Venezia Giulia",
+     "outlets": [
+      {
+       "id": "ansa-fvg",
+       "name": "ANSA Friuli Venezia Giulia",
+       "lang": "it",
+       "feeds": {
+        "top": "https://www.ansa.it/friuliveneziagiulia/notizie/friuliveneziagiulia_rss.xml"
+       }
+      }
+     ]
+    },
+    "TAA": {
+     "name": "Trentino-Alto Adige",
+     "outlets": [
+      {
+       "id": "ansa-taa",
+       "name": "ANSA Trentino",
+       "lang": "it",
+       "feeds": {
+        "top": "https://www.ansa.it/trentino/notizie/trentino_rss.xml"
+       }
+      }
+     ]
+    },
+    "ABR": {
+     "name": "Abruzzo",
+     "outlets": [
+      {
+       "id": "ansa-abr",
+       "name": "ANSA Abruzzo",
+       "lang": "it",
+       "feeds": {
+        "top": "https://www.ansa.it/abruzzo/notizie/abruzzo_rss.xml"
+       }
+      }
+     ]
+    },
+    "MAR": {
+     "name": "Marche",
+     "outlets": [
+      {
+       "id": "ansa-mar",
+       "name": "ANSA Marche",
+       "lang": "it",
+       "feeds": {
+        "top": "https://www.ansa.it/marche/notizie/marche_rss.xml"
+       }
+      }
+     ]
+    },
+    "UMB": {
+     "name": "Umbria",
+     "outlets": [
+      {
+       "id": "ansa-umb",
+       "name": "ANSA Umbria",
+       "lang": "it",
+       "feeds": {
+        "top": "https://www.ansa.it/umbria/notizie/umbria_rss.xml"
+       }
+      }
+     ]
+    },
+    "BAS": {
+     "name": "Basilicata",
+     "outlets": [
+      {
+       "id": "ansa-bas",
+       "name": "ANSA Basilicata",
+       "lang": "it",
+       "feeds": {
+        "top": "https://www.ansa.it/basilicata/notizie/basilicata_rss.xml"
+       }
+      }
+     ]
+    },
+    "MOL": {
+     "name": "Molise",
+     "outlets": [
+      {
+       "id": "ansa-mol",
+       "name": "ANSA Molise",
+       "lang": "it",
+       "feeds": {
+        "top": "https://www.ansa.it/molise/notizie/molise_rss.xml"
+       }
+      }
+     ]
+    },
+    "VDA": {
+     "name": "Valle d'Aosta",
+     "outlets": [
+      {
+       "id": "ansa-vda",
+       "name": "ANSA Valle d'Aosta",
+       "lang": "it",
+       "feeds": {
+        "top": "https://www.ansa.it/valledaosta/notizie/valledaosta_rss.xml"
+       }
+      }
+     ]
+    }
+   }
+  },
+  "GR": {
+   "name": "Ελλάδα",
+   "lang": "el",
+   "googleNews": {
+    "hl": "el",
+    "gl": "GR",
+    "ceid": "GR:el"
+   },
+   "outlets": [
+    {
+     "id": "ertnews",
+     "name": "ERTNews",
+     "lang": "el",
+     "feeds": {
+      "top": "https://www.ertnews.gr/feed/"
+     }
+    },
+    {
+     "id": "kathimerini",
+     "name": "Καθημερινή",
+     "lang": "el",
+     "feeds": {
+      "top": "https://www.kathimerini.gr/infeeds/rss/nx-rss-feed.xml"
+     }
+    },
+    {
+     "id": "ingr",
+     "name": "in.gr",
+     "lang": "el",
+     "feeds": {
+      "top": "https://www.in.gr/feed/",
+      "world": "https://www.in.gr/world/feed/",
+      "national": "https://www.in.gr/greece/feed/",
+      "politics": "https://www.in.gr/politics/feed/",
+      "economy": "https://www.in.gr/economy/feed/",
+      "sports": "https://www.in.gr/sports/feed/"
+     }
+    },
+    {
+     "id": "naftemporiki",
+     "name": "Ναυτεμπορική",
+     "lang": "el",
+     "feeds": {
+      "top": "https://www.naftemporiki.gr/feed/",
+      "economy": "https://www.naftemporiki.gr/feed/"
+     }
+    },
+    {
+     "id": "protothema",
+     "name": "Πρώτο Θέμα",
+     "lang": "el",
+     "feeds": {
+      "top": "https://www.protothema.gr/rss/"
+     }
+    },
+    {
+     "id": "iefimerida",
+     "name": "iefimerida",
+     "lang": "el",
+     "feeds": {
+      "top": "https://www.iefimerida.gr/rss.xml"
+     }
+    },
+    {
+     "id": "cnngr",
+     "name": "CNN Greece",
+     "lang": "el",
+     "feeds": {
+      "top": "https://www.cnn.gr/eidhseis?format=feed&type=rss"
+     }
+    },
+    {
+     "id": "efsyn",
+     "name": "Εφημερίδα των Συντακτών",
+     "lang": "el",
+     "feeds": {
+      "top": "https://www.efsyn.gr/rss.xml"
+     }
+    },
+    {
+     "id": "euronews-gr",
+     "name": "Euronews",
+     "lang": "el",
+     "feeds": {
+      "top": "https://gr.euronews.com/rss"
+     }
+    },
+    {
+     "id": "gazzetta-gr",
+     "name": "Gazzetta",
+     "lang": "el",
+     "feeds": {
+      "top": "https://www.gazzetta.gr/rss",
+      "sports": "https://www.gazzetta.gr/rss"
+     }
+    }
+   ],
+   "regions": {
+    "MAK": {
+     "name": "Μακεδονία",
+     "outlets": [
+      {
+       "id": "thestival",
+       "name": "Thestival",
+       "lang": "el",
+       "feeds": {
+        "top": "https://www.thestival.gr/feed/"
+       }
+      },
+      {
+       "id": "makthes",
+       "name": "Μακεδονία",
+       "lang": "el",
+       "feeds": {
+        "top": "https://www.makthes.gr/feed/"
+       }
+      }
+     ]
+    },
+    "CRE": {
+     "name": "Κρήτη",
+     "outlets": [
+      {
+       "id": "neakriti",
+       "name": "Νέα Κρήτη",
+       "lang": "el",
+       "feeds": {
+        "top": "https://www.neakriti.gr/rss.xml"
+       }
+      },
+      {
+       "id": "cretalive",
+       "name": "CretaLive",
+       "lang": "el",
+       "feeds": {
+        "top": "https://www.cretalive.gr/feed"
+       }
+      }
+     ]
+    },
+    "WGR": {
+     "name": "Δυτική Ελλάδα",
+     "outlets": [
+      {
+       "id": "pelop",
+       "name": "Πελοπόννησος",
+       "lang": "el",
+       "feeds": {
+        "top": "https://www.pelop.gr/feed/"
+       }
+      },
+      {
+       "id": "thebest",
+       "name": "thebest.gr",
+       "lang": "el",
+       "feeds": {
+        "top": "https://www.thebest.gr/rss"
+       }
+      }
+     ]
+    }
+   }
+  },
+  "DE": {
+   "name": "Deutschland",
+   "lang": "de",
+   "googleNews": {
+    "hl": "de",
+    "gl": "DE",
+    "ceid": "DE:de"
+   },
+   "outlets": [
+    {
+     "id": "tagesschau",
+     "name": "tagesschau",
+     "lang": "de",
+     "feeds": {
+      "top": "https://www.tagesschau.de/index~rss2.xml",
+      "world": "https://www.tagesschau.de/ausland/index~rss2.xml",
+      "national": "https://www.tagesschau.de/inland/index~rss2.xml",
+      "politics": "https://www.tagesschau.de/inland/innenpolitik/index~rss2.xml",
+      "economy": "https://www.tagesschau.de/wirtschaft/index~rss2.xml",
+      "tech": "https://www.tagesschau.de/wirtschaft/digitales/index~rss2.xml",
+      "science": "https://www.tagesschau.de/wissen/index~rss2.xml",
+      "health": "https://www.tagesschau.de/wissen/gesundheit/index~rss2.xml",
+      "climate": "https://www.tagesschau.de/wissen/klima/index~rss2.xml"
+     }
+    },
+    {
+     "id": "spiegel",
+     "name": "DER SPIEGEL",
+     "lang": "de",
+     "feeds": {
+      "top": "https://www.spiegel.de/schlagzeilen/index.rss",
+      "world": "https://www.spiegel.de/ausland/index.rss",
+      "national": "https://www.spiegel.de/panorama/index.rss",
+      "politics": "https://www.spiegel.de/politik/index.rss",
+      "economy": "https://www.spiegel.de/wirtschaft/index.rss",
+      "tech": "https://www.spiegel.de/netzwelt/index.rss",
+      "science": "https://www.spiegel.de/wissenschaft/index.rss",
+      "health": "https://www.spiegel.de/gesundheit/index.rss",
+      "sports": "https://www.spiegel.de/sport/index.rss",
+      "entertainment": "https://www.spiegel.de/kultur/index.rss"
+     }
+    },
+    {
+     "id": "zeit",
+     "name": "ZEIT ONLINE",
+     "lang": "de",
+     "feeds": {
+      "top": "https://newsfeed.zeit.de/index",
+      "world": "https://newsfeed.zeit.de/politik/ausland/index",
+      "national": "https://newsfeed.zeit.de/gesellschaft/index",
+      "politics": "https://newsfeed.zeit.de/politik/index",
+      "economy": "https://newsfeed.zeit.de/wirtschaft/index",
+      "tech": "https://newsfeed.zeit.de/digital/index",
+      "health": "https://newsfeed.zeit.de/gesundheit/index",
+      "sports": "https://newsfeed.zeit.de/sport/index"
+     }
+    },
+    {
+     "id": "zdfheute",
+     "name": "ZDFheute",
+     "lang": "de",
+     "feeds": {
+      "top": "https://www.zdf.de/rss/zdf/nachrichten"
+     }
+    },
+    {
+     "id": "dw-de",
+     "name": "Deutsche Welle",
+     "lang": "de",
+     "feeds": {
+      "top": "https://rss.dw.com/xml/rss-de-all",
+      "world": "https://rss.dw.com/xml/rss-de-news",
+      "economy": "https://rss.dw.com/xml/rss-de-eco",
+      "science": "https://rss.dw.com/xml/rss-de-wissenschaft"
+     }
+    },
+    {
+     "id": "sz",
+     "name": "Süddeutsche Zeitung",
+     "lang": "de",
+     "feeds": {
+      "top": "https://rss.sueddeutsche.de/rss/Topthemen",
+      "politics": "https://rss.sueddeutsche.de/rss/Politik",
+      "economy": "https://rss.sueddeutsche.de/rss/Wirtschaft",
+      "tech": "https://rss.sueddeutsche.de/rss/Digital",
+      "science": "https://rss.sueddeutsche.de/rss/Wissen",
+      "sports": "https://rss.sueddeutsche.de/rss/Sport",
+      "entertainment": "https://rss.sueddeutsche.de/rss/Kultur"
+     }
+    },
+    {
+     "id": "ntv",
+     "name": "n-tv",
+     "lang": "de",
+     "feeds": {
+      "top": "https://www.n-tv.de/rss",
+      "politics": "https://www.n-tv.de/politik/rss",
+      "economy": "https://www.n-tv.de/wirtschaft/rss",
+      "tech": "https://www.n-tv.de/technik/rss",
+      "science": "https://www.n-tv.de/wissen/rss",
+      "sports": "https://www.n-tv.de/sport/rss",
+      "entertainment": "https://www.n-tv.de/leute/rss"
+     }
+    },
+    {
+     "id": "heise",
+     "name": "heise online",
+     "lang": "de",
+     "feeds": {
+      "top": "https://www.heise.de/rss/heise-atom.xml",
+      "tech": "https://www.heise.de/rss/heise-atom.xml"
+     }
+    },
+    {
+     "id": "kicker",
+     "name": "kicker",
+     "lang": "de",
+     "feeds": {
+      "top": "https://newsfeed.kicker.de/news/aktuell",
+      "sports": "https://newsfeed.kicker.de/news/aktuell"
+     }
+    },
+    {
+     "id": "sportschau",
+     "name": "Sportschau",
+     "lang": "de",
+     "feeds": {
+      "top": "https://www.sportschau.de/index~rss2.xml",
+      "sports": "https://www.sportschau.de/index~rss2.xml"
+     }
+    },
+    {
+     "id": "euronews-de",
+     "name": "Euronews",
+     "lang": "de",
+     "feeds": {
+      "top": "https://de.euronews.com/rss"
+     }
+    }
+   ],
+   "regions": {
+    "BW": {
+     "name": "Baden-Württemberg",
+     "outlets": [
+      {
+       "id": "swr-bw",
+       "name": "SWR Aktuell Baden-Württemberg",
+       "lang": "de",
+       "feeds": {
+        "top": "https://www.swr.de/~rss/swraktuell/baden-wuerttemberg/index.xml"
+       }
+      }
+     ]
+    },
+    "RP": {
+     "name": "Rheinland-Pfalz",
+     "outlets": [
+      {
+       "id": "swr-rp",
+       "name": "SWR Aktuell Rheinland-Pfalz",
+       "lang": "de",
+       "feeds": {
+        "top": "https://www.swr.de/~rss/swraktuell/rheinland-pfalz/index.xml"
+       }
+      }
+     ]
+    },
+    "NW": {
+     "name": "Nordrhein-Westfalen",
+     "outlets": [
+      {
+       "id": "wdr",
+       "name": "WDR",
+       "lang": "de",
+       "feeds": {
+        "top": "https://www1.wdr.de/uebersicht-100.feed"
+       }
+      }
+     ]
+    },
+    "HE": {
+     "name": "Hessen",
+     "outlets": [
+      {
+       "id": "hessenschau",
+       "name": "hessenschau",
+       "lang": "de",
+       "feeds": {
+        "top": "https://www.hessenschau.de/index.rss"
+       }
+      }
+     ]
+    },
+    "NI": {
+     "name": "Niedersachsen",
+     "outlets": [
+      {
+       "id": "ndr-ni",
+       "name": "NDR Niedersachsen",
+       "lang": "de",
+       "feeds": {
+        "top": "https://www.ndr.de/nachrichten/niedersachsen/index-rss.xml"
+       }
+      }
+     ]
+    },
+    "HH": {
+     "name": "Hamburg",
+     "outlets": [
+      {
+       "id": "ndr-hh",
+       "name": "NDR Hamburg",
+       "lang": "de",
+       "feeds": {
+        "top": "https://www.ndr.de/nachrichten/hamburg/index-rss.xml"
+       }
+      }
+     ]
+    },
+    "SH": {
+     "name": "Schleswig-Holstein",
+     "outlets": [
+      {
+       "id": "ndr-sh",
+       "name": "NDR Schleswig-Holstein",
+       "lang": "de",
+       "feeds": {
+        "top": "https://www.ndr.de/nachrichten/schleswig-holstein/index-rss.xml"
+       }
+      }
+     ]
+    },
+    "MV": {
+     "name": "Mecklenburg-Vorpommern",
+     "outlets": [
+      {
+       "id": "ndr-mv",
+       "name": "NDR Mecklenburg-Vorpommern",
+       "lang": "de",
+       "feeds": {
+        "top": "https://www.ndr.de/nachrichten/mecklenburg-vorpommern/index-rss.xml"
+       }
+      }
+     ]
+    },
+    "BE": {
+     "name": "Berlin",
+     "outlets": [
+      {
+       "id": "rbb24-be",
+       "name": "rbb24",
+       "lang": "de",
+       "feeds": {
+        "top": "https://www.rbb24.de/index.xml/feed%3Drss.xml"
+       }
+      }
+     ]
+    },
+    "BB": {
+     "name": "Brandenburg",
+     "outlets": [
+      {
+       "id": "rbb24-bb",
+       "name": "rbb24 Brandenburg",
+       "lang": "de",
+       "feeds": {
+        "top": "https://www.rbb24.de/politik/index.xml/feed%3Drss.xml"
+       }
+      }
+     ]
+    },
+    "SN": {
+     "name": "Sachsen",
+     "outlets": [
+      {
+       "id": "mdr-sn",
+       "name": "MDR Sachsen",
+       "lang": "de",
+       "feeds": {
+        "top": "https://www.mdr.de/nachrichten/sachsen/index-rss.xml"
+       }
+      }
+     ]
+    },
+    "ST": {
+     "name": "Sachsen-Anhalt",
+     "outlets": [
+      {
+       "id": "mdr-st",
+       "name": "MDR Sachsen-Anhalt",
+       "lang": "de",
+       "feeds": {
+        "top": "https://www.mdr.de/nachrichten/sachsen-anhalt/index-rss.xml"
+       }
+      }
+     ]
+    },
+    "TH": {
+     "name": "Thüringen",
+     "outlets": [
+      {
+       "id": "mdr-th",
+       "name": "MDR Thüringen",
+       "lang": "de",
+       "feeds": {
+        "top": "https://www.mdr.de/nachrichten/thueringen/index-rss.xml"
+       }
+      }
+     ]
+    },
+    "HB": {
+     "name": "Bremen",
+     "outlets": [
+      {
+       "id": "butenunbinnen",
+       "name": "buten un binnen",
+       "lang": "de",
+       "feeds": {
+        "top": "https://www.butenunbinnen.de/feed/rss/neuste-inhalte100.xml"
+       }
+      }
+     ]
+    }
+   }
+  },
+  "PL": {
+   "name": "Polska",
+   "lang": "pl",
+   "googleNews": {
+    "hl": "pl",
+    "gl": "PL",
+    "ceid": "PL:pl"
+   },
+   "outlets": [
+    {
+     "id": "tvn24",
+     "name": "TVN24",
+     "lang": "pl",
+     "feeds": {
+      "top": "https://tvn24.pl/najnowsze.xml",
+      "world": "https://tvn24.pl/swiat.xml",
+      "economy": "https://tvn24.pl/biznes.xml"
+     }
+    },
+    {
+     "id": "polsatnews",
+     "name": "Polsat News",
+     "lang": "pl",
+     "feeds": {
+      "top": "https://www.polsatnews.pl/rss/wszystkie.xml",
+      "world": "https://www.polsatnews.pl/rss/swiat.xml",
+      "national": "https://www.polsatnews.pl/rss/polska.xml",
+      "economy": "https://www.polsatnews.pl/rss/biznes.xml",
+      "tech": "https://www.polsatnews.pl/rss/technologie.xml",
+      "sports": "https://www.polsatnews.pl/rss/sport.xml",
+      "entertainment": "https://www.polsatnews.pl/rss/kultura.xml"
+     }
+    },
+    {
+     "id": "rmf24",
+     "name": "RMF24",
+     "lang": "pl",
+     "feeds": {
+      "top": "https://www.rmf24.pl/feed",
+      "world": "https://www.rmf24.pl/fakty/swiat/feed",
+      "national": "https://www.rmf24.pl/fakty/polska/feed",
+      "economy": "https://www.rmf24.pl/ekonomia/feed",
+      "tech": "https://www.rmf24.pl/nauka/feed",
+      "science": "https://www.rmf24.pl/nauka/feed",
+      "sports": "https://www.rmf24.pl/sport/feed"
+     }
+    },
+    {
+     "id": "interia",
+     "name": "Interia Wydarzenia",
+     "lang": "pl",
+     "feeds": {
+      "top": "https://wydarzenia.interia.pl/feed"
+     }
+    },
+    {
+     "id": "onet",
+     "name": "Onet Wiadomości",
+     "lang": "pl",
+     "feeds": {
+      "top": "https://wiadomosci.onet.pl/.feed"
+     }
+    },
+    {
+     "id": "gazetapl",
+     "name": "Gazeta.pl",
+     "lang": "pl",
+     "feeds": {
+      "top": "https://rss.gazeta.pl/pub/rss/najnowsze_wyborcza.xml"
+     }
+    },
+    {
+     "id": "notesfrompoland",
+     "name": "Notes from Poland (English)",
+     "lang": "en",
+     "feeds": {
+      "top": "https://notesfrompoland.com/feed/"
+     }
+    },
+    {
+     "id": "bankier",
+     "name": "Bankier.pl",
+     "lang": "pl",
+     "feeds": {
+      "top": "https://www.bankier.pl/rss/wiadomosci.xml",
+      "economy": "https://www.bankier.pl/rss/wiadomosci.xml"
+     }
+    },
+    {
+     "id": "sportpl",
+     "name": "Sport.pl",
+     "lang": "pl",
+     "feeds": {
+      "top": "https://rss.gazeta.pl/pub/rss/sport.xml",
+      "sports": "https://rss.gazeta.pl/pub/rss/sport.xml"
+     }
+    },
+    {
+     "id": "przegladsportowy",
+     "name": "Przegląd Sportowy",
+     "lang": "pl",
+     "feeds": {
+      "top": "https://przegladsportowy.onet.pl/.feed",
+      "sports": "https://przegladsportowy.onet.pl/.feed"
+     }
+    },
+    {
+     "id": "gryonline",
+     "name": "GRYOnline.pl",
+     "lang": "pl",
+     "feeds": {
+      "top": "https://www.gry-online.pl/rss/news.xml",
+      "gaming": "https://www.gry-online.pl/rss/news.xml"
+     }
+    },
+    {
+     "id": "euronews-pl",
+     "name": "Euronews",
+     "lang": "pl",
+     "feeds": {
+      "top": "https://pl.euronews.com/rss"
+     }
+    }
+   ],
+   "regions": {
+    "MZ": {
+     "name": "Mazowieckie",
+     "outlets": [
+      {
+       "id": "tvnwarszawa",
+       "name": "TVN Warszawa",
+       "lang": "pl",
+       "feeds": {
+        "top": "https://tvn24.pl/tvnwarszawa/najnowsze.xml"
+       }
+      },
+      {
+       "id": "naszemiasto-warszawa",
+       "name": "Nasze Miasto Warszawa",
+       "lang": "pl",
+       "feeds": {
+        "top": "https://warszawa.naszemiasto.pl/rss/artykuly/1.xml"
+       }
+      }
+     ]
+    },
+    "MA": {
+     "name": "Małopolskie",
+     "outlets": [
+      {
+       "id": "naszemiasto-krakow",
+       "name": "Nasze Miasto Kraków",
+       "lang": "pl",
+       "feeds": {
+        "top": "https://krakow.naszemiasto.pl/rss/artykuly/1.xml"
+       }
+      }
+     ]
+    },
+    "PM": {
+     "name": "Pomorskie",
+     "outlets": [
+      {
+       "id": "naszemiasto-gdansk",
+       "name": "Nasze Miasto Gdańsk",
+       "lang": "pl",
+       "feeds": {
+        "top": "https://gdansk.naszemiasto.pl/rss/artykuly/1.xml"
+       }
+      }
+     ]
+    },
+    "DS": {
+     "name": "Dolnośląskie",
+     "outlets": [
+      {
+       "id": "naszemiasto-wroclaw",
+       "name": "Nasze Miasto Wrocław",
+       "lang": "pl",
+       "feeds": {
+        "top": "https://wroclaw.naszemiasto.pl/rss/artykuly/1.xml"
+       }
+      }
+     ]
+    },
+    "SL": {
+     "name": "Śląskie",
+     "outlets": [
+      {
+       "id": "naszemiasto-katowice",
+       "name": "Nasze Miasto Katowice",
+       "lang": "pl",
+       "feeds": {
+        "top": "https://katowice.naszemiasto.pl/rss/artykuly/1.xml"
+       }
+      }
+     ]
+    },
+    "WP": {
+     "name": "Wielkopolskie",
+     "outlets": [
+      {
+       "id": "epoznan",
+       "name": "epoznan.pl",
+       "lang": "pl",
+       "feeds": {
+        "top": "https://epoznan.pl/rss"
+       }
+      },
+      {
+       "id": "naszemiasto-poznan",
+       "name": "Nasze Miasto Poznań",
+       "lang": "pl",
+       "feeds": {
+        "top": "https://poznan.naszemiasto.pl/rss/artykuly/1.xml"
+       }
+      }
+     ]
+    },
+    "LD": {
+     "name": "Łódzkie",
+     "outlets": [
+      {
+       "id": "naszemiasto-lodz",
+       "name": "Nasze Miasto Łódź",
+       "lang": "pl",
+       "feeds": {
+        "top": "https://lodz.naszemiasto.pl/rss/artykuly/1.xml"
+       }
+      }
+     ]
+    },
+    "LU": {
+     "name": "Lubelskie",
+     "outlets": [
+      {
+       "id": "naszemiasto-lublin",
+       "name": "Nasze Miasto Lublin",
+       "lang": "pl",
+       "feeds": {
+        "top": "https://lublin.naszemiasto.pl/rss/artykuly/1.xml"
+       }
+      }
+     ]
+    }
+   }
+  },
+  "UA": {
+   "name": "Україна",
+   "lang": "uk",
+   "googleNews": {
+    "hl": "uk",
+    "gl": "UA",
+    "ceid": "UA:uk"
+   },
+   "outlets": [
+    {
+     "id": "pravda-ua",
+     "name": "Українська правда",
+     "lang": "uk",
+     "feeds": {
+      "top": "https://www.pravda.com.ua/rss/view_news/",
+      "economy": "https://www.epravda.com.ua/rss/"
+     }
+    },
+    {
+     "id": "unian",
+     "name": "УНІАН",
+     "lang": "uk",
+     "feeds": {
+      "top": "https://rss.unian.net/site/news_ukr.rss"
+     }
+    },
+    {
+     "id": "ukrinform",
+     "name": "Укрінформ",
+     "lang": "uk",
+     "feeds": {
+      "top": "https://www.ukrinform.ua/rss/block-lastnews",
+      "world": "https://www.ukrinform.ua/rss/rubric-world",
+      "national": "https://www.ukrinform.ua/rss/rubric-society",
+      "politics": "https://www.ukrinform.ua/rss/rubric-polytics",
+      "economy": "https://www.ukrinform.ua/rss/rubric-economy",
+      "tech": "https://www.ukrinform.ua/rss/rubric-technology",
+      "sports": "https://www.ukrinform.ua/rss/rubric-sports",
+      "entertainment": "https://www.ukrinform.ua/rss/rubric-culture"
+     }
+    },
+    {
+     "id": "suspilne",
+     "name": "Суспільне Новини",
+     "lang": "uk",
+     "feeds": {
+      "top": "https://suspilne.media/rss/all.rss"
+     }
+    },
+    {
+     "id": "rbcua",
+     "name": "РБК-Україна",
+     "lang": "uk",
+     "feeds": {
+      "top": "https://www.rbc.ua/static/rss/all.ukr.rss.xml"
+     }
+    },
+    {
+     "id": "nv",
+     "name": "НВ",
+     "lang": "uk",
+     "feeds": {
+      "top": "https://nv.ua/ukr/rss/all.xml"
+     }
+    },
+    {
+     "id": "bbc-ukrainian",
+     "name": "BBC News Україна",
+     "lang": "uk",
+     "feeds": {
+      "top": "https://feeds.bbci.co.uk/ukrainian/rss.xml"
+     }
+    },
+    {
+     "id": "radiosvoboda",
+     "name": "Радіо Свобода",
+     "lang": "uk",
+     "feeds": {
+      "top": "https://www.radiosvoboda.org/api/zrqiteuuir"
+     }
+    },
+    {
+     "id": "dw-uk",
+     "name": "DW Українською",
+     "lang": "uk",
+     "feeds": {
+      "top": "https://rss.dw.com/xml/rss-ukr-all"
+     }
+    },
+    {
+     "id": "kyivindependent",
+     "name": "The Kyiv Independent (English)",
+     "lang": "en",
+     "feeds": {
+      "top": "https://kyivindependent.com/news-archive/rss/"
+     }
+    },
+    {
+     "id": "kyivpost",
+     "name": "Kyiv Post (English)",
+     "lang": "en",
+     "feeds": {
+      "top": "https://www.kyivpost.com/feed"
+     }
+    },
+    {
+     "id": "dev-ua",
+     "name": "DEV.ua",
+     "lang": "uk",
+     "feeds": {
+      "top": "https://dev.ua/rss",
+      "tech": "https://dev.ua/rss"
+     }
+    }
+   ],
+   "regions": {}
+  },
+  "PT": {
+   "name": "Portugal",
+   "lang": "pt",
+   "googleNews": {
+    "hl": "pt-PT",
+    "gl": "PT",
+    "ceid": "PT:pt-150"
+   },
+   "outlets": [
+    {
+     "id": "rtp",
+     "name": "RTP Notícias",
+     "lang": "pt",
+     "feeds": {
+      "top": "https://www.rtp.pt/noticias/rss",
+      "world": "https://www.rtp.pt/noticias/rss/mundo",
+      "national": "https://www.rtp.pt/noticias/rss/pais",
+      "politics": "https://www.rtp.pt/noticias/rss/politica",
+      "economy": "https://www.rtp.pt/noticias/rss/economia",
+      "sports": "https://www.rtp.pt/noticias/rss/desporto",
+      "entertainment": "https://www.rtp.pt/noticias/rss/cultura"
+     }
+    },
+    {
+     "id": "observador",
+     "name": "Observador",
+     "lang": "pt",
+     "feeds": {
+      "top": "https://observador.pt/feed/"
+     }
+    },
+    {
+     "id": "publico",
+     "name": "Público",
+     "lang": "pt",
+     "feeds": {
+      "top": "https://feeds.feedburner.com/PublicoRSS",
+      "world": "https://feeds.feedburner.com/PublicoMundo",
+      "politics": "https://feeds.feedburner.com/PublicoPolitica",
+      "economy": "https://feeds.feedburner.com/PublicoEconomia",
+      "tech": "https://feeds.feedburner.com/PublicoTecnologia",
+      "sports": "https://feeds.feedburner.com/PublicoDesporto",
+      "entertainment": "https://feeds.feedburner.com/PublicoCultura"
+     }
+    },
+    {
+     "id": "expresso",
+     "name": "Expresso",
+     "lang": "pt",
+     "feeds": {
+      "top": "https://feeds.feedburner.com/expresso-geral"
+     }
+    },
+    {
+     "id": "eco",
+     "name": "ECO",
+     "lang": "pt",
+     "feeds": {
+      "top": "https://eco.sapo.pt/feed/",
+      "economy": "https://eco.sapo.pt/feed/"
+     }
+    },
+    {
+     "id": "cnnportugal",
+     "name": "CNN Portugal",
+     "lang": "pt",
+     "feeds": {
+      "top": "https://cnnportugal.iol.pt/rss.xml"
+     }
+    },
+    {
+     "id": "record",
+     "name": "Record",
+     "lang": "pt",
+     "feeds": {
+      "top": "https://www.record.pt/rss",
+      "sports": "https://www.record.pt/rss"
+     }
+    },
+    {
+     "id": "abola",
+     "name": "A Bola",
+     "lang": "pt",
+     "feeds": {
+      "top": "https://www.abola.pt/rss-articles.xml",
+      "sports": "https://www.abola.pt/rss-articles.xml"
+     }
+    },
+    {
+     "id": "euronews-pt",
+     "name": "Euronews",
+     "lang": "pt",
+     "feeds": {
+      "top": "https://pt.euronews.com/rss"
+     }
+    }
+   ],
+   "regions": {
+    "ACO": {
+     "name": "Açores",
+     "outlets": [
+      {
+       "id": "acorianooriental",
+       "name": "Açoriano Oriental",
+       "lang": "pt",
+       "feeds": {
+        "top": "https://www.acorianooriental.pt/feed/rss.xml"
+       }
+      }
+     ]
+    }
+   }
+  },
+  "BR": {
+   "name": "Brasil",
+   "lang": "pt",
+   "googleNews": {
+    "hl": "pt-BR",
+    "gl": "BR",
+    "ceid": "BR:pt-419"
+   },
+   "outlets": [
+    {
+     "id": "g1",
+     "name": "g1",
+     "lang": "pt",
+     "feeds": {
+      "top": "https://g1.globo.com/rss/g1/",
+      "world": "https://g1.globo.com/rss/g1/mundo/",
+      "politics": "https://g1.globo.com/rss/g1/politica/",
+      "economy": "https://g1.globo.com/rss/g1/economia/",
+      "tech": "https://g1.globo.com/rss/g1/tecnologia/",
+      "science": "https://g1.globo.com/rss/g1/ciencia/",
+      "health": "https://g1.globo.com/rss/g1/saude/",
+      "climate": "https://g1.globo.com/rss/g1/meio-ambiente/",
+      "entertainment": "https://g1.globo.com/rss/g1/pop-arte/",
+      "gaming": "https://g1.globo.com/rss/g1/pop-arte/games/"
+     }
+    },
+    {
+     "id": "agenciabrasil",
+     "name": "Agência Brasil",
+     "lang": "pt",
+     "feeds": {
+      "top": "https://agenciabrasil.ebc.com.br/rss/ultimasnoticias/feed.xml",
+      "world": "https://agenciabrasil.ebc.com.br/rss/internacional/feed.xml",
+      "national": "https://agenciabrasil.ebc.com.br/rss/geral/feed.xml",
+      "politics": "https://agenciabrasil.ebc.com.br/rss/politica/feed.xml",
+      "economy": "https://agenciabrasil.ebc.com.br/rss/economia/feed.xml",
+      "health": "https://agenciabrasil.ebc.com.br/rss/saude/feed.xml",
+      "sports": "https://agenciabrasil.ebc.com.br/rss/esportes/feed.xml",
+      "entertainment": "https://agenciabrasil.ebc.com.br/rss/cultura/feed.xml"
+     }
+    },
+    {
+     "id": "cnnbrasil",
+     "name": "CNN Brasil",
+     "lang": "pt",
+     "feeds": {
+      "top": "https://www.cnnbrasil.com.br/feed/"
+     }
+    },
+    {
+     "id": "bbc-brasil",
+     "name": "BBC News Brasil",
+     "lang": "pt",
+     "feeds": {
+      "top": "https://feeds.bbci.co.uk/portuguese/rss.xml"
+     }
+    },
+    {
+     "id": "folha",
+     "name": "Folha de S.Paulo",
+     "lang": "pt",
+     "feeds": {
+      "top": "https://feeds.folha.uol.com.br/emcimadahora/rss091.xml",
+      "world": "https://feeds.folha.uol.com.br/mundo/rss091.xml",
+      "politics": "https://feeds.folha.uol.com.br/poder/rss091.xml",
+      "economy": "https://feeds.folha.uol.com.br/mercado/rss091.xml",
+      "tech": "https://feeds.folha.uol.com.br/tec/rss091.xml",
+      "science": "https://feeds.folha.uol.com.br/ciencia/rss091.xml",
+      "sports": "https://feeds.folha.uol.com.br/esporte/rss091.xml",
+      "entertainment": "https://feeds.folha.uol.com.br/ilustrada/rss091.xml"
+     }
+    },
+    {
+     "id": "poder360",
+     "name": "Poder360",
+     "lang": "pt",
+     "feeds": {
+      "top": "https://www.poder360.com.br/feed/",
+      "politics": "https://www.poder360.com.br/feed/"
+     }
+    },
+    {
+     "id": "dw-br",
+     "name": "DW Brasil",
+     "lang": "pt",
+     "feeds": {
+      "top": "https://rss.dw.com/xml/rss-br-all"
+     }
+    },
+    {
+     "id": "ge",
+     "name": "ge",
+     "lang": "pt",
+     "feeds": {
+      "top": "https://ge.globo.com/rss/ge/",
+      "sports": "https://ge.globo.com/rss/ge/"
+     }
+    }
+   ],
+   "regions": {
+    "SP": {
+     "name": "São Paulo",
+     "outlets": [
+      {
+       "id": "g1-sp",
+       "name": "g1 São Paulo",
+       "lang": "pt",
+       "feeds": {
+        "top": "https://g1.globo.com/rss/g1/sp/"
+       }
+      }
+     ]
+    },
+    "RJ": {
+     "name": "Rio de Janeiro",
+     "outlets": [
+      {
+       "id": "g1-rj",
+       "name": "g1 Rio de Janeiro",
+       "lang": "pt",
+       "feeds": {
+        "top": "https://g1.globo.com/rss/g1/rj/"
+       }
+      }
+     ]
+    },
+    "MG": {
+     "name": "Minas Gerais",
+     "outlets": [
+      {
+       "id": "g1-mg",
+       "name": "g1 Minas Gerais",
+       "lang": "pt",
+       "feeds": {
+        "top": "https://g1.globo.com/rss/g1/mg/"
+       }
+      }
+     ]
+    },
+    "RS": {
+     "name": "Rio Grande do Sul",
+     "outlets": [
+      {
+       "id": "g1-rs",
+       "name": "g1 Rio Grande do Sul",
+       "lang": "pt",
+       "feeds": {
+        "top": "https://g1.globo.com/rss/g1/rs/"
+       }
+      }
+     ]
+    },
+    "PR": {
+     "name": "Paraná",
+     "outlets": [
+      {
+       "id": "g1-pr",
+       "name": "g1 Paraná",
+       "lang": "pt",
+       "feeds": {
+        "top": "https://g1.globo.com/rss/g1/pr/"
+       }
+      }
+     ]
+    },
+    "SC": {
+     "name": "Santa Catarina",
+     "outlets": [
+      {
+       "id": "g1-sc",
+       "name": "g1 Santa Catarina",
+       "lang": "pt",
+       "feeds": {
+        "top": "https://g1.globo.com/rss/g1/sc/"
+       }
+      }
+     ]
+    },
+    "BA": {
+     "name": "Bahia",
+     "outlets": [
+      {
+       "id": "g1-ba",
+       "name": "g1 Bahia",
+       "lang": "pt",
+       "feeds": {
+        "top": "https://g1.globo.com/rss/g1/ba/"
+       }
+      }
+     ]
+    },
+    "PE": {
+     "name": "Pernambuco",
+     "outlets": [
+      {
+       "id": "g1-pe",
+       "name": "g1 Pernambuco",
+       "lang": "pt",
+       "feeds": {
+        "top": "https://g1.globo.com/rss/g1/pe/"
+       }
+      }
+     ]
+    },
+    "CE": {
+     "name": "Ceará",
+     "outlets": [
+      {
+       "id": "g1-ce",
+       "name": "g1 Ceará",
+       "lang": "pt",
+       "feeds": {
+        "top": "https://g1.globo.com/rss/g1/ce/"
+       }
+      }
+     ]
+    },
+    "DF": {
+     "name": "Distrito Federal",
+     "outlets": [
+      {
+       "id": "g1-df",
+       "name": "g1 Distrito Federal",
+       "lang": "pt",
+       "feeds": {
+        "top": "https://g1.globo.com/rss/g1/df/"
+       }
+      }
+     ]
+    },
+    "GO": {
+     "name": "Goiás",
+     "outlets": [
+      {
+       "id": "g1-go",
+       "name": "g1 Goiás",
+       "lang": "pt",
+       "feeds": {
+        "top": "https://g1.globo.com/rss/g1/go/"
+       }
+      }
+     ]
+    },
+    "PA": {
+     "name": "Pará",
+     "outlets": [
+      {
+       "id": "g1-pa",
+       "name": "g1 Pará",
+       "lang": "pt",
+       "feeds": {
+        "top": "https://g1.globo.com/rss/g1/pa/"
+       }
+      }
+     ]
+    },
+    "AM": {
+     "name": "Amazonas",
+     "outlets": [
+      {
+       "id": "g1-am",
+       "name": "g1 Amazonas",
+       "lang": "pt",
+       "feeds": {
+        "top": "https://g1.globo.com/rss/g1/am/"
+       }
+      }
+     ]
+    },
+    "ES": {
+     "name": "Espírito Santo",
+     "outlets": [
+      {
+       "id": "g1-es",
+       "name": "g1 Espírito Santo",
+       "lang": "pt",
+       "feeds": {
+        "top": "https://g1.globo.com/rss/g1/es/"
+       }
+      }
+     ]
+    },
+    "MA": {
+     "name": "Maranhão",
+     "outlets": [
+      {
+       "id": "g1-ma",
+       "name": "g1 Maranhão",
+       "lang": "pt",
+       "feeds": {
+        "top": "https://g1.globo.com/rss/g1/ma/"
+       }
+      }
+     ]
+    },
+    "PB": {
+     "name": "Paraíba",
+     "outlets": [
+      {
+       "id": "g1-pb",
+       "name": "g1 Paraíba",
+       "lang": "pt",
+       "feeds": {
+        "top": "https://g1.globo.com/rss/g1/pb/"
+       }
+      }
+     ]
+    },
+    "RN": {
+     "name": "Rio Grande do Norte",
+     "outlets": [
+      {
+       "id": "g1-rn",
+       "name": "g1 Rio Grande do Norte",
+       "lang": "pt",
+       "feeds": {
+        "top": "https://g1.globo.com/rss/g1/rn/"
+       }
+      }
+     ]
+    },
+    "AL": {
+     "name": "Alagoas",
+     "outlets": [
+      {
+       "id": "g1-al",
+       "name": "g1 Alagoas",
+       "lang": "pt",
+       "feeds": {
+        "top": "https://g1.globo.com/rss/g1/al/"
+       }
+      }
+     ]
+    },
+    "PI": {
+     "name": "Piauí",
+     "outlets": [
+      {
+       "id": "g1-pi",
+       "name": "g1 Piauí",
+       "lang": "pt",
+       "feeds": {
+        "top": "https://g1.globo.com/rss/g1/pi/"
+       }
+      }
+     ]
+    },
+    "SE": {
+     "name": "Sergipe",
+     "outlets": [
+      {
+       "id": "g1-se",
+       "name": "g1 Sergipe",
+       "lang": "pt",
+       "feeds": {
+        "top": "https://g1.globo.com/rss/g1/se/"
+       }
+      }
+     ]
+    },
+    "MT": {
+     "name": "Mato Grosso",
+     "outlets": [
+      {
+       "id": "g1-mt",
+       "name": "g1 Mato Grosso",
+       "lang": "pt",
+       "feeds": {
+        "top": "https://g1.globo.com/rss/g1/mt/"
+       }
+      }
+     ]
+    },
+    "MS": {
+     "name": "Mato Grosso do Sul",
+     "outlets": [
+      {
+       "id": "g1-ms",
+       "name": "g1 Mato Grosso do Sul",
+       "lang": "pt",
+       "feeds": {
+        "top": "https://g1.globo.com/rss/g1/ms/"
+       }
+      }
+     ]
+    },
+    "RO": {
+     "name": "Rondônia",
+     "outlets": [
+      {
+       "id": "g1-ro",
+       "name": "g1 Rondônia",
+       "lang": "pt",
+       "feeds": {
+        "top": "https://g1.globo.com/rss/g1/ro/"
+       }
+      }
+     ]
+    },
+    "TO": {
+     "name": "Tocantins",
+     "outlets": [
+      {
+       "id": "g1-to",
+       "name": "g1 Tocantins",
+       "lang": "pt",
+       "feeds": {
+        "top": "https://g1.globo.com/rss/g1/to/"
+       }
+      }
+     ]
+    },
+    "AC": {
+     "name": "Acre",
+     "outlets": [
+      {
+       "id": "g1-ac",
+       "name": "g1 Acre",
+       "lang": "pt",
+       "feeds": {
+        "top": "https://g1.globo.com/rss/g1/ac/"
+       }
+      }
+     ]
+    },
+    "AP": {
+     "name": "Amapá",
+     "outlets": [
+      {
+       "id": "g1-ap",
+       "name": "g1 Amapá",
+       "lang": "pt",
+       "feeds": {
+        "top": "https://g1.globo.com/rss/g1/ap/"
+       }
+      }
+     ]
+    },
+    "RR": {
+     "name": "Roraima",
+     "outlets": [
+      {
+       "id": "g1-rr",
+       "name": "g1 Roraima",
+       "lang": "pt",
+       "feeds": {
+        "top": "https://g1.globo.com/rss/g1/rr/"
+       }
+      }
+     ]
+    }
+   }
+  }
+ }
+}

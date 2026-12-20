@@ -218,7 +218,7 @@ class SportsPhoneNotifications with WidgetsBindingObserver {
     final plans = <Map<String, Object>>[];
     // Sports Trak off: no plans, so every scheduled one is cancelled.
     for (final viewer
-        in storage.getSportsOff() ? const [] : storage.getViewerProfiles()) {
+        in storage.getSportsOff() ? const [] : storage.getViewerProfilesHere()) {
       final scoped = StorageService();
       await scoped.init(viewerId: viewer.id, migrate: false);
       scoped.persistGameReminders =

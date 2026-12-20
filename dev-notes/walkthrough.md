@@ -73,6 +73,12 @@ Files: `lib/screens/walkthrough/`.
   `withWalkthroughLanHint(line)` adds it to the Add Playlist (TV / computer line) and Group Management (phone line)
   coach lines; Julius adds it to the other parts' at merge.
 
+## Set up through my phone (2026-12-15)
+
+The first page's **Set up through my phone** (TV boxes, Apple TV, computers): one QR code, the whole walkthrough on
+the phone's page, each step applied here at once, the TV following with check marks; Use the remote instead lands
+on the page of the phone's step (`WalkthroughHost.jumpTo`). Design, transport, tests: dev-notes/phone-setup.md.
+
 ## Entry
 
 - `WalkthroughScreen.launchChoice` (main.dart `_bootstrap`, where the welcome screen was asked):

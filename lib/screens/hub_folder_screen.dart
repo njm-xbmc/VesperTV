@@ -105,9 +105,26 @@ class _HubFolderScreenState extends State<HubFolderScreen> {
   ValueNotifier<int> _wideTickOf(String rowKey) =>
       _wideTicks.putIfAbsent(rowKey, () => ValueNotifier(0));
 
-  void _setExpanded((String, int, String) card) {
+  /// The backdrop the wide card shows; null = none loads, the whole poster
+  /// stands in.
+  String? _expandedArt;
+
+  /// The focused card that has no backdrop: it stays a poster until its
+  /// trailer plays, which its hidden video does.
+  (String, int, String)? _videoHost;
+
+  void _setVideoHost((String, int, String)? card) {
+    final before = _videoHost;
+    if (before == card) return;
+    _videoHost = card;
+    if (before != null) _wideTicks[before.$1]?.value++;
+    if (card != null) _wideTickOf(card.$1).value++;
+  }
+
+  void _setExpanded((String, int, String) card, String? art) {
     final before = _expanded;
     _expanded = card;
+    _expandedArt = art;
     if (before != null && before.$1 != card.$1) {
       _wideTicks[before.$1]?.value++;
     }
@@ -131,7 +148,7 @@ class _HubFolderScreenState extends State<HubFolderScreen> {
     if (meta.id != e.$3 || !(_nodes[row.key]?[e.$2]?.hasFocus ?? false)) {
       return null;
     }
-    return (meta.backgroundUrl?.isNotEmpty ?? false) ? e.$2 : null;
+    return e.$2;
   }
 
   /// Closes the wide card (another card took the focus, a page opened).
@@ -141,24 +158,39 @@ class _HubFolderScreenState extends State<HubFolderScreen> {
     _dropWideArt();
     final before = _expanded;
     _expanded = null;
+    _expandedArt = null;
+    _setVideoHost(null);
     if (before != null) _wideTicks[before.$1]?.value++;
     return before != null;
   }
 
-  /// Card [i] of [row] opens wide after two seconds of focus (0.5 s with
-  /// card trailers, whose player starts at 1 s), when it has a backdrop and
-  /// the page is in front, once that backdrop is in ([WideCardArt]).
+  /// Card [i] of [row] opens wide after two seconds of focus, or when its
+  /// trailer starts (never before [CardTrailerSlot.widenAfter]: like the
+  /// Media Hub rows), when the page is in front, once a backdrop is in
+  /// ([WideCardArt]); without one, once its trailer plays.
   void _armWide(ArchiveRow row, int i) {
     _wideTimer?.cancel();
     _wideTimer = null;
     _dropWideArt();
+    _setVideoHost(null);
     final meta = row.items[i];
-    if (!_wideCards || !(meta.backgroundUrl?.isNotEmpty ?? false)) {
+    final trailers = _cardTrailersOn;
+    if (!_wideCards || (!HubBackdrops.mayHave(meta) && !trailers)) {
       _cardTrailer.stop();
       return;
     }
     final node = _node(row.key, i);
-    final trailers = _cardTrailersOn;
+    bool still() =>
+        mounted && node.hasFocus && ModalRoute.of(context)?.isCurrent == true;
+    void widen(String? art) {
+      if (!still()) return;
+      _setExpanded((row.key, i, meta.id), art);
+      // The wider card stays in view.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && node.hasFocus) _reveal(row, i, wide: true);
+      });
+    }
+
     if (trailers) {
       final source = row.sourceAt(i);
       _cardTrailer.arm(
@@ -169,43 +201,58 @@ class _HubFolderScreenState extends State<HubFolderScreen> {
               node.hasFocus &&
               _lastIndex[row.key] == i &&
               ModalRoute.of(context)?.isCurrent == true,
-          find: () => CardTrailer.findIn(context, meta, source));
+          find: () => CardTrailer.findIn(context, meta, source),
+          // No backdrop: a poster until its trailer really plays.
+          onPlaying: () {
+            if (_expanded == null && _videoHost?.$3 == meta.id) widen(null);
+          },
+          onStart: () {
+            if (_expanded != null || !still()) return;
+            final art = _wideArt;
+            if (art != null && art.result == true) {
+              widen(art.url);
+            } else {
+              _setVideoHost((row.key, i, meta.id));
+            }
+          });
     } else {
       _cardTrailer.stop();
     }
+    final source = row.sourceAt(i);
+    final service = context.read<ArchiveService>();
+    WideCardArt load() => WideCardArt.load(context,
+        backdrop: meta.backgroundUrl,
+        otherBackdrop: () => HubBackdrops.fromMeta(meta,
+            () => service.meta(source, meta, registerIdentities: false)),
+        logo: meta.logo,
+        source: source.name);
     _wideArtTimer = Timer(WideCardArt.warmAfter, () {
       _wideArtTimer = null;
       if (!mounted || !node.hasFocus) return;
-      _wideArt = WideCardArt.load(context,
-          backdrop: meta.backgroundUrl!, logo: meta.logo);
+      _wideArt = load();
     });
-    bool still() =>
-        mounted && node.hasFocus && ModalRoute.of(context)?.isCurrent == true;
-    void widen() {
-      if (!still()) return;
-      _setExpanded((row.key, i, meta.id));
-      // The wider card stays in view.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && node.hasFocus) _reveal(row, i, wide: true);
-      });
-    }
 
-    _wideTimer = Timer(Duration(milliseconds: trailers ? 500 : 2000), () {
+    _wideTimer = Timer(const Duration(seconds: 2), () {
       _wideTimer = null;
-      if (!still()) return;
+      if (_expanded != null || !still()) return;
       _wideArtTimer?.cancel();
       _wideArtTimer = null;
-      final art = _wideArt ??= WideCardArt.load(context,
-          backdrop: meta.backgroundUrl!, logo: meta.logo);
-      // A backdrop that can't load keeps the poster, unless the trailer
-      // needs the room.
+      final art = _wideArt ??= load();
+      void answer(bool ok) {
+        if (ok) {
+          widen(art.url);
+        } else if (trailers && still()) {
+          _setVideoHost((row.key, i, meta.id));
+        }
+      }
+
       final loaded = art.result;
       if (loaded != null) {
-        if (loaded || trailers) widen();
+        answer(loaded);
         return;
       }
       art.ready.then((ok) {
-        if (identical(_wideArt, art) && (ok || trailers)) widen();
+        if (identical(_wideArt, art)) answer(ok);
       });
     });
   }
@@ -388,13 +435,20 @@ class _HubFolderScreenState extends State<HubFolderScreen> {
               bottom: 0,
               left: narrow ? 0 : size.width * 0.2,
               child: Stack(fit: StackFit.expand, children: [
-                ValueListenableBuilder<int>(
-                  valueListenable: _focusTick,
-                  builder: (_, __, ___) => DetailBackdrop(
-                      url: _focused?.backgroundUrl ??
-                          _focused?.posterUrl ??
-                          folder.backdropUrl,
-                      fadeLeft: true),
+                ListenableBuilder(
+                  listenable:
+                      Listenable.merge([_focusTick, HubBackdrops.changes]),
+                  builder: (_, __) {
+                    final focused = _focused;
+                    return DetailBackdrop(
+                        url: (focused == null
+                                ? null
+                                : HubBackdrops.pick(focused) ??
+                                    focused.posterUrl) ??
+                            folder.backdropUrl,
+                        fadeLeft: true,
+                        onFailed: HubBackdrops.failed);
+                  },
                 ),
                 const DecoratedBox(
                   decoration: BoxDecoration(
@@ -561,9 +615,13 @@ class _HubFolderScreenState extends State<HubFolderScreen> {
                 tag: meta.releaseTag?.label,
                 tagStrong: meta.releaseTag == HubReleaseTag.isNew,
                 wideWidth: i == wideAt ? PosterCard.wideCardWidth : null,
-                wideImageUrl: meta.backgroundUrl,
+                wideImageUrl: i == wideAt ? _expandedArt : null,
                 wideLogoUrl: meta.logo,
-                wideVideo: i == wideAt && _cardTrailersOn
+                wideVideo: _cardTrailersOn &&
+                        (i == wideAt ||
+                            (_videoHost?.$1 == row.key &&
+                                _videoHost?.$2 == i &&
+                                _videoHost?.$3 == meta.id))
                     ? _cardTrailer.video(row.key, meta.id)
                     : null,
                 tapToPreview: _touch,

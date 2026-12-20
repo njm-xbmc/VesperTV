@@ -55,7 +55,7 @@ class DevicesSyncStep extends WalkthroughStep {
     return WalkthroughCard(
       title: tr('VesperTV on another device too?'),
       body: tr(
-          'Sync keeps your playlists, favourites, settings and where you stopped the same on every device you link. Link one later with its code in Settings > Backup & devices > Sync.'),
+          'Sync keeps your playlists, favourites, settings and where you stopped the same on every device you link. Add one later with its code in Settings > Sync.'),
       actions: [
         WalkthroughAction(tr('Set up Sync'), () async {
           await host.openScreen<void>(

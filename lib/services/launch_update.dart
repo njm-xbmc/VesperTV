@@ -19,6 +19,10 @@ class LaunchUpdate {
   @visibleForTesting
   static void reset() => _checked = false;
 
+  /// Tests: GitHub's answer.
+  @visibleForTesting
+  static Future<UpdateInfo?> Function()? debugCheck;
+
   /// The update to offer, quietly null when offline, rate-limited, up to
   /// date, already checked this launch, or the viewer skipped this exact
   /// version. Apple installs App Store updates itself.
@@ -27,10 +31,13 @@ class LaunchUpdate {
     _checked = true;
     final channel = UpdateChannel.parse(storage.getUpdateChannel());
     // After the launch quiet period (StartupQuiet): the remote first.
-    await StartupQuiet.after(const Duration(seconds: 3));
+    if (debugCheck == null) {
+      await StartupQuiet.after(const Duration(seconds: 3));
+    }
     UpdateInfo? update;
     try {
-      update = await AppUpdateService().checkForUpdate(channel: channel);
+      update = await (debugCheck?.call() ??
+          AppUpdateService().checkForUpdate(channel: channel));
     } catch (_) {
       return null;
     }

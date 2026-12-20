@@ -104,4 +104,34 @@ void main() {
     await VodBuffering.configure(_Controller(), _channel('arc_vod_1'));
     expect(called, isFalse);
   });
+
+  test('a movie / episode tells the native player before its first start', () {
+    final headers = {'User-Agent': 'App/1'};
+    final movie = VodBuffering.withOnDemandHint(headers, _channel('xt_vod_1'));
+    expect(movie[VodBuffering.onDemandHeader], '0');
+    // A resume: where the player starts (one load there, not 5 s at 0:00).
+    expect(
+        VodBuffering.withOnDemandHint(headers, _channel('xt_vod_1'),
+            startMs: 1234567)[VodBuffering.onDemandHeader],
+        '1234567');
+    // A Trakt / Simkl fraction: no hint, the old start until its seek.
+    expect(
+        VodBuffering.withOnDemandHint(headers, _channel('xt_vod_1'),
+            startMs: null),
+        same(headers));
+    expect(movie['User-Agent'], 'App/1');
+    expect(headers.containsKey(VodBuffering.onDemandHeader), isFalse,
+        reason: 'the caller\'s map is left alone');
+    // Live and transient players (trailers, catch-up) keep the live start.
+    expect(VodBuffering.withOnDemandHint(headers, _channel('xt_live_1')),
+        same(headers));
+    expect(
+        VodBuffering.withOnDemandHint(
+            headers, _channel('xt_vod_1', transient: true)),
+        same(headers));
+    // Only Android's player knows the header.
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    expect(VodBuffering.withOnDemandHint(headers, _channel('xt_vod_1')),
+        same(headers));
+  });
 }

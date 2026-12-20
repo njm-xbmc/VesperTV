@@ -45,6 +45,10 @@ class PlayOnTvTv {
   /// Its place on this phone's sync (relay path).
   String? slot;
 
+  /// The sync [slot] is on: the household's, or a profile's own sync this
+  /// phone and the TV are both on (null = the household's, as before).
+  PlayOnTvSyncAccess? via;
+
   /// On this phone's sync (its label, or its Wi-Fi tag matched).
   bool synced;
 
@@ -91,6 +95,8 @@ class PlayOnTvSender {
     required this.name,
     required this.syncAccess,
     required this.syncedDevices,
+    this.profileAccesses = _noAccesses,
+    this.syncedDevicesOn,
     required this.appHeaders,
     this.discoveryPort = kPlayOnTvDiscoveryPort,
     this.probeTargets,
@@ -104,6 +110,13 @@ class PlayOnTvSender {
   final String Function() name;
   final Future<PlayOnTvSyncAccess?> Function() syncAccess;
   final Future<List<PlayOnTvSyncedDevice>> Function() syncedDevices;
+
+  /// The profile syncs this phone is on ([PlayOnTvSyncAccess.viewer] set)
+  /// and the devices of one: TVs are looked for on each of them too (a
+  /// phone with only a profile's own sync, cillfog 2026-12-18).
+  final Future<List<PlayOnTvSyncAccess>> Function() profileAccesses;
+  final Future<List<PlayOnTvSyncedDevice>> Function(PlayOnTvSyncAccess)?
+      syncedDevicesOn;
   final Map<String, String> appHeaders;
   final int discoveryPort;
 
@@ -114,6 +127,7 @@ class PlayOnTvSender {
   final void Function(String line) log;
 
   static void _print(String line) => debugPrint(line);
+  static Future<List<PlayOnTvSyncAccess>> _noAccesses() async => const [];
 
   /// TVs on the Wi-Fi: every TV answering the probe within [wait].
   ///
@@ -278,8 +292,16 @@ class PlayOnTvSender {
       } else if (!existing.onWifi) {
         existing.features ??= tv.features;
       }
+      // The relay path: the first sync that has it, or one where it is
+      // open when the first one says it isn't (its slot and keys go
+      // together).
+      if (tv.slot != null &&
+          (existing.slot == null || (!existing.relayOnline && tv.relayOnline))) {
+        existing
+          ..slot = tv.slot
+          ..via = tv.via;
+      }
       existing
-        ..slot ??= tv.slot
         ..synced = existing.synced || tv.synced
         ..relayOnline = existing.relayOnline || tv.relayOnline;
       if (tv.slot != null) existing.name = tv.name;
@@ -287,14 +309,8 @@ class PlayOnTvSender {
     }
 
     final wifi = discover();
-    final synced = access == null
-        ? Future.value(const <PlayOnTvSyncedDevice>[])
-        : syncedDevices().catchError((Object e) {
-            log('PlayOnTv: sync devices unavailable (${e.runtimeType})');
-            return const <PlayOnTvSyncedDevice>[];
-          });
-    // The sync's list first when it's quicker (the probe waits 1.5 s).
-    unawaited(synced.then((devices) {
+    void mergeSynced(
+        List<PlayOnTvSyncedDevice> devices, PlayOnTvSyncAccess? on) {
       for (final d in devices) {
         if (d.kind != 'tv' && d.kind != 'computer') continue;
         final host =
@@ -308,10 +324,41 @@ class PlayOnTvSender {
             slot: d.slot,
             synced: true,
             features: d.features,
-            relayOnline: d.online && access?.relayRoot != null));
+            relayOnline: d.online && on?.relayRoot != null)
+          ..via = on);
       }
       onUpdate?.call(list());
-    }));
+    }
+
+    final synced = access == null
+        ? Future.value(const <PlayOnTvSyncedDevice>[])
+        : syncedDevices().catchError((Object e) {
+            log('PlayOnTv: sync devices unavailable (${e.runtimeType})');
+            return const <PlayOnTvSyncedDevice>[];
+          });
+    // The sync's list first when it's quicker (the probe waits 1.5 s).
+    final household = synced.then((devices) => mergeSynced(devices, access));
+    // Then each profile sync's (after the household's: a TV on both keeps
+    // the household's path).
+    final profiles = household.then((_) async {
+      final listOf = syncedDevicesOn;
+      if (listOf == null) return;
+      List<PlayOnTvSyncAccess> all;
+      try {
+        all = await profileAccesses();
+      } catch (_) {
+        return;
+      }
+      for (final a in all) {
+        if (a.syncId == access?.syncId) continue;
+        try {
+          mergeSynced(await listOf(a), a);
+        } catch (e) {
+          log('PlayOnTv: a profile sync\'s devices unavailable '
+              '(${e.runtimeType})');
+        }
+      }
+    });
     // The probe's answers in a local of their own before the loop.
     final onWifi = await wifi;
     for (final tv in onWifi) {
@@ -323,7 +370,7 @@ class PlayOnTvSender {
       }
       merge(tv);
     }
-    await synced;
+    await profiles;
     final result = list();
     onUpdate?.call(result);
     log('PlayOnTv: ${result.length} TV(s): '
@@ -353,9 +400,14 @@ class PlayOnTvSender {
       return PlayOnTvAnswer(
           !tv.reachable ? PlayOnTvResult.offline : _noMusic(tv.features));
     }
-    if (tv.slot != null && access != null && root != null) {
-      final answer = await _sendRelay(tv.slot!, message, access, root);
-      log('PlayOnTv: sent through the sync: ${answer.result.name}');
+    // Through the sync the TV was found on.
+    final through = tv.via ?? access;
+    final throughRoot = tv.via == null ? root : tv.via!.relayRoot;
+    if (tv.slot != null && through != null && throughRoot != null) {
+      final answer = await _sendRelay(tv.slot!, message, through, throughRoot);
+      log('PlayOnTv: sent through the '
+          '${through.viewer == null ? 'sync' : 'profile\'s sync'}: '
+          '${answer.result.name}');
       return answer;
     }
     log('PlayOnTv: no way to reach the TV');

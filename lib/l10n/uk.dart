@@ -14,6 +14,14 @@ const Map<String, String> kUk = {
       'Посилання скопійовано',
   'Channel not found for this link':
       'Канал за цим посиланням не знайдено',
+  'Title not found for this link':
+      'За цим посиланням не знайдено фільм чи серіал',
+  "Titles opened from other apps":
+      "Фільми й серіали з інших застосунків",
+  "When another app (a launcher such as Vesper Home) opens a movie or show that both Media Hub and your playlists have: ask each time, or open its Media Hub page or its playlist page right away. A title only one of them has opens there.":
+      "Коли інший застосунок (лаунчер, як-от Vesper Home) відкриває фільм чи серіал, який є і в Media Hub, і у ваших плейлистах: питати щоразу або одразу відкривати його сторінку в Media Hub чи сторінку в плейлисті. Те, що є лише в одному з них, відкривається там.",
+  "My playlists":
+      "Мої плейлисти",
   'Opening this link on an Android device with VesperTV plays this channel. Use it in a remote or automation app.':
       'Якщо відкрити це посилання на пристрої Android з VesperTV, увімкнеться цей канал. Використовуйте його в застосунку пульта або автоматизації.',
   "New episodes": "Нові епізоди",
@@ -1898,10 +1906,11 @@ const Map<String, String> kUk = {
   "Failed": "Помилка",
   "Live channel": "Канал в ефірі",
   "Start early: {min} min": "Почати раніше: {min} хв",
-  "Before the game's scheduled start": "До запланованого початку гри",
+  "Before a show's or game's scheduled start":
+      "До запланованого початку передачі або гри",
   "Keep recording: {min} min": "Продовжувати запис: {min} хв",
-  "After the scheduled end, for overtime and delays":
-      "Після запланованого кінця, на випадок овертайму та затримок",
+  "After a show's or game's scheduled end, for overtime and late programmes. Ends sooner when another recording needs the connection.":
+      "Після запланованого кінця передачі або гри, на овертайми та затримки. Закінчується раніше, якщо з'єднання потрібне іншому запису.",
   "Space for recordings: {gb} GB": "Місце для записів: {gb} ГБ",
   "{used} used. Recording stops when this is full or the storage has less than 1 GB left.":
       "Використано {used}. Запис зупиняється, коли місце заповнено або в сховищі залишилося менше 1 ГБ.",
@@ -4236,8 +4245,8 @@ const Map<String, String> kUk = {
       "Швидкість завантаження",
   "How fast the provider sends it (last 5 s)":
       "Як швидко його надсилає постачальник (останні 5 с)",
-  "Stream needs":
-      "Потоку потрібно",
+  "Bitrate":
+      "Бітрейт",
   "The bitrate the stream plays at":
       "Бітрейт, з яким відтворюється потік",
   "Data used":
@@ -4435,6 +4444,7 @@ const Map<String, String> kUk = {
   "Cloudflare's speed test is pausing this connection after too many tests. Try again in {n} min.":
       "Тест швидкості Cloudflare призупинив це з'єднання після надто багатьох тестів. Спробуйте ще раз за {n} хв.",
   "Media Hub rows": "Рядки Media Hub",
+  "Your categories": "Ваші категорії",
   "No trailer found for this title.":
       "Для цієї назви не знайдено трейлера.",
   "On digital {date}": "У цифрі з {date}",
@@ -5966,6 +5976,8 @@ const Map<String, String> kUk = {
   "Same episode":
       "Та сама серія",
   // Movies / TV Shows: their own search (2026-12-12).
+  'Show results in a grid': 'Показати результати сіткою',
+  'Show results in rows': 'Показати результати рядами',
   "Search Movies":
       "Пошук фільмів",
   "Search TV Shows":
@@ -6010,6 +6022,1055 @@ const Map<String, String> kUk = {
       "На цьому пристрої немає сторінки, щоб дозволити показ поверх інших додатків, тож PiP на ньому не працюватиме.",
   "VesperTV PiP":
       "VesperTV PiP",
+  "Voice typing didn't work. Try again, or type.":
+      "Голосове введення не спрацювало. Спробуйте ще раз або введіть текст.",
+  "VesperTV's keyboard types with the remote: letters, numbers and symbols, and its microphone key types what you say. You can change it in Settings > Advanced > Device fixes.":
+      "Клавіатура VesperTV друкує пультом: літери, цифри та символи, а її клавіша мікрофона вводить те, що ви кажете. Змінити це можна в Налаштування > Додатково > Виправлення для пристроїв.",
+  "Letters, numbers, symbols, and a microphone key where the box can type by voice":
+      "Літери, цифри, символи та клавіша мікрофона, якщо пристрій підтримує голосове введення",
+  "Letters, numbers and symbols. Fire TV gives apps no voice typing: for the remote's microphone, keep the TV keyboard":
+      "Літери, цифри та символи. Fire TV не дає застосункам голосового введення: для мікрофона пульта залиште клавіатуру телевізора",
+  // Frost theme (2026-12-14).
+  "Frost theme": "Тема «Іній»",
+  "Frosted glass panels over a soft glow in your theme colours, or over your Home wallpaper. Just for this profile.":
+      "Панелі з матового скла на м’якому сяйві в кольорах вашої теми або на шпалерах головної. Лише для цього профілю.",
+  "Remote: {phone}":
+      "Пульт: {phone}",
+  "Allow {phone} to control VesperTV on this TV?":
+      "Дозволити {phone} керувати VesperTV на цьому телевізорі?",
+  "Connecting to {tv}…":
+      "Підключення до {tv}…",
+  "{tv} didn't allow this phone":
+      "{tv} не дозволив цей телефон",
+  "{tv} is asking about another phone. Try again.":
+      "{tv} уже питає про інший телефон. Спробуйте ще раз.",
+  "Pick a profile on {tv} first":
+      "Спершу виберіть профіль на {tv}",
+  "Turn on Play on TV on {tv}":
+      "Увімкніть «Відтворити на телевізорі» на {tv}",
+  "Not on the same Wi-Fi as {tv}":
+      "Не в тій самій мережі Wi-Fi, що й {tv}",
+  "Add to Home screen":
+      "Додати на головний екран",
+  "This phone's home screen doesn't take shortcuts":
+      "Головний екран цього телефона не приймає ярлики",
+  "Choose a TV":
+      "Виберіть телевізор",
+  "No TV found on this Wi-Fi. Open VesperTV on your TV.":
+      "У цій мережі Wi-Fi телевізор не знайдено. Відкрийте VesperTV на телевізорі.",
+  "Sections":
+      "Розділи",
+  "Edit order":
+      "Змінити порядок",
+  "Options":
+      "Параметри",
+  "Recall":
+      "Недавні",
+  "Round trip":
+      "Туди й назад",
+  "Press to TV":
+      "Натискання → ТБ",
+  "Keep at least two tabs":
+      "Залиште щонайменше дві вкладки",
+  "The same order as the tabs on the TV. Drag a tab under \"In More\" to put it in More.":
+      "Той самий порядок, що й вкладки на телевізорі. Перетягніть вкладку під «У Більше», щоб перенести її в Більше.",
+  "In More":
+      "У Більше",
+  "Nothing is playing on the TV":
+      "На телевізорі нічого не відтворюється",
+  "Arrows and OK":
+      "Стрілки та OK",
+  "Type for the TV":
+      "Введіть для телевізора",
+  "Typing on the TV":
+      "Введення на телевізорі",
+  "Drive VesperTV on your TV from this phone":
+      "Керуйте VesperTV на телевізорі з цього телефона",
+  "Enter the TV's address":
+      "Введіть адресу телевізора",
+  "Full screen on the TV":
+      "На весь екран на телевізорі",
+  "Add this page to your Home screen to keep the remote one tap away.":
+      "Додайте цю сторінку на головний екран, щоб пульт був під рукою.",
+  "Can't reach the TV. Is VesperTV open on it? If its address changed, scan its QR code again.":
+      "Не вдається з'єднатися з телевізором. Чи відкрито на ньому VesperTV? Якщо його адреса змінилася, знову відскануйте QR-код.",
+  "Scan the QR code on your TV: Settings > Backup & devices > Vesper Remote.":
+      "Відскануйте QR-код на телевізорі: Налаштування > Резервні копії та пристрої > Vesper Remote.",
+  "This TV no longer knows this phone. Scan the QR code on the TV again.":
+      "Цей телевізор більше не знає цей телефон. Знову відскануйте QR-код на телевізорі.",
+  "This is another TV. Scan the QR code on the TV you want to use.":
+      "Це інший телевізор. Відскануйте QR-код на телевізорі, яким хочете керувати.",
+  "Vesper Remote uses the Play on TV switch, which is off on this TV.":
+      "Vesper Remote використовує перемикач «Відтворити на телевізорі», який на цьому телевізорі вимкнено.",
+  "Turn on Play on TV":
+      "Увімкнути «Відтворити на телевізорі»",
+  "Connect this TV to Wi-Fi to use Vesper Remote.":
+      "Під'єднайте цей телевізор до Wi-Fi, щоб користуватися Vesper Remote.",
+  "Scan with your phone's camera: it becomes this TV's remote, no app needed.":
+      "Відскануйте камерою телефона: він стане пультом цього телевізора, без застосунку.",
+  "Your phone and this TV on the same Wi-Fi. Add the page to the phone's Home screen to keep it.":
+      "Телефон і цей телевізор в одній мережі Wi-Fi. Додайте сторінку на головний екран телефона, щоб зберегти її.",
+  "Vesper Remote uses the Play on TV switch, which is off on this computer.":
+      "Vesper Remote використовує перемикач «Відтворити на телевізорі», який на цьому комп'ютері вимкнено.",
+  "Connect this computer to your home network to use Vesper Remote.":
+      "Під'єднайте цей комп'ютер до домашньої мережі, щоб користуватися Vesper Remote.",
+  "Scan with your phone's camera: it becomes this computer's remote, no app needed.":
+      "Відскануйте камерою телефона: він стане пультом цього комп'ютера, без застосунку.",
+  "Your phone and this computer on the same home network. Add the page to the phone's Home screen to keep it.":
+      "Телефон і цей комп'ютер в одній домашній мережі. Додайте сторінку на головний екран телефона, щоб зберегти її.",
+  "Windows may ask the first time: allow VesperTV on private networks.":
+      "Уперше Windows може запитати: дозвольте VesperTV у приватних мережах.",
+  "Each code is new: every phone keeps its own. Play on TV > Forget allowed phones removes them.":
+      "Кожен код новий: кожен телефон зберігає свій. «Відтворити на телевізорі» > «Забути дозволені телефони» їх видаляє.",
+  "Your phone as the remote: scan a code, no app needed":
+      "Телефон як пульт: відскануйте код, без застосунку",
+  // Setup through a phone (General).
+  "A PIN for the TV (4 digits): it keeps the kids profile closed":
+      "PIN-код для телевізора (4 цифри): він тримає дитячий профіль закритим",
+  "A child watches too: add a kids profile":
+      "Дивиться й дитина: додайте дитячий профіль",
+  "Add a playlist first.":
+      "Спершу додайте плейлист.",
+  "Add the playlist":
+      "Додати плейлист",
+  "All set!":
+      "Усе готово!",
+  "Basic or Advanced":
+      "Базовий чи розширений",
+  "Checking the playlist…":
+      "Перевірка плейлиста…",
+  "Checking with your provider…":
+      "Перевірка в провайдера…",
+  "Connect this TV to Wi-Fi first.":
+      "Спершу підключіть цей телевізор до Wi-Fi.",
+  "Done with groups":
+      "Групи готові",
+  "EPG (XMLTV) URL (optional)":
+      "URL EPG (XMLTV) (необов'язково)",
+  "Each choice shows on the TV at once.":
+      "Кожен вибір одразу з'являється на телевізорі.",
+  "Enjoy VesperTV. Everything is in Settings on the TV.":
+      "Приємного перегляду з VesperTV. Усе є в Налаштуваннях на телевізорі.",
+  "Finish":
+      "Готово",
+  "Finish closes the setup on the TV. Everything stays in Settings there.":
+      "Готово закриває налаштування на телевізорі. Усе залишається там у Налаштуваннях.",
+  "Hide the groups you never watch: a shorter guide, faster on small boxes. Nothing is deleted.":
+      "Сховайте групи, які ви ніколи не дивитеся: коротший гід, швидший на невеликих приставках. Нічого не видаляється.",
+  "It opens in a new tab. Come back to this one when you are done.":
+      "Відкривається в новій вкладці. Поверніться до цієї, коли закінчите.",
+  "M3U playlist URL":
+      "URL плейлиста M3U",
+  "Open the groups page":
+      "Відкрити сторінку груп",
+  "Pick at least one league.":
+      "Оберіть щонайменше одну лігу.",
+  "Scan the QR code on the TV: its setup walkthrough > Set up through my phone.":
+      "Відскануйте QR-код на телевізорі: його майстер налаштування > Налаштувати через мій телефон.",
+  "Scan with your phone's camera, on the same Wi-Fi. The whole setup is on the phone, and each step happens here at once.":
+      "Скануйте камерою телефона в тій самій мережі Wi-Fi. Усе налаштування відбувається на телефоні, а кожен крок одразу застосовується тут.",
+  "Set up through my phone":
+      "Налаштувати через мій телефон",
+  "Set up through your phone":
+      "Налаштувати через ваш телефон",
+  "Setup through your phone uses the Play on TV switch, which is off on this device.":
+      "Налаштування через телефон використовує перемикач Відтворити на телевізорі, який вимкнено на цьому пристрої.",
+  "Something went wrong. Try again.":
+      "Щось пішло не так. Спробуйте ще раз.",
+  "The PIN is 4 digits.":
+      "PIN-код складається з 4 цифр.",
+  "The TV and this page change at once.":
+      "Телевізор і ця сторінка змінюються одночасно.",
+  "The TV did not answer. Try again.":
+      "Телевізор не відповів. Спробуйте ще раз.",
+  "The TV's PIN":
+      "PIN-код телевізора",
+  "The child's name":
+      "Ім'я дитини",
+  "The leagues you follow: live scores and the channel for each game.":
+      "Ліги, за якими ви стежите: результати наживо та канал для кожного матчу.",
+  "The setup is closed on {tv}. Pick Set up through my phone on its first setup page to go on.":
+      "Налаштування закрито на {tv}. Щоб продовжити, оберіть Налаштувати через мій телефон на його першій сторінці налаштування.",
+  "Type a name.":
+      "Введіть ім'я.",
+  "Use the remote instead":
+      "Натомість скористатися пультом",
+  "What VesperTV shows when it starts.":
+      "Що VesperTV показує під час запуску.",
+  "What the kids profile can watch is picked on the TV: Settings > Profiles.":
+      "Що може дивитися дитячий профіль, обирається на телевізорі: Налаштування > Профілі.",
+  "What your provider gave you: an Xtream Codes login or an M3U link. VesperTV comes with no channels.":
+      "Те, що надав вам провайдер: логін Xtream Codes або посилання M3U. VesperTV не містить каналів.",
+  "Your name":
+      "Ваше ім'я",
+  "Your phone":
+      "Ваш телефон",
+  "skipped":
+      "пропущено",
+  "{phone} is setting up this TV. Each step shows here.":
+      "{phone} налаштовує цей телевізор. Кожен крок показано тут.",
+  // News (lib/services/news/).
+  "Adds a News tab: headlines from public news feeds for your country and region (Settings > News).":
+      "Додає вкладку Новини: заголовки з публічних стрічок новин вашої країни та регіону (Налаштування > Новини).",
+  "Adds a News tab: headlines, summaries and pictures from public news feeds (no full articles). OK on a story shows a code to read it on your phone and the live channels from your playlists that carry it.":
+      "Додає вкладку Новини: заголовки, короткий зміст і зображення з публічних стрічок (без повних статей). OK на новині показує код, щоб прочитати її на телефоні, і прямі канали з ваших плейлистів, що її показують.",
+  "Adds your state, province or region's local news. A region with no outlet of its own reads Google News for that place.":
+      "Додає місцеві новини вашого штату, провінції чи регіону. Регіон без власного медіа читає Google Новини для цього місця.",
+  "BREAKING":
+      "ТЕРМІНОВО",
+  "Breaking news":
+      "Термінові новини",
+  "Climate":
+      "Клімат",
+  "Economy":
+      "Економіка",
+  "Entertainment":
+      "Розваги",
+  "Gaming":
+      "Ігри",
+  "Headlines from public news feeds, by country and region.":
+      "Заголовки з публічних стрічок новин за країною та регіоном.",
+  "Health":
+      "Здоров'я",
+  "Play/Pause: read it or watch it live":
+      "Відтворення/Пауза: прочитати або дивитися наживо",
+  "National":
+      "Країна",
+  "News tab":
+      "Вкладка Новини",
+  "No channel for this story in your playlists.":
+      "Немає каналу для цієї новини у ваших плейлистах.",
+  "No stories here right now.":
+      "Наразі тут немає новин.",
+  "Not on a Kids profile":
+      "Не в дитячому профілі",
+  "OK: read the story · Hold OK: hide this outlet · Outlets and region: Settings > News":
+      "OK: читати · Утримуйте OK: приховати це медіа · Медіа й регіон: Налаштування > Новини",
+  "Outlets":
+      "Медіа",
+  "Politics":
+      "Політика",
+  "Region":
+      "Регіон",
+  "Scan to read the whole story on your phone":
+      "Скануйте, щоб прочитати всю новину на телефоні",
+  "Science":
+      "Наука",
+  "Tech":
+      "Технології",
+  "This device's country":
+      "Країна цього пристрою",
+  "Top stories":
+      "Головне",
+  "Topics":
+      "Теми",
+  "Where":
+      "Де",
+  "While VesperTV is open, a small pop-up at the top left when three or more of your outlets put the same story at the top within half an hour. It never takes the remote.":
+      "Поки VesperTV відкритий, невелике вікно вгорі ліворуч, коли три або більше ваших медіа ставлять ту саму новину нагору протягом пів години. Воно ніколи не забирає пульт.",
+  "Whole country":
+      "Уся країна",
+  "just now":
+      "щойно",
+  "{n} h ago":
+      "{n} год тому",
+  "{n} min ago":
+      "{n} хв тому",
+  "{outlet} hidden. Settings > News brings it back.":
+      "{outlet} приховано. Налаштування > Новини повертають його.",
+  // The App Store subscription (lib/services/app_purchase.dart).
+  "VesperTV subscription":
+      "Підписка VesperTV",
+  "Watch your own playlists, guide, Media Hub and Sports Trak on your iPhone, iPad and Apple TV.":
+      "Дивіться власні плейлисти, телепрограму, Media Hub і Sports Trak на iPhone, iPad і Apple TV.",
+  "Loading prices…":
+      "Завантаження цін…",
+  "The App Store didn't answer. Check the network and try again.":
+      "App Store не відповів. Перевірте мережу й спробуйте ще раз.",
+  "Start the free trial":
+      "Почати безкоштовний пробний період",
+  "{trial}, then {renewal}.":
+      "{trial}, потім {renewal}.",
+  "Subscribe for {renewal}":
+      "Підписатися за {renewal}",
+  "Lifetime for {price}":
+      "Назавжди за {price}",
+  "Lifetime: pay once, no renewals.":
+      "Назавжди: один платіж, без поновлень.",
+  "Restore Purchases":
+      "Відновити покупки",
+  "Manage subscription":
+      "Керувати підпискою",
+  "Terms of Use":
+      "Умови використання",
+  "Privacy Policy":
+      "Політика конфіденційності",
+  "Thank you! Enjoy VesperTV.":
+      "Дякуємо! Приємного перегляду з VesperTV.",
+  "Waiting for approval. VesperTV opens up once it is approved.":
+      "Очікує схвалення. VesperTV відкриється, щойно його схвалять.",
+  "Nothing to restore on this Apple Account.":
+      "На цьому обліковому записі Apple нічого відновлювати.",
+  "On Apple TV: Settings > Users and Accounts > your account > Subscriptions.":
+      "На Apple TV: Параметри > Користувачі й облікові записи > ваш обліковий запис > Підписки.",
+  "Scan to read it on your phone":
+      "Скануйте, щоб прочитати на телефоні",
+  "Payment is charged to your Apple Account. The subscription renews automatically unless it is cancelled at least 24 hours before the end of the period. Manage or cancel it in your Apple Account settings.":
+      "Оплата стягується з вашого облікового запису Apple. Підписка поновлюється автоматично, якщо її не скасовано щонайменше за 24 години до кінця періоду. Керуйте нею або скасуйте її в параметрах облікового запису Apple.",
+  "{n}-day free trial":
+      "Безкоштовний пробний період: {n} дн.",
+  "{n}-week free trial":
+      "Безкоштовний пробний період: {n} тиж.",
+  "{n}-month free trial":
+      "Безкоштовний пробний період: {n} міс.",
+  "{n}-year free trial":
+      "Безкоштовний пробний період: {n} р.",
+  "{price} a year":
+      "{price} на рік",
+  "{price} a month":
+      "{price} на місяць",
+  "{price} a week":
+      "{price} на тиждень",
+  "Not subscribed":
+      "Без підписки",
+  "Lifetime: thank you!":
+      "Назавжди: дякуємо!",
+  "Subscribed":
+      "Підписку оформлено",
+  "Free trial until {date}":
+      "Пробний період до {date}",
+  "Subscribed until {date}":
+      "Підписка до {date}",
+  "Videos play with the VesperTV subscription. Start the free trial with Subscription below, or later from Settings > Help.":
+      "Відео відтворюються з підпискою VesperTV. Почніть безкоштовний пробний період кнопкою Підписка нижче або пізніше в Налаштування > Довідка.",
+  "Subscription":
+      "Підписка",
+  "Purchases are turned off on this device (Screen Time).":
+      "Покупки вимкнено на цьому пристрої (Екранний час).",
+  "Open Settings > your name > Subscriptions.":
+      "Відкрийте Параметри > ваше ім'я > Підписки.",
+  "Regions in {country}":
+      "Регіони: {country}",
+  "Adds this state, province or region's local news. Pick as many as you like. A region with no outlet of its own reads Google News for that place.":
+      "Додає місцеві новини цього штату, провінції чи регіону. Вибирайте скільки завгодно. Регіон без власного медіа читає Google Новини для цього місця.",
+  "Regions in other countries":
+      "Регіони інших країн",
+  "Add a region from another country":
+      "Додати регіон з іншої країни",
+  "For a region across a border: its local news joins your feed, your country stays the main one.":
+      "Для регіону за кордоном: його місцеві новини додаються, ваша країна лишається основною.",
+  "Read the full story":
+      "Читати всю новину",
+  "This story can't be shown here, scan to read it on your phone.":
+      "Цю новину не можна показати тут, скануйте, щоб прочитати її на телефоні.",
+  "Read on {outlet}":
+      "Читати на {outlet}",
+  "PiP window style":
+      "Стиль вікна PiP",
+  "How the player's PiP plays over other apps. Automatic: VesperTV's own window when the box allows Display over other apps, else Android's picture in picture. Google TV's home screen hides VesperTV's window: pick Android's picture in picture there.":
+      "Як PiP плеєра грає поверх інших застосунків. Автоматично: вікно VesperTV, коли пристрій дозволяє Показ поверх інших застосунків, інакше картинка в картинці Android. Головний екран Google TV ховає вікно VesperTV: виберіть там картинку в картинці Android.",
+  "VesperTV's window":
+      "Вікно VesperTV",
+  "Android's picture in picture":
+      "Картинка в картинці Android",
+  "This box doesn't offer it":
+      "Цей пристрій цього не пропонує",
+  "On this box: {style}.":
+      "На цьому пристрої: {style}.",
+  "No PiP":
+      "Без PiP",
+  "Profiles on this device":
+      "Профілі на цьому пристрої",
+  "The profile in use stays on this device. Switch to another one first.":
+      "Профіль, що використовується, лишається на цьому пристрої. Спершу перейдіть на інший.",
+  "At least one profile stays on this device.":
+      "Принаймні один профіль лишається на цьому пристрої.",
+  "Choose the profiles this device offers in \"Who is watching?\" and on Home. The others stay in the sync: their favourites and watch history keep syncing, and they can be shown here again at any time. A profile made on another device shows here from the next start.":
+      "Виберіть профілі, які цей пристрій показує в «Хто дивиться?» і на головній. Інші лишаються в синхронізації: їхні вибрані та історія далі синхронізуються, і їх можна будь-коли знову показати тут. Профіль, створений на іншому пристрої, з’явиться тут під час наступного запуску.",
+  "Not on this device":
+      "Не на цьому пристрої",
+  "Show here":
+      "Показати тут",
+  "It is deleted on every device in sync, also where it is not shown.":
+      "Його буде видалено на всіх синхронізованих пристроях, навіть там, де він не показується.",
+  "Show \"{name}\" on this device?":
+      "Показати «{name}» на цьому пристрої?",
+  "This profile is not on this device. Show it here to switch to it.":
+      "Цього профілю немає на цьому пристрої. Покажіть його тут, щоб перейти на нього.",
+  "Show on this device":
+      "Показати на цьому пристрої",
+  "The profile in use stays on this device.":
+      "Профіль, що використовується, лишається на цьому пристрої.",
+  "Off: not in \"Who is watching?\" or on Home here. It keeps syncing.":
+      "Вимкнено: немає в «Хто дивиться?» і на головній тут. Далі синхронізується.",
+  "Read it":
+      "Прочитати вголос",
+  "Stop reading":
+      "Зупинити читання",
+  "Volume up":
+      "Гучніше",
+  "Volume down":
+      "Тихіше",
+  "Muted":
+      "Без звуку",
+  'Box volume':
+      "Гучність приставки",
+  'VesperTV volume':
+      "Гучність VesperTV",
+  "VesperTV's volume: {n}%":
+      "Гучність VesperTV: {n}%",
+  "VesperTV's sound is off":
+      "Звук VesperTV вимкнено",
+  'Show on its own row': 'Показувати в окремому ряду',
+  'Its games of the next 7 days in {tab}, every competition':
+      'Її матчі на найближчі 7 днів у {tab}, усі турніри',
+  'Touch pad': 'Сенсорна панель',
+  'D-pad': 'Хрестовина',
+  'Swipe to move, tap for OK': 'Проведіть, щоб рухатися, торкніться для OK',
+  "This channel's protection (DRM) couldn't be opened on this device, so its picture can't play. Check that your playlist's keys for it are current; if another app plays it here, please report it with a photo of the technical details below.":
+      "Не вдалося відкрити захист (DRM) цього каналу на цьому пристрої, тому його зображення не може відтворитися. Перевірте, чи ключі вашого плейлиста для нього актуальні; якщо інша програма відтворює його тут, повідомте про це з фото технічних подробиць нижче.",
+  'This event starts at {time}.': 'Ця подія починається о {time}.',
+  'This event starts tomorrow at {time}.': 'Ця подія починається завтра о {time}.',
+  'This event starts on {date} at {time}.': 'Ця подія починається {date} о {time}.',
+  // Update content at a set time (ContentUpdateTime).
+  'Update content at a set time': 'Оновлювати у визначений час',
+  'Every playlist and the guide update at this time each day, on every device of your sync (a few minutes apart). Off: only on the schedule above.': 'Кожен плейлист і програма передач оновлюються щодня в цей час на всіх пристроях вашої синхронізації (з різницею в кілька хвилин). Вимкнено: лише за розкладом вище.',
+  'No set time': 'Без визначеного часу',
+  // Sync: what each device syncs, the mother ship.
+  "Its profiles show here once it has synced with this version of VesperTV.": "Його профілі з'являться тут, щойно він синхронізується з цією версією VesperTV.",
+  "Your playlists, their guides, channel links and content updates.": "Ваші плейлисти, їхні телегіди, зв'язки каналів і оновлення вмісту.",
+  "Favourites & groups": "Обране й групи",
+  "Favourites, hidden and own groups, group colours and channel order.": "Обране, приховані й власні групи, кольори груп і порядок каналів.",
+  "Where you stopped, Continue Watching, the watch list and recent searches.": "Де ви зупинилися, Продовжити перегляд, список перегляду й нещодавні пошуки.",
+  "The look, tabs, Home rows, the guide and every setting not listed here.": "Вигляд, вкладки, ряди Головної, телегід і всі налаштування, яких тут немає.",
+  "Audio and subtitle choices, the player, Multiview and startup.": "Вибір звуку й субтитрів, програвач, Multiview і запуск.",
+  "Media Hub sources, rows and favourites, and your TMDB key.": "Джерела, ряди й обране Media Hub, а також ваш ключ TMDB.",
+  "Leagues, My Teams, channel picks and alerts.": "Ліги, Мої команди, вибрані канали й сповіщення.",
+  "Your music library and V-Musik settings.": "Ваша музична бібліотека й налаштування V-Musik.",
+  "Locked by the mother ship.": "Заблоковано кораблем-маткою.",
+  "Locked by the mother ship ({name}).": "Заблоковано кораблем-маткою ({name}).",
+  "Only the mother ship can change another device.": "Лише корабель-матка може змінювати інший пристрій.",
+  "Sync {part} again": "Знову синхронізувати: {part}",
+  "This device's own {part} will be replaced by the synced one.": "Те, що цей пристрій має в «{part}», буде замінено синхронізованою версією.",
+  "The own {part} of {device} will be replaced by the synced one.": "Те, що {device} має в «{part}», буде замінено синхронізованою версією.",
+  "At least one profile stays on {device}.": "Принаймні один профіль лишається на {device}.",
+  "Make this the mother ship": "Зробити кораблем-маткою",
+  "The mother ship can change what every device syncs and lock it. Each device can still change its own unless it is locked.": "Корабель-матка може змінювати, що синхронізує кожен пристрій, і блокувати це. Кожен пристрій і далі може змінювати своє, якщо його не заблоковано.",
+  "What this device syncs": "Що синхронізує цей пристрій",
+  "What {device} syncs": "Що синхронізує {device}",
+  "A part that is off keeps the device's own copy: it isn't sent to your other devices and their changes don't arrive there. Profiles, the parental PIN and sync itself always sync.": "Вимкнена частина зберігає власну копію пристрою: її не надсилають іншим пристроям, і їхні зміни туди не надходять. Профілі, батьківський PIN і сама синхронізація синхронізуються завжди.",
+  "This device is the mother ship": "Цей пристрій — корабель-матка",
+  "Favourites, groups and history then only match playlists added the same way on each device.": "Обране, групи й історія тоді збігаються лише з плейлистами, доданими однаково на кожному пристрої.",
+  "Profiles on {device}": "Профілі на {device}",
+  "Lock this device's choices": "Заблокувати вибір цього пристрою",
+  "It can't change them itself.": "Він не зможе змінити їх сам.",
+  "Mother ship": "Корабель-матка",
+  "Keeps its own: {parts}": "Зберігає власне: {parts}",
+  // Settings > Sync, its own category (2026-12-17).
+  "Sync is off":
+      "Синхронізацію вимкнено",
+  "Sync is full":
+      "Синхронізація заповнена",
+  "Syncing…":
+      "Синхронізація…",
+  "The last sync didn't go through":
+      "Остання синхронізація не вдалася",
+  "Waiting for the internet":
+      "Очікування інтернету",
+  "In sync · {time}":
+      "Синхронізовано · {time}",
+  "Every device on this sync. Remove one you no longer use.":
+      "Усі пристрої цієї синхронізації. Вилучіть той, яким більше не користуєтеся.",
+  "Who uses VesperTV on this device?":
+      "Хто користується VesperTV на цьому пристрої?",
+  "Send this device's changes and get the others' now.":
+      "Надіслати зміни цього пристрою та отримати зміни інших зараз.",
+  "Add a device":
+      "Додати пристрій",
+  "Show a code to type or scan on the other device.":
+      "Показати код, який треба ввести або відсканувати на іншому пристрої.",
+  "What this device syncs and which profiles it shows.":
+      "Що синхронізує цей пристрій і які профілі він показує.",
+  "Where the sync is stored, the recovery code, reset and stop.":
+      "Де зберігається синхронізація, код відновлення, скидання та зупинка.",
+  "Answer one question to start syncing.":
+      "Дайте відповідь на одне запитання, щоб почати синхронізацію.",
+  "Just me":
+      "Лише я",
+  "Only you use VesperTV here. Your setup follows you to your other devices.":
+      "Тут VesperTV користуєтеся лише ви. Ваші налаштування переходять на інші ваші пристрої.",
+  "My household":
+      "Моя родина",
+  "Several people use VesperTV here. Everyone's profiles follow to your other devices.":
+      "Тут VesperTV користуються кілька людей. Профілі всіх переходять на інші ваші пристрої.",
+  "Turn off a part this device keeps to itself.":
+      "Вимкніть частину, яку цей пристрій залишає собі.",
+  "Which profiles this device shows.":
+      "Які профілі показує цей пристрій.",
+  "Where the sync is stored":
+      "Де зберігається синхронізація",
+  "The way back in if you lose all your devices. Keep it somewhere safe.":
+      "Спосіб повернутися, якщо ви втратите всі пристрої. Зберігайте його в надійному місці.",
+  "Every other device stops syncing until you add it again.":
+      "Усі інші пристрої припиняють синхронізацію, доки ви не додасте їх знову.",
+  "I have a code from another device":
+      "У мене є код з іншого пристрою",
+  "Another device already syncs: join it with its code.":
+      "Інший пристрій уже синхронізується: приєднайтеся за його кодом.",
+  "On the other device, open Settings > Sync > I have a code from another device.":
+      "На іншому пристрої відкрийте Налаштування > Синхронізація > У мене є код з іншого пристрою.",
+  "This code works for one device, once. Create a new code to add another device.":
+      "Цей код діє для одного пристрою, один раз. Створіть новий код, щоб додати інший пристрій.",
+  "Sync is on. Your recovery code is in Settings > Sync > Advanced.":
+      "Синхронізацію ввімкнено. Код відновлення — у Налаштування > Синхронізація > Додатково.",
+  "This device can change what every device syncs.":
+      "Цей пристрій може змінювати, що синхронізує кожен пристрій.",
+  "Keep your playlists, favourites, settings and where you stopped the same on every device. No account needed.":
+      "Тримайте плейлисти, обране, налаштування й місце, де ви зупинилися, однаковими на кожному пристрої. Обліковий запис не потрібен.",
+  "Press OK to sync now.":
+      "Натисніть OK, щоб синхронізувати зараз.",
+  "Both devices stay up to date. On the other device: Settings > Sync > Add a device, then enter its code here.":
+      "Обидва пристрої залишаються актуальними. На іншому пристрої: Налаштування > Синхронізація > Додати пристрій, потім введіть його код тут.",
+  "Sync keeps your playlists, favourites, settings and where you stopped the same on every device you link. Add one later with its code in Settings > Sync.":
+      "Синхронізація тримає плейлисти, обране, налаштування й місце, де ви зупинилися, однаковими на кожному пов'язаному пристрої. Додайте пристрій пізніше за його кодом у Налаштування > Синхронізація.",
+  // Settings > Sync > Profiles (2026-12-17).
+  "a device":
+      "пристрій",
+  "Update VesperTV on {names} first":
+      "Спершу оновіть VesperTV на: {names}",
+  "Syncs with the household":
+      "Синхронізується з родиною",
+  "Its own sync · not synced yet on this device":
+      "Власна синхронізація · на цьому пристрої ще не синхронізовано",
+  "Its own sync · {time}":
+      "Власна синхронізація · {time}",
+  "Its own sync":
+      "Власна синхронізація",
+  "Its own sync · on 1 device":
+      "Власна синхронізація · на 1 пристрої",
+  "Its own sync · on {n} devices":
+      "Власна синхронізація · на {n} пристроях",
+  "Each person's favourites, history and look, and the devices they use.":
+      "Обране, історія та вигляд кожної людини, а також пристрої, якими вона користується.",
+  "Sync {name} with the household again":
+      "Знову синхронізувати {name} з родиною",
+  "{name}'s favourites, history and look go back into the household's sync. Their own sync ends on every device.":
+      "Обране, історія та вигляд {name} повертаються до синхронізації родини. Власна синхронізація завершується на кожному пристрої.",
+  "Give {name} their own sync":
+      "Надати {name} власну синхронізацію",
+  "{name}'s favourites, history and look will sync on their own. {name}'s devices join it by themselves.":
+      "Обране, історія та вигляд {name} синхронізуватимуться окремо. Пристрої {name} приєднаються самі.",
+  "The devices {name} uses, and what each one syncs for them.":
+      "Пристрої, якими користується {name}, і що кожен із них синхронізує для цієї людини.",
+  "Their settings go back into the household's sync.":
+      "Налаштування повертаються до синхронізації родини.",
+  "Their favourites, history and look sync on their own.":
+      "Обране, історія та вигляд синхронізуються окремо.",
+  "{name}'s devices":
+      "Пристрої {name}",
+  "The devices that show {name}. OK on one: what it syncs for {name}.":
+      "Пристрої, що показують {name}. OK на одному: що він синхронізує для {name}.",
+  "this device":
+      "цьому пристрої",
+  "Off for everyone on this device":
+      "Вимкнено для всіх на цьому пристрої",
+  "Change this on that device, or from the mother ship":
+      "Змініть це на тому пристрої або з корабля-матки",
+  "{name}'s own {part} on {device} will be replaced by the synced one.":
+      "Власне «{part}» {name} на {device} буде замінено синхронізованим.",
+  "Remove {name} from this device":
+      "Вилучити {name} з цього пристрою",
+  "Remove {name} from {device}":
+      "Вилучити {name} з {device}",
+  "{name} no longer shows on {device}. Their settings stay in the sync and on their other devices.":
+      "{name} більше не показується на {device}. Налаштування залишаються в синхронізації та на інших пристроях.",
+  "{name} on {device}":
+      "{name} на {device}",
+  "A part that is off keeps {name}'s own copy on {device}: it isn't sent to {name}'s other devices and their changes don't arrive there.":
+      "Вимкнена частина зберігає власну копію {name} на {device}: її не надсилають на інші пристрої {name}, і їхні зміни туди не надходять.",
+  // Settings > Sync > Profiles: sharing (2026-12-17).
+  "Shared profile":
+      "Спільний профіль",
+  "Shared from another home":
+      "Поширено з іншого дому",
+  "Change {name}'s key":
+      "Змінити ключ {name}",
+  "Every TV {name} was shared to stops getting {name}'s favourites and history. {name}'s own devices keep working.":
+      "Кожен телевізор, якому поширено {name}, перестає отримувати обране та історію {name}. Пристрої {name} працюють далі.",
+  "Remove from this TV":
+      "Вилучити з цього телевізора",
+  "{name} leaves this TV. Nothing changes in {name}'s own home.":
+      "{name} зникає з цього телевізора. У домі {name} нічого не змінюється.",
+  "Its settings here go with it. Nothing changes in its own home.":
+      "Його налаштування тут зникають разом із ним. У його домі нічого не змінюється.",
+  "Share on another TV":
+      "Поширити на інший телевізор",
+  "Show a code for a TV in another home: only {name} goes there.":
+      "Показати код для телевізора в іншому домі: туди потрапить лише {name}.",
+  "Stops sharing with every other home's TV at once.":
+      "Одразу припиняє поширення на телевізори інших домів.",
+  "Remove {name} from that TV":
+      "Вилучити {name} з того телевізора",
+  "That TV stops getting {name}'s favourites and history. Sharing again needs a new code.":
+      "Той телевізор перестає отримувати обране та історію {name}. Щоб поширити знову, потрібен новий код.",
+  "Shared to another home":
+      "Поширено в інший дім",
+  "Add a profile from another home":
+      "Додати профіль з іншого дому",
+  "Someone shared their profile with this TV: type its code.":
+      "Хтось поширив свій профіль на цей телевізор: введіть його код.",
+  "On the other TV: Settings > Sync > Add a profile from another home, then type this code.":
+      "На іншому телевізорі: Налаштування > Синхронізація > Додати профіль з іншого дому, потім введіть цей код.",
+  "Switch to {name}":
+      "Перейти до {name}",
+  "{name} is on this TV now.":
+      "{name} тепер на цьому телевізорі.",
+  "That profile is already on {max} devices. Remove it from one of them first.":
+      "Цей профіль уже на {max} пристроях. Спершу вилучіть його з одного з них.",
+  "Your sync is at its limit of {max} devices. Remove one in Devices to make room.":
+      "Ваша синхронізація досягла ліміту в {max} пристроїв. Вилучіть один у розділі «Пристрої», щоб звільнити місце.",
+  "That code is wrong or has expired. Ask for a new one on the other TV.":
+      "Код неправильний або застарів. Попросіть новий на іншому телевізорі.",
+  "Add the profile":
+      "Додати профіль",
+  // Settings > Sync > Profiles: Kids PIN and guardians (2026-12-17).
+  "Remove {name}'s PIN":
+      "Вилучити PIN {name}",
+  "Leaving {name} then asks this home's PIN only.":
+      "Вихід із {name} тоді вимагатиме лише PIN цього дому.",
+  "Give {name} a PIN first: that home doesn't know yours.":
+      "Спершу дайте {name} PIN: той дім не знає вашого.",
+  "Change {name}'s PIN":
+      "Змінити PIN {name}",
+  "Give {name} their own PIN":
+      "Надати {name} власний PIN",
+  "Asked when leaving {name}, on every TV. This home's PIN works too.":
+      "Запитується під час виходу з {name}, на кожному телевізорі. PIN цього дому теж підходить.",
+  "Guardians":
+      "Опікуни",
+  "a profile":
+      "профіль",
+  "None yet":
+      "Поки нікого",
+  "Remove {name} as a guardian":
+      "Вилучити {name} з опікунів",
+  "{name} then needs the PIN to open {kid}'s page.":
+      "{name} тоді потребуватиме PIN, щоб відкрити сторінку {kid}.",
+  "A guardian can change what {name} may see, {name}'s PIN and key, on any TV, without the PIN.":
+      "Опікун може змінювати, що може бачити {name}, PIN і ключ {name}, на будь-якому телевізорі, без PIN.",
+  "OK: remove":
+      "OK: вилучити",
+  "Add a guardian":
+      "Додати опікуна",
+  "Who looks after {name}?":
+      "Хто наглядає за {name}?",
+  // Settings > Sync > Profiles: an old device in the way (2026-12-17).
+  "Open Sync > Devices":
+      "Відкрити Синхронізація > Пристрої",
+  // A playlist that belongs to one profile (2026-12-17).
+  "Everyone in this home":
+      "Усі в цьому домі",
+  "Just me ({name})":
+      "Лише я ({name})",
+  "Belongs to":
+      "Належить",
+  "Who is this playlist for?":
+      "Для кого цей плейлист?",
+  "A playlist for one person shows only on their profile, and goes with them to their other devices.":
+      "Плейлист для однієї людини показується лише в її профілі й переходить з нею на інші пристрої.",
+  // Sync words for a person alone (2026-12-17).
+  "Syncs with your devices":
+      "Синхронізується з вашими пристроями",
+  "Sync {name} with the others again":
+      "Знову синхронізувати {name} з іншими",
+  "{name}'s favourites, history and look go back into the main sync. Their own sync ends on every device.":
+      "Обране, історія та вигляд {name} повертаються до основної синхронізації. Власна синхронізація завершується на кожному пристрої.",
+  "Their settings go back into the main sync.":
+      "Налаштування повертаються до основної синхронізації.",
+  // AI apps add sources (add_source) and keep only some countries.
+  'An AI app wants to add the playlist {name} ({host}).': 'Застосунок ШІ хоче додати плейлист {name} ({host}).',
+  'An AI app wants to add the media server {host}.': 'Застосунок ШІ хоче додати медіасервер {host}.',
+  'An AI app wants to sign in to Plex on this TV.': 'Застосунок ШІ хоче увійти в Plex на цьому телевізорі.',
+  'An AI app wants to add {count} Media Hub add-ons.': 'Застосунок ШІ хоче додати {count} доповнень до Media Hub.',
+  'An AI app wants to hide {count} groups of {playlist}.': 'Застосунок ШІ хоче приховати {count} груп із {playlist}.',
+  // Settings > Appearance > Live TV > Search in hidden groups (2026-12-17).
+  "Search in hidden groups": "Шукати в прихованих групах",
+  "Search also finds the channels, movies and shows of the groups you hid. Channels you hid one by one and groups locked with the PIN stay out. Never on a Kids profile. Saved for this viewer.":
+      "Пошук також знаходить канали, фільми й серіали з груп, які ви приховали. Канали, приховані поодинці, і групи, заблоковані PIN-кодом, залишаються поза пошуком. Ніколи в дитячому профілі. Зберігається для цього профілю.",
+  // The Sync page: tabs and cards, How sync works (2026-12-18).
+  "Five short slides, for someone new to sync.":
+      "П'ять коротких слайдів для тих, хто ще не синхронізував.",
+  "Start syncing":
+      "Почати синхронізацію",
+  "New to sync? See how it works":
+      "Вперше? Подивіться, як це працює",
+  "Your sync":
+      "Ваша синхронізація",
+  "1 device":
+      "1 пристрій",
+  "{n} devices":
+      "Пристроїв: {n}",
+  "1 profile":
+      "1 профіль",
+  "Computer":
+      "Комп'ютер",
+  "Device":
+      "Пристрій",
+  "VesperTV {version}":
+      "VesperTV {version}",
+  "Needs the newer VesperTV for profile syncs":
+      "Потрібна новіша версія VesperTV для синхронізації профілів",
+  "What it syncs":
+      "Що він синхронізує",
+  "No device limit.":
+      "Без обмеження пристроїв.",
+  "With your devices":
+      "З вашими пристроями",
+  "With the household":
+      "З родиною",
+  "It syncs with the home that shared it.":
+      "Синхронізується з домом, який ним поділився.",
+  "Their favourites, history and look sync on their own, to the devices that show this profile.":
+      "Обране, історія та вигляд синхронізуються окремо, на пристрої, що показують цей профіль.",
+  "Their favourites, history and look sync to all your devices.":
+      "Обране, історія та вигляд синхронізуються на всі ваші пристрої.",
+  "Their favourites, history and look sync with the rest of the household.":
+      "Обране, історія та вигляд синхронізуються з рештою родини.",
+  "On {devices}":
+      "На: {devices}",
+  "Change how {name} syncs":
+      "Змінити синхронізацію: {name}",
+  "Where it's kept":
+      "Де вона зберігається",
+  "Recovery":
+      "Відновлення",
+  "How sync works":
+      "Як працює синхронізація",
+  "One setup on every device":
+      "Одне налаштування на кожному пристрої",
+  "Your playlists, favourites and where you stopped watching are the same on each of your devices.":
+      "Ваші плейлисти, обране та місце, де ви зупинилися, однакові на кожному пристрої.",
+  "Adding a device":
+      "Додавання пристрою",
+  "On a device that already syncs, choose Add a device. On the new one, choose I have a code, then type it or scan it.":
+      "На пристрої, що вже синхронізується, виберіть Додати пристрій. На новому виберіть У мене є код, потім введіть або відскануйте його.",
+  "A device can keep parts to itself":
+      "Пристрій може залишати частини собі",
+  "For example, a phone can keep its own look and still get your playlists and favourites.":
+      "Наприклад, телефон може мати власний вигляд і все одно отримувати ваші плейлисти та обране.",
+  "A profile syncs with the household, gets its own sync, or is shared with another home.":
+      "Профіль синхронізується з родиною, має власну синхронізацію або поширюється в інший дім.",
+  "Private":
+      "Приватно",
+  "Everything is locked on your devices before it leaves, and the server only keeps it locked. No account. It is kept on VesperTV's server (up to {max} devices) or on your own Tuliprox or Dispatcharr.":
+      "Усе замикається на ваших пристроях, перш ніж їх покинути, а сервер зберігає лише замкнене. Без облікового запису. Зберігається на сервері VesperTV (до {max} пристроїв) або на вашому власному Tuliprox чи Dispatcharr.",
+  // Sync: the profile path in the Profiles tab, why sharing waits (2026-12-18).
+  "Type the 16-digit code shown on the other home's TV (its Settings > Sync > the Profiles tab > Change how … syncs > Share on another TV).":
+      "Введіть 16-значний код, показаний на телевізорі іншого дому (Налаштування > Синхронізація > вкладка Профілі > Змінити синхронізацію: … > Поширити на інший телевізор).",
+  "Sharing and their own sync wait for: {device} (needs the newer VesperTV). Update it or remove it in Devices.":
+      "Поширення і власна синхронізація чекають на: {device} (потрібен новіший VesperTV). Оновіть його або вилучіть у Пристроях.",
+  "Sharing and their own sync wait for: {devices} (they need the newer VesperTV). Update them or remove them in Devices.":
+      "Поширення і власна синхронізація чекають на: {devices} (їм потрібен новіший VesperTV). Оновіть їх або вилучіть у Пристроях.",
+  // Settings > Backup & devices > Storage.
+  "Clearing posters & pictures…":
+      "Видалення постерів і зображень…",
+  "Posters & pictures cleared.":
+      "Постери й зображення видалено.",
+  "No turned-off playlist keeps a catalog here.":
+      "Жоден вимкнений плейлист не тримає тут каталог.",
+  "Free space from turned-off playlists?":
+      "Звільнити місце від вимкнених плейлистів?",
+  "The movies, shows and channel lists of playlists that are turned off (about {size}) are deleted. Turn one back on and it downloads them again at its next content update.":
+      "Фільми, серіали та списки каналів вимкнених плейлистів (близько {size}) буде видалено. Якщо знову ввімкнути плейлист, він завантажить їх під час наступного оновлення вмісту.",
+  "Free space":
+      "Звільнити місце",
+  "Freeing space…":
+      "Звільнення місця…",
+  "Turned-off playlists cleared.":
+      "Вимкнені плейлисти очищено.",
+  "Compacting the databases…":
+      "Ущільнення баз даних…",
+  "Not enough free space to compact. Free some space first.":
+      "Недостатньо вільного місця для ущільнення. Спершу звільніть місце.",
+  "The catalog is too big to compact safely on this device. Free space from turned-off playlists instead.":
+      "Каталог завеликий, щоб безпечно ущільнити його на цьому пристрої. Натомість звільніть місце від вимкнених плейлистів.",
+  "The databases are already compact.":
+      "Бази даних уже ущільнені.",
+  "{size} saved.":
+      "Заощаджено {size}.",
+  "This device is low on space. The options below can help.":
+      "На цьому пристрої мало місця. Параметри нижче можуть допомогти.",
+  "VesperTV uses {size}.":
+      "VesperTV займає {size}.",
+  "VesperTV uses {size}. Free on this device: {free}.":
+      "VesperTV займає {size}. Вільно на цьому пристрої: {free}.",
+  "Movies & shows catalog":
+      "Каталог фільмів і серіалів",
+  "Posters & pictures":
+      "Постери й зображення",
+  "Channel lists":
+      "Списки каналів",
+  "Live pause copy (while a channel plays)":
+      "Копія паузи ефіру (поки грає канал)",
+  "Clear posters & pictures":
+      "Видалити постери й зображення",
+  "{size}. They download again as they show.":
+      "{size}. Вони знову завантажуються, коли з'являються.",
+  "Free space from turned-off playlists":
+      "Звільнити місце від вимкнених плейлистів",
+  "About {size}. Asks first; their catalog downloads again if you turn one back on.":
+      "Близько {size}. Спершу питає; їхній каталог завантажиться знову, якщо ввімкнути один із них.",
+  "Compact the databases now":
+      "Ущільнити бази даних зараз",
+  "Rebuilds the catalog and guide files without their free space ({size} free inside them). On a big catalog it can take a minute or two.":
+      "Перебудовує файли каталогу й телегіда без вільного місця в них ({size} вільно всередині). З великим каталогом це може тривати хвилину-дві.",
+  "For small devices (off unless you turn them on)":
+      "Для малих пристроїв (вимкнено, доки ви їх не ввімкнете)",
+  "Smaller picture cache (about 60 MB)":
+      "Менший кеш зображень (близько 60 МБ)",
+  "Saves up to {size}. Posters you haven't seen in a while download again when they show, so a row can show empty cards for a moment.":
+      "Заощаджує до {size}. Постери, які ви давно не бачили, знову завантажуються, коли з'являються, тож ряд може на мить показати порожні картки.",
+  "Compact automatically when idle":
+      "Автоматично ущільнювати під час простою",
+  "Keeps the catalog and guide files small. It runs only when VesperTV isn't in use, and only when it takes a few seconds; a longer one is left to Compact the databases now.":
+      "Тримає файли каталогу й телегіда малими. Працює лише тоді, коли VesperTV не використовується, і лише якщо це займе кілька секунд; довше ущільнення залишається для «Ущільнити бази даних зараз».",
+  "Shorter TV guide":
+      "Коротший телегід",
+  "Catch-up channels keep only the last 2 hours of the guide. Their past programmes come back after the next guide update when you turn this off.":
+      "Канали з catch-up зберігають лише останні 2 години телегіда. Їхні минулі передачі повернуться після наступного оновлення телегіда, коли ви це вимкнете.",
+  "Saves about {size}. Catch-up channels keep only the last 2 hours of the guide, so their past programmes show no names. For people who don't use catch-up.":
+      "Заощаджує близько {size}. Канали з catch-up зберігають лише останні 2 години телегіда, тож їхні минулі передачі не мають назв. Для тих, хто не користується catch-up.",
+  "This device is low on space. {path} can help.":
+      "На цьому пристрої мало місця. {path} може допомогти.",
+  "What VesperTV keeps on this device, and room to free":
+      "Що VesperTV зберігає на цьому пристрої і скільки місця можна звільнити",
+  // Own Movies / TV Shows groups, the streaming-service sort.
+  "An AI app wants to add {count} titles to your group {group}.":
+      "ШІ-застосунок хоче додати {count} назв до вашої групи {group}.",
+  "An AI app wants to remove {count} titles from your group {group}.":
+      "ШІ-застосунок хоче прибрати {count} назв із вашої групи {group}.",
+  "An AI app wants to sort {count} titles into groups by streaming service.":
+      "ШІ-застосунок хоче розсортувати {count} назв у групи за стримінговими сервісами.",
+  "An AI app wants to hide the provider's categories in {tab}.":
+      "ШІ-застосунок хоче приховати категорії провайдера в {tab}.",
+  "Sorting titles · {n} of {total}":
+      "Сортування назв · {n} з {total}",
+  "Other services":
+      "Інші сервіси",
+  "Not on a streaming service":
+      "Немає в жодному стримінговому сервісі",
+  "Show the provider's categories again":
+      "Знову показати категорії провайдера",
+  "Stop sorting titles":
+      "Зупинити сортування назв",
+  "{group} deleted. Its titles stay in their categories.":
+      "{group} видалено. Її назви лишаються у своїх категоріях.",
+  "Where-to-watch data by JustWatch (via TMDB), not affiliated with VesperTV.":
+      "Дані про те, де дивитися, від JustWatch (через TMDB), не пов’язаного з VesperTV.",
+  // Settings > Help > Reset VesperTV (2026-12-18).
+  "Your backups and your other devices on the sync stay.":
+      "Ваші резервні копії та інші синхронізовані пристрої залишаються.",
+  "Reset VesperTV":
+      "Скинути VesperTV",
+  "Erase this device and start like a fresh install":
+      "Стерти цей пристрій і почати як після нового встановлення",
+  "Reset VesperTV isn't available on a Kids profile.":
+      "Скидання VesperTV недоступне в дитячому профілі.",
+  "Reset VesperTV is off while someone helps you through Remote assistance.":
+      "Скидання VesperTV вимкнене, поки хтось допомагає вам через віддалену допомогу.",
+  "Couldn't erase VesperTV. Nothing was changed.":
+      "Не вдалося стерти VesperTV. Нічого не змінено.",
+  "Settings, playlists, profiles and their photos":
+      "Налаштування, плейлисти, профілі та їхні фото",
+  "The TV guide and the movie and show catalogs":
+      "Телегід і каталоги фільмів та серіалів",
+  "Media Hub sources and every sign-in: Trakt, Simkl, Dispatcharr, Tuliprox, V-Musik, WireGuard":
+      "Джерела Media Hub і кожен вхід: Trakt, Simkl, Dispatcharr, Tuliprox, V-Musik, WireGuard",
+  "Recordings and downloads on this device, also those in VesperTV's folder on a USB drive or SD card":
+      "Записи й завантаження на цьому пристрої, також ті, що в теці VesperTV на USB-накопичувачі чи SD-картці",
+  "Recordings and downloads kept in VesperTV's own storage":
+      "Записи й завантаження у власному сховищі VesperTV",
+  "Saved pictures, caches and the log":
+      "Збережені зображення, кеш і журнал",
+  "Your backups ({place})":
+      "Ваші резервні копії ({place})",
+  "Files on a network folder":
+      "Файли в мережевій теці",
+  "Files on a USB drive or SD card":
+      "Файли на USB-накопичувачі чи SD-картці",
+  "Your other devices on the sync":
+      "Ваші інші синхронізовані пристрої",
+  "Close VesperTV and open it again. It starts like a fresh install.":
+      "Закрийте VesperTV і відкрийте знову. Він запуститься як після нового встановлення.",
+  "Erases everything VesperTV keeps on this device. It then starts like a fresh install.":
+      "Стирає все, що VesperTV зберігає на цьому пристрої. Потім він запускається як після нового встановлення.",
+  "What goes":
+      "Що буде стерто",
+  "What stays":
+      "Що залишиться",
+  "Make a backup first":
+      "Спершу створіть резервну копію",
+  "Opens Backup & restore":
+      "Відкриває Резервне копіювання та відновлення",
+  "Also take this device off the sync":
+      "Також вилучити цей пристрій із синхронізації",
+  "Frees its place for another device. Your other devices keep everything.":
+      "Звільняє його місце для іншого пристрою. Ваші інші пристрої зберігають усе.",
+  "Erasing...":
+      "Стирання...",
+  "Erase and start fresh":
+      "Стерти й почати заново",
+  "VesperTV starts again on its own.":
+      "VesperTV запуститься знову сам.",
+  "VesperTV closes. Open it again to start fresh.":
+      "VesperTV закриється. Відкрийте його знову, щоб почати заново.",
+  "Then close VesperTV and open it again.":
+      "Потім закрийте VesperTV і відкрийте знову.",
+  "Erase everything on this device?":
+      "Стерти все на цьому пристрої?",
+  "This can't be undone.":
+      "Це не можна скасувати.",
+  "Erase":
+      "Стерти",
+  // Settings > Appearance > Look > Deep blue (2026-12-18).
+  "Deep blue":
+      "Глибокий синій",
+  "The original look on a deep night-sky blue with golden stars, and now and then a shooting star. Turns Frost theme and OLED black off. Just for this profile.":
+      "Початковий вигляд на глибокому синьому нічному небі із золотими зірками та час від часу падаючою зіркою. Вимикає тему «Іній» і Чорний OLED. Лише для цього профілю.",
+  "ESPN refused the VPN helper too: in your VPN app, leave VesperTV VPN helper out of the VPN (split tunneling).":
+      "ESPN відхилив і помічника VPN: у застосунку VPN виключіть VesperTV VPN helper з VPN (розділене тунелювання).",
+  "ESPN refused this connection. VPNs are often blocked: try another VPN server, turn the VPN off, or add the VPN helper (Settings > Sports Trak) and leave it out of the VPN.":
+      "ESPN відхилив це з'єднання. VPN часто блокують: спробуйте інший сервер VPN, вимкніть VPN або додайте помічника VPN (Налаштування > Sports Trak) і виключіть його з VPN.",
+  "Your VPN's address is blocked by the scores service. Add the free VesperTV VPN helper: it asks for the scores on your own connection, while VesperTV and your channels stay in the VPN. Then leave it out of the VPN in your VPN app.":
+      "Сервіс результатів блокує адресу вашого VPN. Додайте безкоштовного помічника VPN VesperTV: він запитує результати через ваше власне з'єднання, а VesperTV і канали лишаються у VPN. Потім виключіть його з VPN у застосунку VPN.",
+  "Your VPN's address is blocked by the music service. Add the free VesperTV VPN helper: it looks songs up on your own connection, while VesperTV and your music stay in the VPN. Then leave it out of the VPN in your VPN app.":
+      "Музичний сервіс блокує адресу вашого VPN. Додайте безкоштовного помічника VPN VesperTV: він шукає пісні через ваше власне з'єднання, а VesperTV і музика лишаються у VPN. Потім виключіть його з VPN у застосунку VPN.",
+  "Your VPN helper only does scores. Update it so V-Musik can look songs up through it too.":
+      "Ваш помічник VPN вміє лише результати. Оновіть його, щоб V-Musik теж шукав пісні через нього.",
+  "The VPN helper is installed but still inside the VPN. In your VPN app, leave VesperTV VPN helper out of the VPN: look for split tunneling, apps to bypass or exclude apps.":
+      "Помічника VPN встановлено, але він досі у VPN. У застосунку VPN виключіть VesperTV VPN helper з VPN: шукайте розділене тунелювання, обхід застосунків або виключення застосунків.",
+  "Add the VPN helper":
+      "Додати помічника VPN",
+  "Update the VPN helper":
+      "Оновити помічника VPN",
+  "Open VPN settings":
+      "Відкрити налаштування VPN",
+  "Open your VPN app and look for split tunneling (apps to bypass).":
+      "Відкрийте застосунок VPN і знайдіть розділене тунелювання (обхід застосунків).",
+  "Music refused on this VPN":
+      "Музику відхилено в цьому VPN",
+  "VPN helper installed":
+      "Помічника VPN встановлено",
+  "ESPN, where Sports Trak gets its scores, and V-Musik's song lookups refuse most VPN servers. The free VesperTV VPN helper is a small separate app: leave it out of your VPN (split tunneling) and those requests skip the VPN, while VesperTV, your channels and your music stay in it. It only does that, only for VesperTV.":
+      "ESPN, звідки Sports Trak бере результати, і пошук пісень V-Musik відхиляють більшість серверів VPN. Безкоштовний помічник VPN VesperTV — це маленький окремий застосунок: виключіть його з VPN (розділене тунелювання), і ці запити обходитимуть VPN, а VesperTV, канали й музика лишаться в ньому. Він робить лише це, лише для VesperTV.",
+  "The VPN helper is installed. In your VPN app, leave VesperTV VPN helper out of the VPN (split tunneling).":
+      "Помічника VPN встановлено. У застосунку VPN виключіть VesperTV VPN helper з VPN (розділене тунелювання).",
+  "A QR code for a phone on the same Wi-Fi: live charts of the stream playing on this TV (download speed against what it needs, buffer, freezes, reconnects, source switches), the last 5, 15 or 60 minutes. The player's Stream info shows the same code.":
+      "QR-код для телефона в тій самій мережі Wi-Fi: графіки наживо потоку, що грає на цьому телевізорі (швидкість завантаження порівняно з тим, що йому потрібно, буфер, зависання, повторні підключення, зміни джерела), за останні 5, 15 або 60 хвилин. Інформація про потік у програвачі показує той самий код.",
+  "Channel":
+      "Канал",
+  "Connections in use":
+      "Підключення в користуванні",
+  "Delivery vs real time":
+      "Доставка порівняно з реальним часом",
+  "Frozen picture":
+      "Застигле зображення",
+  "Live charts of the stream playing here":
+      "Графіки наживо потоку, що грає тут",
+  "Live charts on your phone (same Wi-Fi)":
+      "Графіки наживо на телефоні (та сама Wi-Fi)",
+  "Longest wait for data (60 s)":
+      "Найдовше очікування даних (60 с)",
+  "Nothing is playing on the TV.":
+      "На телевізорі нічого не грає.",
+  "Nothing yet.":
+      "Поки нічого.",
+  "Picture changed":
+      "Зображення змінилося",
+  "Rebuffer":
+      "Буферизація",
+  "Reconnect":
+      "Повторне підключення",
+  "Restart loop":
+      "Цикл перезапусків",
+  "Scan the code with a phone on the same Wi-Fi: it shows the stream playing on this TV, live: download speed against what the stream needs, the buffer, waits, freezes, reconnects and source switches, over the last 5, 15 or 60 minutes. Nothing leaves your home network, and it stops by itself 15 minutes after the phone closes it.":
+      "Відскануйте код телефоном у тій самій мережі Wi-Fi: він показує наживо потік, що грає на цьому телевізорі: швидкість завантаження порівняно з тим, що потрібно потоку, буфер, очікування, зависання, повторні підключення та зміни джерела, за останні 5, 15 або 60 хвилин. Ніщо не залишає вашу домашню мережу, і панель зупиняється сама через 15 хвилин після того, як телефон її закриє.",
+  "Screen":
+      "Екран",
+  "Source switch":
+      "Зміна джерела",
+  "Source switch in the stream":
+      "Зміна джерела в потоці",
+  "Stop the dashboard":
+      "Зупинити панель",
+  "Stream dashboard":
+      "Панель потоку",
+  "Stream dashboard on your phone":
+      "Панель потоку на телефоні",
+  "The TV stopped the dashboard. Open it again on the TV.":
+      "Телевізор зупинив панель. Відкрийте її знову на телевізорі.",
+  "Time jump":
+      "Стрибок часу",
+  "Waiting for the TV…":
+      "Чекаю на телевізор…",
+  "What happened":
+      "Що сталося",
+  "Average":
+      "Середнє",
+  "Highest":
+      "Максимум",
+  "Lowest":
+      "Мінімум",
+  "Compare":
+      "Порівняти",
+  "Live charts":
+      "Графіки наживо",
+  "Longest wait for data":
+      "Найдовше очікування даних",
+  "Played for {time}":
+      "Відтворювалось {time}",
+  "Switch to another source of this channel to compare them here.":
+      "Перемкніться на інше джерело цього каналу, щоб порівняти їх тут.",
+  "Bits per pixel":
+      "Біт на піксель",
+  "Copy {n}":
+      "Копія {n}",
+  "Data per pixel per frame: higher = less compressed. Compare it between copies with the same frame rate, or read it with fps.":
+      "Дані на піксель на кадр: більше = менше стиснення. Порівнюйте між копіями з однаковою частотою кадрів або читайте разом із fps.",
+  "{n} min":
+      "{n} хв",
+  "Add {name} to":
+      "Додати {name} до",
+  "Added to {group}":
+      "Додано до {group}",
+  "Already in {group}":
+      "Уже в {group}",
+  "Your own groups are full: remove some titles first.":
+      "Ваші групи заповнені: спершу приберіть кілька назв.",
+  "{group} created. Hold OK on a movie or show > Add to group… to add titles.":
+      "{group} створено. Утримуйте OK на фільмі чи серіалі > Додати до групи…, щоб додати назви.",
+  "These channels can't be moved here.":
+      "Ці канали не можна перемістити сюди.",
+  "Favourites are sorted A–Z: pick Revert to original order to move.":
+      "Обране відсортовано від А до Я: виберіть Повернути початковий порядок, щоб переміщувати.",
+  "The ticked channels aren't in this group.":
+      "Позначених каналів немає в цій групі.",
+  "Move {count} channels to":
+      "Перемістити {count} каналів до",
+  "{count} moved to {group}":
+      "{count} переміщено до {group}",
+  "Hide these groups":
+      "Приховати ці групи",
+  "{count} groups hidden":
+      "Приховано груп: {count}",
+  "Groups are sorted A–Z: switch to Provider order to move.":
+      "Групи відсортовано від А до Я: перемкніть на Порядок провайдера, щоб переміщувати.",
+  "Switch {tv} to your profile first, then try again.":
+      "Спершу перемкніть {tv} на свій профіль, а потім спробуйте ще раз.",
+  "{phone} wants to play for {profile}. Switch to {profile} first.":
+      "{phone} хоче відтворити щось для профілю {profile}. Спершу перемкніть на {profile}.",
+  "another profile":
+      "інший профіль",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

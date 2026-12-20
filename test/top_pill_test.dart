@@ -6,6 +6,7 @@ import 'package:nox_iptv/models/epg_program.dart';
 import 'package:nox_iptv/models/m3u_group.dart';
 import 'package:nox_iptv/screens/tv_home_screen.dart';
 import 'package:nox_iptv/widgets/tv_top_pill.dart';
+import 'package:nox_iptv/services/held_key_swallow.dart';
 import 'package:nox_iptv/services/app_preferences.dart';
 import 'package:nox_iptv/services/archive_service.dart';
 import 'package:nox_iptv/services/catalog_database.dart';
@@ -228,6 +229,74 @@ void main() {
     expect(find.text('Update Content'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  Future<void> focusMore(WidgetTester tester) async {
+    tester
+        .widget<InkWell>(find.descendant(
+            of: find.byKey(const ValueKey('top-pill-more')),
+            matching: find.byType(InkWell)))
+        .focusNode!
+        .requestFocus();
+    await tester.pumpAndSettle();
+  }
+
+  // OK is Select on an Android remote, Enter on an Apple TV.
+  for (final ok in [LogicalKeyboardKey.select, LogicalKeyboardKey.enter]) {
+    testWidgets('top pill: holding ${ok.keyLabel} on More only opens it',
+        (tester) async {
+      await pumpHome(tester);
+      await focusMore(tester);
+      await tester.sendKeyDownEvent(ok);
+      await tester.pump(const Duration(milliseconds: 400));
+      for (var i = 0; i < 6; i++) {
+        await tester.sendKeyRepeatEvent(ok);
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.sendKeyUpEvent(ok);
+      await tester.pumpAndSettle();
+      expect(find.text('Exit VesperTV'), findsOneWidget);
+      expect(HeldKeySwallow.active, isFalse);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'top pill: ${ok.keyLabel} held as new presses opens More once, '
+        'nothing in it fires', (tester) async {
+      await pumpHome(tester);
+      await focusMore(tester);
+      await tester.sendKeyDownEvent(ok);
+      await tester.pump(const Duration(milliseconds: 400));
+      // Some remotes repeat a held key as release, press, release...
+      for (var i = 0; i < 6; i++) {
+        await tester.sendKeyUpEvent(ok);
+        await tester.sendKeyDownEvent(ok);
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.sendKeyUpEvent(ok);
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('Exit VesperTV'), findsOneWidget);
+      expect(HeldKeySwallow.active, isFalse);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'top pill: a short ${ok.keyLabel} opens More, the next one picks',
+        (tester) async {
+      await pumpHome(tester);
+      await focusMore(tester);
+      await key(tester, ok);
+      expect(find.text('Exit VesperTV'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 200));
+      // The first row (Settings): the menu closes on a new press.
+      await key(tester, ok);
+      expect(find.text('Exit VesperTV'), findsNothing);
+      expect(tester.takeException(), isNull);
+      // Settings opened over the home; leave it for the teardown.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+    });
+  }
 
   testWidgets('top pill that slides away: folded below, back on Up',
       (tester) async {

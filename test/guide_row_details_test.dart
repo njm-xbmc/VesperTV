@@ -4,11 +4,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/channel.dart';
 import 'package:nox_iptv/models/epg_program.dart';
 import 'package:nox_iptv/models/m3u_group.dart';
+import 'package:nox_iptv/models/sports.dart';
 import 'package:nox_iptv/screens/tv_home_screen.dart';
 import 'package:nox_iptv/services/app_preferences.dart';
 import 'package:nox_iptv/services/archive_service.dart';
 import 'package:nox_iptv/services/catalog_database.dart';
 import 'package:nox_iptv/services/epg_service.dart';
+import 'package:nox_iptv/services/guide_games.dart';
 import 'package:nox_iptv/services/playback_service.dart';
 import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/storage_service.dart';
@@ -17,6 +19,7 @@ import 'package:nox_iptv/utils/constants.dart';
 import 'package:nox_iptv/utils/route_observer.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:nox_iptv/widgets/game_poster.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
 /// Full-video Timeline guide: resting 1 s on a programme opens its
@@ -51,6 +54,10 @@ class _Playlist extends PlaylistManager {
 class _Epg extends EpgService {
   _Epg(super.storage);
   final Map<String, List<EpgProgram>> _rows = {};
+
+  @override
+  Future<String?> programmeImage(String channelId, DateTime start) async =>
+      null;
 
   @override
   List<EpgProgram> getPrograms(String channelId) =>
@@ -214,6 +221,48 @@ void main() {
     await rest(tester, 1600);
     expect(details(), findsOneWidget);
     expect(detailsText('About ${_nowTitle('ch1.ca')}'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('a programme Sports Trak knows is a game: its poster in the card',
+      (tester) async {
+    await pumpHome(tester);
+    final now = DateTime.now();
+    final start = DateTime(now.year, now.month, now.day, now.hour)
+        .add(Duration(minutes: now.minute >= 30 ? 30 : 0));
+    GuideGames.instance.debugSet(
+        _channels[0].id,
+        start,
+        SportsGame(
+            id: 'g',
+            league: sportsLeagueById('nba')!,
+            start: start,
+            state: GameState.pre,
+            statusText: '',
+            away: const SportsTeam(
+                id: 'ATL',
+                name: 'Atlanta Hawks',
+                shortName: 'Hawks',
+                abbreviation: 'ATL'),
+            home: const SportsTeam(
+                id: 'MIA',
+                name: 'Miami Heat',
+                shortName: 'Heat',
+                abbreviation: 'MIA')));
+    addTearDown(GuideGames.instance.debugReset);
+    await focusNow(tester, 0);
+    await rest(tester, 1600);
+    expect(details(), findsOneWidget);
+    expect(find.descendant(of: details(), matching: find.byType(GamePoster)),
+        findsOneWidget);
+    expect(detailsText('Atlanta Hawks at Miami Heat'), findsOneWidget);
+    // The words stay beside it.
+    expect(detailsText('About ${_nowTitle('ch0.ca')}'), findsOneWidget);
+    // Another row's programme (no game): no picture.
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await rest(tester, 1600);
+    expect(find.descendant(of: details(), matching: find.byType(GamePoster)),
+        findsNothing);
     expect(tester.takeException(), isNull);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 

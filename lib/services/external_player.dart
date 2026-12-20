@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -145,7 +146,103 @@ class ExternalPlayer {
     _apps = null;
     _opening = false;
     _askOnce = false;
+    away = false;
     clock = Stopwatch.new;
+    now = DateTime.now;
+  }
+
+  /// A play is in the other app right now (from just before it opens until
+  /// its answer is recorded). Leaving VesperTV for it is VesperTV's doing:
+  /// the profile lock's "Lock profiles again" doesn't count it as the viewer
+  /// leaving (main.dart `_lockLifecycle`; Kal-el23, Shield + Vimu: back to
+  /// Who's watching after every film).
+  static bool away = false;
+
+  /// Tests: the clock for the hand-off's note.
+  @visibleForTesting
+  static DateTime Function() now = DateTime.now;
+
+  /// A note older than this at a cold start is forgotten (nothing applied,
+  /// Who's watching as usual).
+  static const coldReturnWithin = Duration(hours: 6);
+
+  Future<void> _noteAway(StorageService storage, Channel ch,
+      ExternalPlayKind kind, bool catchup, Duration from, String? app) async {
+    try {
+      await storage.setExternalPlayerAway(jsonEncode({
+        'viewer': storage.getActiveViewerId(),
+        'channel': ch.toJson(),
+        'kind': kind.name,
+        'catchup': catchup,
+        'from': from.inMilliseconds,
+        'package': app,
+        'at': now().millisecondsSinceEpoch,
+      }));
+    } catch (e) {
+      debugPrint('ExternalPlayer: note not saved: $e');
+    }
+  }
+
+  /// Cold start: the play VesperTV handed to another app before its
+  /// process was killed (the box needed the memory), with the other app's
+  /// answer when Android brought it back through it. Null = none, or older
+  /// than [coldReturnWithin] (then forgotten). The note is taken: a second
+  /// call says null.
+  Future<ExternalColdReturn?> takeColdReturn(StorageService storage) async {
+    final raw = storage.getExternalPlayerAway();
+    if (raw == null) return null;
+    await storage.setExternalPlayerAway(null);
+    final ExternalColdReturn note;
+    try {
+      final j = jsonDecode(raw) as Map<String, dynamic>;
+      note = ExternalColdReturn(
+        viewer: j['viewer'] as String? ?? '',
+        channel: Channel.fromJson(j['channel'] as Map<String, dynamic>),
+        kind: ExternalPlayKind.values.byName(j['kind'] as String),
+        catchup: j['catchup'] == true,
+        from: Duration(milliseconds: (j['from'] as num?)?.toInt() ?? 0),
+        package: j['package'] as String?,
+        at: DateTime.fromMillisecondsSinceEpoch((j['at'] as num).toInt()),
+      );
+    } catch (e) {
+      debugPrint('ExternalPlayer: note unreadable: $e');
+      return null;
+    }
+    final age = now().difference(note.at);
+    if (age.isNegative || age > coldReturnWithin) {
+      debugPrint('ExternalPlayer: a hand-off ${age.inMinutes} min old never '
+          'came back: forgotten');
+      return null;
+    }
+    Map<String, Object?>? answer;
+    try {
+      answer = await methodChannel.invokeMapMethod<String, Object?>(
+          'coldResult', {'package': note.package});
+    } on PlatformException catch (_) {
+    } on MissingPluginException catch (_) {}
+    note.result = ExternalPlayResult.from(answer);
+    note.answered = answer != null;
+    return note;
+  }
+
+  /// Records [back] as a play that came back warm would have been.
+  Future<void> applyColdReturn(
+      ExternalColdReturn back, StorageService storage) async {
+    final result = back.result ?? const ExternalPlayResult();
+    _logBack(back.package, result, now().difference(back.at),
+        cold: true, answered: back.answered);
+    await _afterPlay(back.channel, back.kind, back.catchup, result,
+        now().difference(back.at), storage, _playback);
+  }
+
+  void _logBack(String? app, ExternalPlayResult result, Duration away,
+      {required bool cold, bool answered = true}) {
+    debugPrint('ExternalPlayer: back from ${app ?? 'the chosen app'} '
+        'code=${result.code} pos=${result.position?.inSeconds} '
+        'dur=${result.duration?.inSeconds} endBy=${result.endBy} '
+        'after ${away.inSeconds} s (cold start: ${cold ? 'yes' : 'no'}'
+        '${cold && !answered ? ', no answer' : ''})'
+        '${result.answer == null ? '' : ', answer ${result.answer}'}');
   }
 
   /// Whether [storage]'s setting sends live channels elsewhere: the startup
@@ -339,9 +436,8 @@ class ExternalPlayer {
     }
   }
 
-  Future<bool> _handOff(
-      Channel channel, StorageService storage, Duration? startAt,
-      bool ask) async {
+  Future<bool> _handOff(Channel channel, StorageService storage,
+      Duration? startAt, bool ask) async {
     final playback = _playback;
     var ch = channel;
     // Media Hub Live TV: the link comes from its add-on now.
@@ -405,6 +501,8 @@ class ExternalPlayer {
         'to ${app ?? 'the chooser'}${from > Duration.zero ? ' from ${from.inSeconds} s' : ''}');
     final away = clock()..start();
     final Map<String, Object?>? closed;
+    ExternalPlayer.away = true;
+    await _noteAway(storage, ch, kind, catchup, from, app);
     try {
       closed = await methodChannel.invokeMapMethod<String, Object?>('open', {
         'url': openUrl,
@@ -415,19 +513,24 @@ class ExternalPlayer {
         'chooserTitle': tr('Play with'),
       });
     } on PlatformException catch (e) {
+      ExternalPlayer.away = false;
+      await storage.setExternalPlayerAway(null);
       _notice(e.code, ask ? null : storage);
       return false;
     } on MissingPluginException {
+      ExternalPlayer.away = false;
+      await storage.setExternalPlayerAway(null);
       return false;
     }
     final result = ExternalPlayResult.from(closed);
-    debugPrint('ExternalPlayer: back (code ${result.code}, '
-        'position ${result.position?.inSeconds}, '
-        'duration ${result.duration?.inSeconds}, end ${result.endBy}) '
-        'after ${away.elapsed.inSeconds} s'
-        '${result.answer == null ? '' : ', answer ${result.answer}'}');
-    await _afterPlay(
-        ch, kind, catchup, result, away.elapsed, storage, playback);
+    _logBack(app, result, away.elapsed, cold: false);
+    try {
+      await _afterPlay(
+          ch, kind, catchup, result, away.elapsed, storage, playback);
+    } finally {
+      await storage.setExternalPlayerAway(null);
+      ExternalPlayer.away = false;
+    }
     // Once: VLC keeps the place only with its storage access.
     if (result.vlcRefused &&
         kind != ExternalPlayKind.live &&
@@ -536,4 +639,31 @@ class ExternalPlayer {
           await WatchTracker.instance.stopped(ch.id, position, duration);
         } catch (_) {/* No tracker, or it failed: nothing to tell. */}
       }());
+}
+
+/// A play handed to another app while VesperTV's process was killed
+/// ([ExternalPlayer.takeColdReturn]).
+class ExternalColdReturn {
+  ExternalColdReturn({
+    required this.viewer,
+    required this.channel,
+    required this.kind,
+    required this.catchup,
+    required this.from,
+    required this.package,
+    required this.at,
+  });
+
+  final String viewer;
+  final Channel channel;
+  final ExternalPlayKind kind;
+  final bool catchup;
+  final Duration from;
+  final String? package;
+  final DateTime at;
+
+  /// The other app's answer (Android hands it to the new activity); an
+  /// empty result when none came (the viewer opened VesperTV again).
+  ExternalPlayResult? result;
+  bool answered = false;
 }

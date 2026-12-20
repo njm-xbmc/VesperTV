@@ -31,6 +31,11 @@ import java.util.Map;
 
 final class HttpVideoAsset extends VideoAsset {
   static final int LIVE_READ_TIMEOUT_MS = 30_000;
+  // VesperTV patch: a movie / episode (onDemand) gives up on a silent connection after 10 s and
+  // ExoPlayer's retry opens it again. With the live 30 s a dead reopen after a provider drop
+  // held the player 30 s while the buffer ran out (owner's Homatics, blcktv.com, 2026-12-18:
+  // Vimu reconnected the same file by itself). Files don't come in live's 8-9 s bursts.
+  static final int VOD_READ_TIMEOUT_MS = 10_000;
   @NonNull private final StreamingFormat streamingFormat;
   @NonNull private final Map<String, String> httpHeaders;
   @Nullable private final String userAgent;
@@ -42,6 +47,26 @@ final class HttpVideoAsset extends VideoAsset {
   @Nullable private final StreamDns dns;
   // VesperTV patch: the playlist's WireGuard tunnel (StreamTunnel), taken out of the headers.
   @Nullable private final StreamTunnel tunnel;
+  // VesperTV patch: a movie / episode, said by Dart before the player was built.
+  static final String ON_DEMAND_HEADER = "X-VesperTV-OnDemand";
+  private final boolean onDemand;
+  // Where it starts (a resume), from the same header: one load there, not one at 0:00 first.
+  private final long startMs;
+
+  /** The header's value: the start position in ms ("0" = the beginning); else 0. */
+  static long startOf(@Nullable String hint) {
+    if (hint == null) return 0;
+    try {
+      return Math.max(0, Long.parseLong(hint.trim()));
+    } catch (NumberFormatException e) {
+      return 0;
+    }
+  }
+
+  @Override
+  public boolean isOnDemand() {
+    return onDemand;
+  }
 
   @Nullable
   @Override
@@ -63,6 +88,9 @@ final class HttpVideoAsset extends VideoAsset {
     this.dns = StreamDns.take(httpHeaders);
     this.tunnel = StreamTunnel.take(httpHeaders);
     httpHeaders.remove("X-Rq-Lineage-7Kq2Vd");
+    String onDemandHint = httpHeaders.remove(ON_DEMAND_HEADER);
+    this.onDemand = onDemandHint != null;
+    this.startMs = startOf(onDemandHint);
     if (drm != null) android.util.Log.i("VesperDrm", "stream DRM: " + drm);
     this.httpHeaders = httpHeaders;
     this.userAgent = takeUserAgent(httpHeaders, userAgent);
@@ -110,6 +138,12 @@ final class HttpVideoAsset extends VideoAsset {
       builder.setMimeType(mimeType);
     }
     if (drm != null) builder.setDrmConfiguration(drm.configuration());
+    if (startMs > 0) {
+      android.os.Bundle extras = new android.os.Bundle();
+      extras.putLong(START_MS_EXTRA, startMs);
+      builder.setRequestMetadata(
+          new MediaItem.RequestMetadata.Builder().setExtras(extras).build());
+    }
     return builder.build();
   }
 
@@ -132,7 +166,8 @@ final class HttpVideoAsset extends VideoAsset {
   @VisibleForTesting
   MediaSource.Factory getMediaSourceFactory(
       Context context, DefaultHttpDataSource.Factory initialFactory) {
-    unstableUpdateDataSourceFactory(initialFactory, httpHeaders, userAgent);
+    unstableUpdateDataSourceFactory(initialFactory, httpHeaders, userAgent,
+        onDemand ? VOD_READ_TIMEOUT_MS : LIVE_READ_TIMEOUT_MS);
     // The playlist's DNS (StreamDns): OkHttp with the same agent, headers and timeouts; every
     // other stream keeps media3's default source.
     final DataSource.Factory base;
@@ -206,14 +241,16 @@ final class HttpVideoAsset extends VideoAsset {
   private static void unstableUpdateDataSourceFactory(
       @NonNull DefaultHttpDataSource.Factory factory,
       @NonNull Map<String, String> httpHeaders,
-      @Nullable String userAgent) {
+      @Nullable String userAgent,
+      int readTimeoutMs) {
     factory.setUserAgent(userAgent).setAllowCrossProtocolRedirects(true);
     // VesperTV patch: wait up to 30 s for data, not media3's 8 s. Some IPTV servers send live
     // .ts in bursts with 8-9.5 s of silence between them (Blcktv, measured 2026-11-03: 48
     // such gaps in 30 min on one healthy connection). At 8 s the player timed out, reconnected
     // and the server replayed seconds already shown: the "skips back 5-10 s" repeat. Opening
     // still fails fast (connect timeout unchanged), so channel changes are not slower.
-    factory.setReadTimeoutMs(LIVE_READ_TIMEOUT_MS);
+    // Movies / episodes: VOD_READ_TIMEOUT_MS.
+    factory.setReadTimeoutMs(readTimeoutMs);
     if (!httpHeaders.isEmpty()) {
       factory.setDefaultRequestProperties(httpHeaders);
     }

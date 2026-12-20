@@ -108,7 +108,7 @@ void main() {
     expect(service.scheduledCount(r.rule), 3);
     expect(lastSchedule(), hasLength(3));
     expect(service.items.every((e) => e.seriesId == r.rule.id), isTrue);
-    expect(service.nextOf(r.rule)?.startAt, first.start.toLocal());
+    expect(service.nextOf(r.rule)?.gameStart, first.start.toLocal());
     // Holding another airing of the same show finds the same series.
     expect(service.seriesFor(programmeChannel, 'New: The Nightly Show'),
         same(r.rule));
@@ -143,7 +143,7 @@ void main() {
         skipRepeats: true);
     expect(r.added, 3);
     expect(
-        service.items.map((e) => e.startAt),
+        service.items.map((e) => e.gameStart),
         isNot(contains(
             time.add(const Duration(hours: 5)).toLocal())));
     await service.stopSeries(r.rule);
@@ -161,7 +161,7 @@ void main() {
 
     // The viewer cancels tomorrow's airing (Recordings tab or the guide).
     final tomorrow = service.items.firstWhere(
-        (e) => e.startAt == second.start.toLocal());
+        (e) => e.gameStart == second.start.toLocal());
     await service.stop(tomorrow);
     expect(service.scheduledCount(r.rule), 1);
 
@@ -177,7 +177,7 @@ void main() {
     await service.refreshSeries(
         channels: {programmeChannel.id: programmeChannel},
         programmes: (_) async => guide);
-    final starts = service.items.map((e) => e.startAt).toSet();
+    final starts = service.items.map((e) => e.gameStart).toSet();
     expect(starts, {moved.start.toLocal(), third.start.toLocal()});
     expect(lastSchedule(), hasLength(2));
 
@@ -229,7 +229,7 @@ void main() {
     final first = airing(time.add(const Duration(hours: 1)));
     final r = await service.addSeries(programmeChannel, first,
         [first, airing(time.add(const Duration(days: 1)))]);
-    service.items.firstWhere((e) => e.startAt == first.start.toLocal()).state =
+    service.items.firstWhere((e) => e.gameStart == first.start.toLocal()).state =
         RecState.done;
     await service.stopSeries(r.rule);
     expect(service.series, isEmpty);

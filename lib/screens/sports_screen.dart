@@ -51,6 +51,7 @@ import '../services/sports_channel_library.dart';
 import '../services/sports_follows.dart';
 import '../services/sports_ranks.dart';
 import '../services/sports_service.dart';
+import '../widgets/vpn_helper_prompt.dart';
 import '../services/storage_service.dart';
 import '../services/apple_tv_render_size.dart';
 import '../services/external_player.dart';
@@ -58,6 +59,8 @@ import '../utils/time_format.dart';
 import '../utils/route_observer.dart';
 import '../utils/tv_theme.dart';
 import '../widgets/video_tap_layer.dart';
+import '../widgets/team_match_card.dart';
+import '../utils/focus_look.dart';
 import '../widgets/hold_to_activate.dart';
 import '../widgets/roll_down_menu.dart';
 import '../widgets/live_resume_hint.dart';
@@ -168,6 +171,7 @@ class _Section {
       this.league,
       this.head = true,
       this.splittable = false,
+      this.team,
       List<SportsGame>? all})
       : kind = kind ?? id,
         all = all ?? games;
@@ -189,6 +193,100 @@ class _Section {
 
   /// Every game of the section (a By league row's [games] is one league's).
   final List<SportsGame> all;
+
+  /// A followed team's own row (kind 'team'): its logo before the title.
+  final SportsTeam? team;
+}
+
+/// A followed team's own row ([SportsFollows.hasRow]): from its whole
+/// schedule (every competition), what is on now, its games of the next 7
+/// days, and a game that ended in the last hours; live first, then by
+/// start. dvilla116 (Discord): a club in a league, cups and the Champions
+/// League, and only that club's games wanted.
+List<SportsGame> sportsTeamRowGames(List<SportsGame> schedule, DateTime now) {
+  final until = now.add(const Duration(days: 7));
+  final ended = now.subtract(const Duration(hours: 8));
+  final seen = <String>{};
+  final games = [
+    for (final g in schedule)
+      if ((g.state == GameState.live ||
+              (g.state == GameState.pre &&
+                  g.start.isBefore(until) &&
+                  g.start.isAfter(now.subtract(const Duration(hours: 6)))) ||
+              (g.state == GameState.post && g.start.isAfter(ended))) &&
+          seen.add(sportsTeamRowId(g)))
+        g
+  ];
+  int rank(SportsGame g) => switch (g.state) {
+        GameState.live => 0,
+        GameState.pre => 1,
+        GameState.post => 2,
+      };
+  games.sort((a, b) {
+    final r = rank(a).compareTo(rank(b));
+    return r != 0 ? r : a.start.compareTo(b.start);
+  });
+  return games;
+}
+
+/// One game across sources: a team schedule names a cup by its own
+/// competition while the day's scoreboard may carry another league id.
+String sportsTeamRowId(SportsGame g) =>
+    '${g.id}@${g.start.millisecondsSinceEpoch ~/ 60000}';
+
+/// [g] with each side's missing colours, code and logo from [looks]
+/// ([SportsService.teamLooks]); the same game when nothing is missing.
+SportsGame sportsGameWithLooks(SportsGame g, Map<String, SportsTeam> looks) {
+  SportsTeam fill(SportsTeam t) {
+    final l = looks[t.id];
+    if (l == null || (t.color != null && t.logoUrl != null)) return t;
+    return SportsTeam(
+      id: t.id,
+      name: t.name,
+      shortName: t.shortName,
+      abbreviation: t.abbreviation.isNotEmpty ? t.abbreviation : l.abbreviation,
+      logoUrl: t.logoUrl ?? l.logoUrl,
+      color: t.color ?? l.color,
+      altColor: t.altColor ?? l.altColor,
+      record: t.record,
+      score: t.score,
+      pollRank: t.pollRank,
+    );
+  }
+
+  final home = fill(g.home);
+  final away = fill(g.away);
+  if (identical(home, g.home) && identical(away, g.away)) return g;
+  return SportsGame(
+    id: g.id,
+    league: g.league,
+    start: g.start,
+    state: g.state,
+    statusText: g.statusText,
+    home: home,
+    away: away,
+    broadcasts: g.broadcasts,
+    event: g.event,
+    end: g.end,
+    leaders: g.leaders,
+    situation: g.situation,
+    odds: g.odds,
+    lastDay: g.lastDay,
+  );
+}
+
+/// A team row's card day: null today, "Tomorrow", else "Sat, Dec 19" in
+/// the app's language (the rows of the next days say their day in their
+/// title; a team row mixes days).
+String? sportsCardDay(DateTime start, DateTime now) {
+  final l = start.toLocal();
+  final n = now.toLocal();
+  final day = DateTime(l.year, l.month, l.day);
+  final today = DateTime(n.year, n.month, n.day);
+  final diff = day.difference(today).inHours / 24;
+  if (diff.round() == 0) return null;
+  if (diff.round() == 1) return tr('Tomorrow');
+  return DateFormat.MMMEd().format(l);
 }
 
 class _SportsScreenState extends State<SportsScreen> with RouteAware {
@@ -331,12 +429,30 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
   String get _upcomingKey => '${_leagueFilter ?? ''}|$_dayOffset';
 
   /// Today's games and the coming days' (lookups by game key).
-  List<SportsGame> get _allGames => _upcoming.isEmpty
+  List<SportsGame> get _allGames => _upcoming.isEmpty && _teamRows.isEmpty
       ? _games
       : [
           ..._games,
           for (final (_, games) in _upcoming) ...games,
+          for (final (_, _, games) in _teamRows) ...games,
         ];
+
+  /// Followed teams with a row of their own ([sportsTeamRowGames]), in My
+  /// Teams' order; a game shows in the first such row only. Today only.
+  List<(FollowedTeam, SportsTeam, List<SportsGame>)> _teamRows = const [];
+  String? _teamRowsSig;
+
+  /// [sportsTeamRowId]s of every game in [_teamRows]: those games leave
+  /// the other rows (one card, one focus node per game).
+  Set<String> _teamRowIds = const {};
+
+  /// Team row games no day row has (another competition, a later day):
+  /// matched on their own, today's at once, the other days one at a time
+  /// in the background or when the remote reaches one ([_matchTeamDay]).
+  final Map<String, List<ChannelMatch>> _teamMatches = {};
+  final Map<String, DateTime> _teamDaysMatched = {};
+  final Set<String> _teamDaysInFlight = {};
+  Set<String> _teamOnlyKeys = const {};
 
   /// Bumped on a remote step between games (cards, guide rows, the feed):
   /// the hero, the team glow and the selected row listen to it. A setState
@@ -354,6 +470,23 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
   bool _loading = true;
   bool _matching = false;
   String? _error;
+
+  /// ESPN refused this connection behind a VPN: what the empty page offers
+  /// (add the VPN helper / leave it out of the VPN). Checked again when the
+  /// app comes back (Android's installer, the VPN app).
+  VpnHelperNeed _vpnNeed = VpnHelperNeed.none;
+  AppLifecycleListener? _vpnLife;
+
+  Future<void> _checkVpnHelper() async {
+    if (!_service.lastRefused) {
+      if (_vpnNeed != VpnHelperNeed.none && mounted) {
+        setState(() => _vpnNeed = VpnHelperNeed.none);
+      }
+      return;
+    }
+    final need = await VpnHelper.check(VpnHelperFor.scores);
+    if (mounted && need != _vpnNeed) setState(() => _vpnNeed = need);
+  }
   int _loadToken = 0;
 
   SportsGame? _heroGame;
@@ -465,6 +598,12 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     // After ESPN refused this connection (a VPN), opening Sports Trak tries
     // once more: the viewer may have turned the VPN off since.
     _service.retryIfRefused();
+    _vpnLife = AppLifecycleListener(onResume: () {
+      if (!_service.lastRefused) return;
+      _service.retryIfRefused();
+      unawaited(_checkVpnHelper());
+      unawaited(_load(silent: true));
+    });
     _storage = context.read<StorageService>();
     _matcher = SportsChannelMatcher.shared(context.read<EpgService>());
     _picks = SportsChannelPicks.load(_storage);
@@ -545,6 +684,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
 
   @override
   void dispose() {
+    _vpnLife?.dispose();
     GuideKey.unregisterOpener(this);
     _previewSeq++;
     appRouteObserver.unsubscribe(this);
@@ -651,12 +791,14 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         }
         _loading = false;
         _error = error;
+        if (error == null) _vpnNeed = VpnHelperNeed.none;
         final heroKey = _heroGame == null ? null : _gameKey(_heroGame!);
         _heroGame =
             _allGames.where((g) => _gameKey(g) == heroKey).firstOrNull ??
                 _defaultHero(games);
       });
     }
+    if (error != null) unawaited(_checkVpnHelper());
     _ensureInitialFocus();
     if (!_notificationFocused && widget.initialGameKey != null) {
       final game = games
@@ -682,7 +824,170 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     }));
     await _rematch(token: token, quiet: silent);
     await _loadUpcoming(token);
+    await _loadTeamRows(token);
   }
+
+  /// Reads the schedule of each followed team shown on its own row (the
+  /// service keeps it 3 h, 50 s while a game is on) and builds the rows.
+  Future<void> _loadTeamRows(int token) async {
+    final viewer = _storage.viewerGeneration;
+    final teams = [
+      for (final t in _follows.rowTeams)
+        if (sportsLeagueById(t.leagueId) case final league?)
+          if (_showsUpcoming &&
+              (_leagueFilter == null || _leagueFilter == league.id))
+            (t, league)
+    ];
+    final schedules = await Future.wait([
+      for (final (t, league) in teams)
+        _service.teamSeason(league, t.teamId, forRow: true),
+    ]);
+    if (!mounted ||
+        token != _loadToken ||
+        viewer != _storage.viewerGeneration) {
+      return;
+    }
+    // The day rows' copy of a game is the fresher one (30 s scoreboard).
+    final fresh = {
+      for (final g in _games) sportsTeamRowId(g): g,
+      for (final (_, games) in _upcoming)
+        for (final g in games) sportsTeamRowId(g): g,
+    };
+    final now = DateTime.now();
+    // Schedule events name the opponent without colours: the competition's
+    // team list fills them in, or the card falls back to the plain look.
+    bool bare(SportsGame g) =>
+        !fresh.containsKey(sportsTeamRowId(g)) &&
+        (g.home.color == null || g.away.color == null);
+    final bareLeagues = <String, SportsLeague>{
+      for (final schedule in schedules)
+        for (final g in sportsTeamRowGames(schedule?.games ?? const [], now))
+          if (bare(g)) g.league.id: g.league,
+    };
+    final looksList = await Future.wait([
+      for (final l in bareLeagues.values) _service.teamLooks(l),
+    ]);
+    if (!mounted ||
+        token != _loadToken ||
+        viewer != _storage.viewerGeneration) {
+      return;
+    }
+    final looks = {
+      for (final (i, l) in bareLeagues.values.indexed) l.id: looksList[i],
+    };
+    final seen = <String>{};
+    final rows = <(FollowedTeam, SportsTeam, List<SportsGame>)>[];
+    for (var i = 0; i < teams.length; i++) {
+      final (t, _) = teams[i];
+      final schedule = schedules[i];
+      if (schedule == null) continue;
+      final games = [
+        for (final g in sportsTeamRowGames(schedule.games, now))
+          if (seen.add(sportsTeamRowId(g)))
+            fresh[sportsTeamRowId(g)] ??
+                sportsGameWithLooks(g, looks[g.league.id] ?? const {})
+      ];
+      if (games.isNotEmpty) rows.add((t, schedule.team, games));
+    }
+    final sig = [
+      for (final (t, _, games) in rows) '${t.key}:${_gamesSig(games)}',
+    ].join('#');
+    final teamOnly = {
+      for (final (_, _, games) in rows)
+        for (final g in games)
+          if (!fresh.containsKey(sportsTeamRowId(g))) _gameKey(g)
+    };
+    if (sig != _teamRowsSig) {
+      setState(() {
+        _teamRows = rows;
+        _teamRowsSig = sig;
+        _teamRowIds = {
+          for (final (_, _, games) in rows)
+            for (final g in games) sportsTeamRowId(g)
+        };
+        _teamOnlyKeys = teamOnly;
+      });
+    }
+    await _matchTeamRows(token);
+  }
+
+  static String _dayKey(DateTime t) {
+    final l = t.toLocal();
+    return '${l.year}-${l.month}-${l.day}';
+  }
+
+  /// The team rows' own games by local day ([_teamOnlyKeys]).
+  Map<String, List<SportsGame>> get _teamOnlyByDay {
+    final byDay = <String, List<SportsGame>>{};
+    for (final (_, _, games) in _teamRows) {
+      for (final g in games) {
+        if (!_teamOnlyKeys.contains(_gameKey(g))) continue;
+        final day = g.state == GameState.live
+            ? _dayKey(DateTime.now())
+            : _dayKey(g.start);
+        (byDay[day] ??= []).add(g);
+      }
+    }
+    return byDay;
+  }
+
+  /// Today's team games now; the other days one at a time, 1.5 s apart
+  /// (one match scans a 36 h guide window: a weak box does one per step).
+  Future<void> _matchTeamRows(int token) async {
+    final byDay = _teamOnlyByDay;
+    final today = _dayKey(DateTime.now());
+    await _matchTeamDay(today, force: true);
+    for (final day in byDay.keys.toList()..sort()) {
+      if (day == today) continue;
+      final at = _teamDaysMatched[day];
+      if (at != null &&
+          DateTime.now().difference(at) < const Duration(minutes: 5)) {
+        continue;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 1500));
+      if (!mounted || token != _loadToken) return;
+      await _matchTeamDay(day);
+    }
+  }
+
+  /// Channels for the team rows' own games of [day] (local `y-m-d`).
+  /// [force]: again even when matched less than 5 minutes ago (today).
+  Future<void> _matchTeamDay(String day, {bool force = false}) async {
+    final games = _teamOnlyByDay[day];
+    if (games == null || games.isEmpty || !mounted) return;
+    final at = _teamDaysMatched[day];
+    if (!force &&
+        at != null &&
+        DateTime.now().difference(at) < const Duration(minutes: 5)) {
+      return;
+    }
+    if (!_teamDaysInFlight.add(day)) return;
+    try {
+      final playlist = context.read<PlaylistManager>();
+      await playlist.ensureLiveChannelsLoaded();
+      if (!mounted) return;
+      final live = playlist.sportsChannels();
+      await _matcher.prepare(live, hidden: playlist.sportsHiddenChannels());
+      if (!mounted) return;
+      final found = await _matcher.matchDay(games, _picks);
+      if (!mounted) return;
+      SportsChannelLists(_storage)
+          .mergeAddedSources(games, found, live, _picks);
+      _teamDaysMatched[day] = DateTime.now();
+      for (final g in games) {
+        _teamMatches[_gameKey(g)] = found[_gameKey(g)] ?? const [];
+      }
+      _lastMatches = {..._lastMatches, ...found};
+      setState(() => _matches = {..._matches, ..._teamMatches});
+    } finally {
+      _teamDaysInFlight.remove(day);
+    }
+  }
+
+  /// A team row game with no channels looked for yet (not "No channel").
+  bool _teamMatchPending(SportsGame g) =>
+      _teamOnlyKeys.contains(_gameKey(g)) &&
+      !_teamMatches.containsKey(_gameKey(g));
 
   /// What the cards show of [games]: a poll with the same text skips its
   /// rebuild ([_load]).
@@ -789,6 +1094,10 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
           if (_matches[key] case final kept?) matches[key] = kept;
         }
       }
+    }
+    // The team rows' own games keep what [_matchTeamDay] found.
+    for (final e in _teamMatches.entries) {
+      matches.putIfAbsent(e.key, () => e.value);
     }
     final redZones = _findRedZones(live);
     final redZone =
@@ -925,9 +1234,15 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
 
   List<_Section> get _sections {
     final mode = _modeActive;
+    // A followed team's own row takes its games out of the other rows.
+    final rowIds = _teamRowIds;
+    bool shown(SportsGame g) =>
+        rowIds.isEmpty || !rowIds.contains(sportsTeamRowId(g));
+    final dayGames = _games.where(shown);
     final followed =
-        mode ? _games.where(_follows.involves).toList() : <SportsGame>[];
-    final remaining = _games.where((game) => !mode || !_follows.involves(game));
+        mode ? dayGames.where(_follows.involves).toList() : <SportsGame>[];
+    final remaining =
+        dayGames.where((game) => !mode || !_follows.involves(game));
     // My Teams' games first (stable: start order kept within each half),
     // then the rest by league.
     List<SportsGame> followedFirst(Iterable<SportsGame> games,
@@ -950,12 +1265,15 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     };
     final sections = [
       if (followed.isNotEmpty) _Section('teams', tr('My Teams'), followed),
+      for (final (t, team, games) in _teamRows)
+        _Section('team:${t.key}', team.name, games, kind: 'team', team: team),
       if (live.isNotEmpty) _Section('live', tr('Live now'), live),
       if (pre.isNotEmpty) _Section('pre', laterLabel, pre),
       // Today: the next days right under Later today (owner, 2026-11-13).
       if (_showsUpcoming)
-        for (final (offset, games) in _upcoming)
-          if (games.isNotEmpty)
+        for (final (offset, all) in _upcoming)
+          if (all.where(shown).toList() case final games
+              when games.isNotEmpty)
             _Section('day$offset', _dayLabel(offset),
                 followedFirst(games, soonestFirst: true)),
       if (post.isNotEmpty) _Section('post', tr('Final'), post),
@@ -967,6 +1285,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     return [
       for (final s in sections)
         if (s.id == 'teams' ||
+            s.kind == 'team' ||
             s.games.map((g) => g.league.id).toSet().length < 2)
           s
         else if (!_byLeagueOn.contains(_byLeagueKind(s.id)))
@@ -1747,6 +2066,8 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         onMenu: _openGame,
       ),
     ));
+    // Show on its own row may have changed there.
+    if (mounted) unawaited(_loadTeamRows(_loadToken));
   }
 
   Future<void> _openMyTeams() async {
@@ -1761,6 +2082,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         onMenu: _openGame,
       ),
     ));
+    if (mounted) unawaited(_loadTeamRows(_loadToken));
   }
 
   /// Sports Trak > Highlights: the leagues' finished games and their
@@ -1816,6 +2138,13 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       (_previewOpened?.isCompleted == false || _isPreviewing(game));
 
   void _focusGame(SportsGame game) {
+    // A team row's game of a later day: its channels now, not in turn.
+    if (_teamMatchPending(game)) {
+      final day = game.state == GameState.live
+          ? _dayKey(DateTime.now())
+          : _dayKey(game.start);
+      unawaited(_matchTeamDay(day));
+    }
     // No hero on screen yet (a day without games of its own): build it.
     final appears = _heroGame == null;
     _heroGame = game;
@@ -2956,7 +3285,13 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
   /// card rows under it (Down past the end).
   List<_Section> get _feedSections => [
         for (final s in _sections)
-          if (s.kind == 'teams' || s.kind == 'live') s
+          if (s.kind == 'teams' || s.kind == 'live')
+            s
+          // A team's own row: its game on now.
+          else if (s.kind == 'team')
+            if (s.games.where((g) => g.state == GameState.live).toList()
+                case final live when live.isNotEmpty)
+              _Section(s.id, s.label, live, kind: 'team', team: s.team)
       ];
 
   List<SportsGame> get _feedGames =>
@@ -4136,8 +4471,27 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
             Icon(_error != null ? Icons.cloud_off : Icons.event_busy,
                 size: 44, color: Colors.white38),
             const SizedBox(height: 10),
-            Text(_error ?? tr('No games on this day for your leagues'),
-                style: const TextStyle(color: Colors.white70, fontSize: 16)),
+            if (_error != null && _vpnNeed != VpnHelperNeed.none) ...[
+              // A VPN blocked: say so and offer the fix, not just a line.
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 620),
+                child: Text(VpnHelper.message(VpnHelperFor.scores, _vpnNeed),
+                    textAlign: TextAlign.center,
+                    style:
+                        const TextStyle(color: Colors.white70, fontSize: 16)),
+              ),
+              const SizedBox(height: 14),
+              SportsChip(
+                focusNode: _chipNode('nextgame'),
+                label: VpnHelper.action(_vpnNeed),
+                icon: Icons.vpn_lock_outlined,
+                selected: false,
+                onFocus: () => _zone = _firstRowZone,
+                onTap: () => unawaited(VpnHelper.run(_vpnNeed)),
+              ),
+            ] else
+              Text(_error ?? tr('No games on this day for your leagues'),
+                  style: const TextStyle(color: Colors.white70, fontSize: 16)),
             if (_error == null && _nextGame != null) ...[
               const SizedBox(height: 14),
               SportsChip(
@@ -4487,6 +4841,14 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
               onKeyEvent: (_, event) => _onHeaderChipKey(s, event),
               child: Row(
                 children: [
+                  if (s.team case final team?) ...[
+                    SportsLogo(
+                        url: team.logoUrl,
+                        size: 26,
+                        fallback: team.abbreviation,
+                        color: team.color),
+                    const SizedBox(width: 8),
+                  ],
                   Flexible(
                       child: Text(s.label,
                           maxLines: 1,
@@ -4606,7 +4968,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
                           focusNode: _cardNode(_gameKey(g)),
                           game: g,
                           match: _matches[_gameKey(g)]?.firstOrNull,
-                          matching: _matching,
+                          matching: _matching || _teamMatchPending(g),
                           hideScores: _hideScores,
                           starred: _follows.involves(g),
                           previewing: preview != null &&
@@ -4622,6 +4984,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
                           checked: _mvPicks == null || g.state != GameState.live
                               ? null
                               : _mvPicks!.contains(_gameKey(g)),
+                          teamRow: s.kind == 'team',
                           onTap: _mvPicks != null
                               ? () => _toggleMultiviewPick(g)
                               : () => _activateGame(g),
@@ -6220,6 +6583,27 @@ class _HoldHint extends StatelessWidget {
   }
 }
 
+/// The render tool (tool/team_cards_sheet_test.dart): Sports Trak's own
+/// game card.
+@visibleForTesting
+Widget debugSportsGameCard(SportsGame game,
+        {required FocusNode focusNode,
+        ChannelMatch? match,
+        bool starred = false,
+        bool previewing = false}) =>
+    _GameCard(
+      focusNode: focusNode,
+      game: game,
+      match: match,
+      matching: false,
+      hideScores: false,
+      starred: starred,
+      previewing: previewing,
+      onFocus: () {},
+      onTap: () {},
+      onHold: () {},
+    );
+
 class _GameCard extends StatefulWidget {
   const _GameCard({
     super.key,
@@ -6235,6 +6619,7 @@ class _GameCard extends StatefulWidget {
     required this.onTap,
     required this.onHold,
     this.checked,
+    this.teamRow = false,
   });
 
   static const double width = 268;
@@ -6272,12 +6657,20 @@ class _GameCard extends StatefulWidget {
   /// Choosing games for Multiview: checked or not; null = not choosing.
   final bool? checked;
 
+  /// In a followed team's own row: games of several days and competitions,
+  /// so the card says its day and its competition's name (+ logo).
+  final bool teamRow;
+
   @override
   State<_GameCard> createState() => _GameCardState();
 }
 
 class _GameCardState extends State<_GameCard> {
   bool _focused = false;
+
+  /// The walkthrough's light round a focused colour card (TeamCardSweep).
+  Widget _withSweep(bool team, Widget card) =>
+      team ? TeamCardSweep(focused: _focused, radius: 16, child: card) : card;
 
   /// Game card size: the card is laid out at its original size and drawn
   /// smaller as one piece (text, logos, padding), so nothing inside can
@@ -6306,13 +6699,28 @@ class _GameCardState extends State<_GameCard> {
             context.read<StorageService>().getSportsShowOdds()
         ? g.odds?.line
         : null;
+    final day = widget.teamRow && g.state == GameState.pre
+        ? sportsCardDay(g.start, DateTime.now())
+        : null;
     final status = switch (g.state) {
-      GameState.pre => _preLabel(g),
+      GameState.pre => day == null ? _preLabel(g) : '$day · ${_preLabel(g)}',
       GameState.live =>
         g.statusText.isEmpty ? tr('LIVE') : trSports(g.statusText),
       GameState.post =>
         g.statusText.isEmpty ? tr('Final') : trSports(g.statusText),
     };
+    // Both teams' colours fill the card when the feed has them
+    // (TeamCardColors): the time or score moves to the middle, between the
+    // logos; the status line keeps only LIVE.
+    final teams = TeamCardColors.of(g);
+    final effects = teams != null && TeamCardSweep.enabled(context);
+    final quiet = FocusLook.of(context);
+    final teamMiddle = g.state == GameState.pre
+        ? _timeLabel(g.start)
+        : showScore
+            ? '${g.first.score ?? ''} – ${g.second.score ?? ''}'
+            : status;
+    final teamSub = g.state != GameState.pre && showScore ? status : day;
 
     Widget teamLine(SportsTeam t, {required bool leading}) {
       final firstScore = int.tryParse(g.first.score ?? '');
@@ -6389,174 +6797,245 @@ class _GameCardState extends State<_GameCard> {
                   scale: _focused ? 1.05 : 1.0,
                   duration: const Duration(milliseconds: 140),
                   curve: Curves.easeOut,
-                  child: _scaled(Container(
-                    width: _GameCard.width,
-                    height: widget.cardHeight,
-                    padding: const EdgeInsets.fromLTRB(12, 9, 12, 8),
-                    decoration: RefinedFinish.decorate(
-                        context,
-                        BoxDecoration(
-                          // Watching: a light gold tint + thin frame (the
-                          // "WATCHING" pill is the main cue; a thick frame read
-                          // like the focused card, owner 2026-10-17).
-                          color: _focused
-                              ? null
-                              : widget.previewing
-                                  ? scheme.primary.withValues(alpha: 0.14)
-                                  : Colors.white.withValues(alpha: 0.07),
-                          gradient: _focused ? sportsFocusSheen(scheme) : null,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                              color: _focused
-                                  ? scheme.primary
+                  child: _scaled(_withSweep(
+                      teams != null,
+                      Container(
+                        width: _GameCard.width,
+                        height: widget.cardHeight,
+                        clipBehavior: Clip.antiAlias,
+                        decoration: RefinedFinish.decorate(
+                            context,
+                            BoxDecoration(
+                              // Watching: a light gold tint + thin frame (the
+                              // "WATCHING" pill is the main cue; a thick frame read
+                              // like the focused card, owner 2026-10-17). A colour
+                              // card keeps its colours and gets a thin light edge.
+                              color: teams != null || _focused
+                                  ? null
                                   : widget.previewing
-                                      ? scheme.primary.withValues(alpha: 0.6)
-                                      : Colors.white10,
-                              width: _focused
-                                  ? 2.5
-                                  : (widget.previewing ? 1.5 : 1)),
-                          boxShadow: GlassBlur.shadows(_focused
-                              ? [
-                                  BoxShadow(
-                                      color: scheme.primary
-                                          .withValues(alpha: 0.35),
-                                      blurRadius: 16)
-                                ]
-                              : null),
-                        ),
-                        focused: _focused),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            if (widget.starred)
-                              Padding(
-                                padding: const EdgeInsets.only(right: 4),
-                                child: Icon(Icons.star,
-                                    size: 13, color: scheme.primary),
-                              ),
-                            Text(g.league.shortName.toUpperCase(),
-                                style: const TextStyle(
-                                    fontSize: 11,
-                                    letterSpacing: 1,
-                                    color: Colors.white54)),
-                            const SizedBox(width: 6),
-                            // The game playing in the hero (it can be another
-                            // card's details the hero shows, see _heroPick).
-                            if (widget.previewing)
-                              Container(
-                                margin: const EdgeInsets.only(right: 6),
-                                padding: const EdgeInsets.fromLTRB(4, 2, 7, 2),
-                                decoration: BoxDecoration(
-                                  color: scheme.primary,
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
+                                      ? scheme.primary.withValues(alpha: 0.14)
+                                      : Colors.white.withValues(alpha: 0.07),
+                              gradient: _focused && teams == null
+                                  ? sportsFocusSheen(scheme)
+                                  : null,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                  color: _focused
+                                      ? (teams != null && quiet
+                                          ? FocusLook.outline
+                                          : scheme.primary)
+                                      : widget.previewing
+                                          ? scheme.primary
+                                              .withValues(alpha: 0.6)
+                                          : teams != null
+                                              ? Colors.white
+                                                  .withValues(alpha: 0.14)
+                                              : Colors.white10,
+                                  // A colour card: a thin ring, a softer glow.
+                                  width: _focused
+                                      ? (teams != null ? 1.5 : 2.5)
+                                      : (widget.previewing ? 1.5 : 1)),
+                              boxShadow: GlassBlur.shadows(_focused &&
+                                      (teams == null || effects)
+                                  ? [
+                                      BoxShadow(
+                                          color: scheme.primary.withValues(
+                                              alpha:
+                                                  teams != null ? 0.45 : 0.35),
+                                          blurRadius: teams != null ? 22 : 16)
+                                    ]
+                                  : null),
+                            ),
+                            focused: _focused),
+                        child: Stack(children: [
+                          if (teams != null)
+                            Positioned.fill(
+                                child: TeamMatchBackground(
+                                    colors: teams, game: g, bands: true)),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 9, 12, 8),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
                                   children: [
-                                    Icon(Icons.play_arrow,
-                                        size: 13, color: scheme.onPrimary),
-                                    const SizedBox(width: 2),
-                                    Text(tr('Watching').toUpperCase(),
-                                        style: TextStyle(
-                                            fontSize: 9.5,
-                                            letterSpacing: 0.6,
-                                            fontWeight: FontWeight.w800,
-                                            color: scheme.onPrimary)),
+                                    if (widget.starred)
+                                      Padding(
+                                        padding:
+                                            const EdgeInsets.only(right: 4),
+                                        child: Icon(Icons.star,
+                                            size: 13, color: scheme.primary),
+                                      ),
+                                    if (widget.teamRow) ...[
+                                      if (g.league.logoUrl.isNotEmpty)
+                                        Padding(
+                                          padding:
+                                              const EdgeInsets.only(right: 4),
+                                          child: SportsLogo(
+                                              url: g.league.logoUrl, size: 14),
+                                        ),
+                                      Flexible(
+                                        flex: 3,
+                                        child: Text(g.league.name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                                fontSize: 11,
+                                                color: Colors.white70)),
+                                      ),
+                                    ] else
+                                      Text(g.league.shortName.toUpperCase(),
+                                          style: const TextStyle(
+                                              fontSize: 11,
+                                              letterSpacing: 1,
+                                              color: Colors.white54)),
+                                    const SizedBox(width: 6),
+                                    // The game playing in the hero (it can be another
+                                    // card's details the hero shows, see _heroPick).
+                                    if (widget.previewing)
+                                      Container(
+                                        margin: const EdgeInsets.only(right: 6),
+                                        padding: const EdgeInsets.fromLTRB(
+                                            4, 2, 7, 2),
+                                        decoration: BoxDecoration(
+                                          color: scheme.primary,
+                                          borderRadius:
+                                              BorderRadius.circular(10),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(Icons.play_arrow,
+                                                size: 13,
+                                                color: scheme.onPrimary),
+                                            const SizedBox(width: 2),
+                                            Text(tr('Watching').toUpperCase(),
+                                                style: TextStyle(
+                                                    fontSize: 9.5,
+                                                    letterSpacing: 0.6,
+                                                    fontWeight: FontWeight.w800,
+                                                    color: scheme.onPrimary)),
+                                          ],
+                                        ),
+                                      ),
+                                    RecPill(game: g, small: true),
+                                    // Takes the rest of the row (status right-aligned)
+                                    // and shrinks a long status next to the pill.
+                                    Expanded(
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.end,
+                                        children: [
+                                          if (live)
+                                            Container(
+                                              width: 7,
+                                              height: 7,
+                                              margin: const EdgeInsets.only(
+                                                  right: 5),
+                                              decoration: const BoxDecoration(
+                                                  shape: BoxShape.circle,
+                                                  color: Colors.redAccent),
+                                            ),
+                                          // A colour card: the time / score / clock
+                                          // are in its middle; LIVE stays here.
+                                          if (teams == null || live)
+                                            Flexible(
+                                              child: Text(
+                                                  teams != null
+                                                      ? tr('LIVE')
+                                                      : status,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                      fontSize: 13,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      color: live
+                                                          ? Colors.redAccent
+                                                          : Colors.white)),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
                                   ],
                                 ),
-                              ),
-                            RecPill(game: g, small: true),
-                            // Takes the rest of the row (status right-aligned)
-                            // and shrinks a long status next to the pill.
-                            Expanded(
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.end,
-                                children: [
-                                  if (live)
-                                    Container(
-                                      width: 7,
-                                      height: 7,
-                                      margin: const EdgeInsets.only(right: 5),
-                                      decoration: const BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          color: Colors.redAccent),
+                                const SizedBox(height: 5),
+                                if (teams != null)
+                                  Expanded(
+                                    child: Center(
+                                      child: TeamCardFace(
+                                        game: g,
+                                        colors: teams,
+                                        middle: teamMiddle,
+                                        sub: teamSub,
+                                        logoSize: 50,
+                                        codeSize: 11,
+                                        middleSize: 23,
+                                      ),
                                     ),
-                                  Flexible(
-                                    child: Text(status,
+                                  )
+                                else if (g.isEventOnly)
+                                  _EventCardBody(
+                                      game: g, hideScores: widget.hideScores)
+                                else ...[
+                                  teamLine(g.first, leading: true),
+                                  const SizedBox(height: 4),
+                                  teamLine(g.second, leading: false),
+                                ],
+                                if (teams == null) const Spacer(),
+                                Row(
+                                  children: [
+                                    Icon(
+                                        widget.match != null
+                                            ? Icons.live_tv
+                                            : Icons.add_circle_outline,
+                                        size: 13,
+                                        color: widget.match != null
+                                            ? scheme.primary
+                                            : Colors.white38),
+                                    const SizedBox(width: 5),
+                                    Expanded(
+                                      child: Text(
+                                        widget.match?.channel.name ??
+                                            (widget.matching
+                                                ? tr('Looking…')
+                                                : SportsChannelMatcher
+                                                            .sharedWhyNoMatch(g)
+                                                        ?.card ??
+                                                    tr('Pick a channel')),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w700,
-                                            color: live
-                                                ? Colors.redAccent
-                                                : Colors.white)),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 5),
-                        if (g.isEventOnly)
-                          _EventCardBody(game: g, hideScores: widget.hideScores)
-                        else ...[
-                          teamLine(g.first, leading: true),
-                          const SizedBox(height: 4),
-                          teamLine(g.second, leading: false),
-                        ],
-                        const Spacer(),
-                        Row(
-                          children: [
-                            Icon(
-                                widget.match != null
-                                    ? Icons.live_tv
-                                    : Icons.add_circle_outline,
-                                size: 13,
-                                color: widget.match != null
-                                    ? scheme.primary
-                                    : Colors.white38),
-                            const SizedBox(width: 5),
-                            Expanded(
-                              child: Text(
-                                widget.match?.channel.name ??
-                                    (widget.matching
-                                        ? tr('Looking…')
-                                        : SportsChannelMatcher.sharedWhyNoMatch(
-                                                    g)
-                                                ?.card ??
-                                            tr('Pick a channel')),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                    fontSize: 12,
-                                    color: widget.match != null
-                                        ? scheme.primary
-                                        : Colors.white38),
-                              ),
-                            ),
-                            if (odds != null && odds.isNotEmpty)
-                              ConstrainedBox(
-                                constraints:
-                                    const BoxConstraints(maxWidth: 140),
-                                child: Padding(
-                                  padding: const EdgeInsets.only(left: 6),
-                                  child: Text(odds,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w600,
-                                          color: Colors.white70)),
+                                            fontSize: 12,
+                                            color: widget.match != null
+                                                ? scheme.primary
+                                                : Colors.white38),
+                                      ),
+                                    ),
+                                    if (odds != null && odds.isNotEmpty)
+                                      ConstrainedBox(
+                                        constraints:
+                                            const BoxConstraints(maxWidth: 140),
+                                        child: Padding(
+                                          padding:
+                                              const EdgeInsets.only(left: 6),
+                                          child: Text(odds,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                  fontSize: 11.5,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: Colors.white70)),
+                                        ),
+                                      ),
+                                  ],
                                 ),
-                              ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  )),
+                              ],
+                            ),
+                          ),
+                        ]),
+                      ))),
                 ),
                 // Choosing games for Multiview: a check in the corner.
                 if (widget.checked != null)

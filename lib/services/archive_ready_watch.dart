@@ -25,6 +25,18 @@ class ArchiveReadyWatch {
 
   /// Shorter than this = a placeholder clip, not the title.
   static const placeholderMax = Duration(seconds: 90);
+
+  /// Shorter than this while the stream said it was a big file
+  /// ([bigStreamBytes]) or the title is long ([longRuntime]) = a placeholder
+  /// too: some debrid services answer with a 2:00 clip (Samsung S22,
+  /// 1.0.76+1298, LOG-DEDW4W: a "12 GB" stream played 2:00, and Trakt got
+  /// "stop 100 %", the film marked watched).
+  static const longPlaceholderMax = Duration(minutes: 5);
+  static const bigStreamBytes = 300 * 1000 * 1000;
+  static const longRuntime = Duration(minutes: 20);
+
+  /// A title known to be this short is never taken for a placeholder.
+  static const shortTitle = Duration(minutes: 10);
   static const _interval = Duration(minutes: 1);
   static const _giveUpAfter = Duration(hours: 24);
 
@@ -52,7 +64,16 @@ class ArchiveReadyWatch {
   bool _checking = false;
 
   /// Channel id → the title it plays, for the stream playing now.
-  final Map<String, ({String metaId, String url})> _playing = {};
+  final Map<String,
+          ({String metaId, String url, int? bytes, Duration? runtime})>
+      _playing = {};
+
+  /// Channels whose last play ended as a clip ([ended]): Trakt / Simkl never
+  /// hear a stop for them (WatchTracker), whatever path reports it.
+  final Set<String> _endedAsClip = {};
+
+  /// Clips already noted in the Send log, so the line comes once a play.
+  final Set<String> _logged = {};
 
   /// Placeholders being re-asked, by meta id.
   final Map<String, _Pending> _pending = {};
@@ -79,10 +100,18 @@ class ArchiveReadyWatch {
   bool isReady(String metaId) => ready.value.contains(metaId);
 
   /// A Media Hub title is about to play [url] as [channelId]. Playing it
-  /// again is what the tag asked for, so it's dropped.
+  /// again is what the tag asked for, so it's dropped. [bytes]: the size the
+  /// source gave for the stream; [runtime]: the title's (or episode's)
+  /// runtime from its details, when known.
   void register(String channelId,
-      {required String metaId, required String url}) {
-    _playing[channelId] = (metaId: metaId, url: url);
+      {required String metaId,
+      required String url,
+      int? bytes,
+      Duration? runtime}) {
+    _playing[channelId] =
+        (metaId: metaId, url: url, bytes: bytes, runtime: runtime);
+    _endedAsClip.remove(channelId);
+    _logged.remove(channelId);
     final hadTag = ready.value.contains(metaId);
     if (_pending.remove(metaId) != null || hadTag) {
       if (hadTag) ready.value = {...ready.value}..remove(metaId);
@@ -92,10 +121,44 @@ class ArchiveReadyWatch {
 
   /// [channelId] is a Media Hub title whose stream is [duration] long:
   /// too short to be the title.
-  bool isClip(String channelId, Duration duration) =>
-      _playing.containsKey(channelId) &&
-      duration > Duration.zero &&
-      duration < placeholderMax;
+  bool isClip(String channelId, Duration duration) {
+    final item = _playing[channelId];
+    if (item == null || duration <= Duration.zero) return false;
+    final why = clipReason(duration, bytes: item.bytes, runtime: item.runtime);
+    if (why != null && why.isNotEmpty && _logged.add(channelId)) {
+      debugPrint('ArchiveReadyWatch: $why = placeholder');
+    }
+    return why != null;
+  }
+
+  /// Why a stream [duration] long is a placeholder clip and not the title,
+  /// or null. Empty: under [placeholderMax] (the old rule, no log line).
+  @visibleForTesting
+  static String? clipReason(Duration duration,
+      {int? bytes, Duration? runtime}) {
+    if (duration <= Duration.zero) return null;
+    // A real short (a 3-minute film): never a placeholder.
+    if (runtime != null && runtime > Duration.zero && runtime < shortTitle) {
+      return null;
+    }
+    if (duration < placeholderMax) return '';
+    if (duration >= longPlaceholderMax) return null;
+    final length = _clock(duration);
+    if (bytes != null && bytes >= bigStreamBytes) {
+      return '$length clip for a '
+          '${(bytes / 1e9).toStringAsFixed(1)} GB stream';
+    }
+    if (runtime != null && runtime >= longRuntime) {
+      return '$length clip for a ${runtime.inMinutes} min title';
+    }
+    return null;
+  }
+
+  static String _clock(Duration d) =>
+      '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+
+  /// True when [channelId]'s last play ended as a clip ([ended]).
+  bool endedAsClip(String channelId) => _endedAsClip.contains(channelId);
 
   /// Playback of [channelId] stopped; its whole length was [duration].
   /// True when it was a placeholder clip: the caller then keeps no resume
@@ -106,6 +169,7 @@ class ArchiveReadyWatch {
       return false;
     }
     final item = _playing.remove(channelId)!;
+    _endedAsClip.add(channelId);
     _pending[item.metaId] =
         _Pending(metaId: item.metaId, url: item.url, since: DateTime.now());
     _save();

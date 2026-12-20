@@ -54,6 +54,20 @@ class DesktopTray {
   static String _status = '';
   static bool _awake = false;
 
+  /// A phone's Vesper Remote is connected: the PC and its screen stay on
+  /// (its keys don't count as someone at the PC to Windows). Beside the
+  /// server's own request; with or without the icon.
+  static Future<void> holdScreen(bool on) async {
+    if (!supported) return;
+    try {
+      await _channel.invokeMethod<void>('keepScreenOn', on);
+      debugPrint('DesktopTray: ${on ? 'a remote is connected, the screen '
+          'stays on' : 'no remote left, the screen may turn off again'}');
+    } catch (e) {
+      debugPrint('DesktopTray: keep the screen on: $e');
+    }
+  }
+
   /// The setting (this PC only).
   static bool keepRunningChosen(StorageService storage) =>
       storage.getMusicServerBackground();

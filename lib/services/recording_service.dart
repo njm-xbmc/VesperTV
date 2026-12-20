@@ -19,6 +19,7 @@ import 'sports_channel_matcher.dart';
 import 'sports_service.dart';
 import 'programme_reminders.dart' show programmeKey;
 import '../utils/title_search.dart';
+import 'tuliprox_session_id.dart';
 
 /// Sports Trak recording (Android). The list of recordings, the one
 /// auto-recorded team and the settings live in `recordings.json` in app
@@ -52,6 +53,7 @@ class RecordingService extends ChangeNotifier {
   final bool _desktop;
   final Future<Directory> Function() _supportDirectory;
   final DateTime Function() _now;
+
   /// Recording works here (the programme Record button): Android.
   bool get available => _platformSupported ?? supported;
 
@@ -79,8 +81,7 @@ class RecordingService extends ChangeNotifier {
   /// Apple TV, iPhone and iPad (`Platform.isIOS` is true on all three):
   /// the network folder is read from here ([NetworkShare]) to browse and
   /// play what another device saved there; nothing is saved to it.
-  static bool get networkBrowseOnly =>
-      debugNetworkBrowseOnly ?? Platform.isIOS;
+  static bool get networkBrowseOnly => debugNetworkBrowseOnly ?? Platform.isIOS;
 
   /// Settings > Network folder exists here.
   static bool get networkFolderSupported =>
@@ -185,8 +186,7 @@ class RecordingService extends ChangeNotifier {
     final list = [
       for (final r in items)
         if (!r.isDownload &&
-            (r.state == RecState.recording ||
-                (r.state.finished && r.playable)))
+            (r.state == RecState.recording || (r.state.finished && r.playable)))
           r,
     ]..sort((a, b) => b.startAt.compareTo(a.startAt));
     return list.take(limit).toList();
@@ -304,6 +304,10 @@ class RecordingService extends ChangeNotifier {
         if (m['settings'] case final Map s) {
           settings = RecordingSettings.fromJson(Map<String, dynamic>.from(s));
         }
+        for (final r in _items) {
+          _sentEnds[r.id] = r.endAt;
+          _ownTimesOf(r);
+        }
       }
     } catch (e) {
       debugPrint('RecordingService: load failed: $e');
@@ -322,8 +326,12 @@ class RecordingService extends ChangeNotifier {
     await _sendNetworkFolder();
     await _sendPolicy(force: true);
     await refreshStatus();
+    // Recordings saved before the margins applied to them get theirs.
+    final planned = _planMargins();
+    if (planned) await _save();
     // Downloads cut short (process killed, box restarted) carry on.
-    if (_items.any((r) => r.isDownload && r.state == RecState.interrupted)) {
+    if (planned ||
+        _items.any((r) => r.isDownload && r.state == RecState.interrupted)) {
       await _push();
     }
     _armProgrammeStart();
@@ -391,18 +399,21 @@ class RecordingService extends ChangeNotifier {
     });
   }
 
-  Future<void> _save() async {
+  /// [plan] false: only what the recorder reported changed, nothing to
+  /// plan again (and no [_push] follows).
+  Future<void> _save({bool plan = true}) async {
     if (_file == null) return;
     try {
-      await _saveChecked();
+      await _saveChecked(plan: plan);
     } catch (e) {
       debugPrint('RecordingService: save failed: ${e.runtimeType}');
     }
   }
 
-  Future<void> _saveChecked() {
+  Future<void> _saveChecked({bool plan = true}) {
     final f = _file;
     if (f == null) throw StateError('Recording storage unavailable');
+    if (plan) _planMargins();
     final data = jsonEncode({
       'items': [for (final r in _items) r.toJson()],
       if (_autoTeam != null) 'autoTeam': _autoTeam!.toJson(),
@@ -593,8 +604,9 @@ class RecordingService extends ChangeNotifier {
       gameKey: _key(game),
       leagueId: game.league.id,
       gameStart: start,
+      gameEnd: _gameEnd(game),
       startAt: start.subtract(Duration(minutes: settings.minutesBefore)),
-      endAt: _endFor(game),
+      endAt: _gameEnd(game).add(Duration(minutes: settings.minutesAfter)),
       channelId: channel.id,
       channelName: channel.name,
       playlistId: channel.playlistId,
@@ -620,10 +632,156 @@ class RecordingService extends ChangeNotifier {
     return entry;
   }
 
-  DateTime _endFor(SportsGame g) {
-    final end =
-        g.end?.toLocal() ?? g.start.toLocal().add(_typicalLength(g.league));
-    return end.add(Duration(minutes: settings.minutesAfter));
+  static DateTime _gameEnd(SportsGame g) =>
+      g.end?.toLocal() ?? g.start.toLocal().add(_typicalLength(g.league));
+
+  // ----------------------------------------------------------- margins
+
+  /// The provider connections a playlist has (set in main.dart); without
+  /// it, what the last caller said, else one.
+  int? Function(String playlistId)? connectionsOf;
+  final Map<String, int> _connections = {};
+
+  int _connectionsFor(String playlistId) {
+    final n = connectionsOf?.call(playlistId) ?? _connections[playlistId] ?? 1;
+    return n < 1 ? 1 : n;
+  }
+
+  /// What the recorder was last told about each recording's end.
+  final Map<String, DateTime> _sentEnds = {};
+
+  /// Entries saved before [RecordingEntry.gameEnd] existed: a programme was
+  /// recorded for its exact times, a game with the margins of then.
+  void _ownTimesOf(RecordingEntry r) {
+    if (r.gameEnd != null || r.isDownload || r.state.finished) return;
+    if (r.programmeKey.isNotEmpty) {
+      r.gameEnd = r.endAt;
+    } else if (r.gameKey.isNotEmpty) {
+      final end = r.endAt.subtract(Duration(minutes: settings.minutesAfter));
+      r.gameEnd = end.isAfter(r.gameStart) ? end : r.endAt;
+    }
+  }
+
+  /// In its extra minutes after the programme / game.
+  bool inExtraMinutes(RecordingEntry r) =>
+      r.gameEnd != null && !r.gameEnd!.isAfter(_now());
+
+  /// A new recording leaves this between the one before it and itself when
+  /// the first one's extra minutes were cut for it: time for the provider to
+  /// free the connection.
+  static const _handOverGap = Duration(seconds: 3);
+
+  /// Start early / Keep recording (Settings > Recordings) on every
+  /// recording to come or running: games, guide programmes, series
+  /// airings, a channel recorded to the end of its programme. Worked out
+  /// again on every change, so a new setting or a new recording in between
+  /// counts for those already scheduled.
+  ///
+  /// The programme's own times always come first. The extra minutes only
+  /// take a connection of the playlist nothing else needs: starting early
+  /// never cuts into another recording, and the minutes after end when the
+  /// next one starts. True when anything moved.
+  bool _planMargins() {
+    final now = _now();
+    // Too close to its start (or past it) to move: the alarm is firing.
+    bool started(RecordingEntry r) =>
+        r.state == RecState.recording ||
+        !r.startAt.isAfter(now.add(const Duration(seconds: 3)));
+    final live = [
+      for (final r in _items)
+        if (!r.isDownload &&
+            (r.state == RecState.recording ||
+                r.state == RecState.scheduled ||
+                r.state == RecState.waiting))
+          r,
+    ];
+    final was = {for (final r in live) r: (r.startAt, r.endAt)};
+    final plan = {
+      for (final r in live)
+        r: (
+          start: started(r) || r.gameEnd == null ? r.startAt : r.gameStart,
+          end: r.gameEnd ?? r.endAt,
+        ),
+    };
+    final movable = live.where((r) => r.gameEnd != null).toList();
+    List<({DateTime start, DateTime end})> others(RecordingEntry r) => [
+          for (final e in plan.entries)
+            if (e.key != r &&
+                r.playlistId.isNotEmpty &&
+                e.key.playlistId == r.playlistId)
+              e.value,
+        ];
+    for (final r in movable.where((r) => !started(r)).toList()
+      ..sort((a, b) => a.gameStart.compareTo(b.gameStart))) {
+      var from =
+          r.gameStart.subtract(Duration(minutes: settings.minutesBefore));
+      // Already within the early minutes: now, with the seconds the player
+      // needs to hand its connection over ([_armProgrammeStart]).
+      final soonest = now.add(const Duration(seconds: 4));
+      if (from.isBefore(soonest)) from = soonest;
+      if (!from.isBefore(r.gameStart)) continue;
+      final start = _freeBefore(
+          others(r), from, r.gameStart, _connectionsFor(r.playlistId));
+      plan[r] = (start: start, end: plan[r]!.end);
+    }
+    for (final r in movable..sort((a, b) => a.gameEnd!.compareTo(b.gameEnd!))) {
+      final end = r.gameEnd!;
+      final wanted = end.add(Duration(minutes: settings.minutesAfter));
+      var until =
+          _freeAfter(others(r), end, wanted, _connectionsFor(r.playlistId));
+      if (until.isBefore(wanted)) {
+        until = until.subtract(_handOverGap);
+        if (until.isBefore(end)) until = end;
+      }
+      plan[r] = (start: plan[r]!.start, end: until);
+    }
+    var changed = false;
+    for (final r in live) {
+      final p = plan[r]!;
+      if (was[r] == (p.start, p.end)) continue;
+      r
+        ..startAt = p.start
+        ..endAt = p.end;
+      changed = true;
+    }
+    return changed;
+  }
+
+  static int _busy(List<({DateTime start, DateTime end})> spans, DateTime from,
+          DateTime to) =>
+      spans.where((s) => s.start.isBefore(to) && s.end.isAfter(from)).length;
+
+  static List<DateTime> _edges(List<({DateTime start, DateTime end})> spans,
+          DateTime from, DateTime to) =>
+      {
+        from,
+        to,
+        for (final s in spans)
+          for (final t in [s.start, s.end])
+            if (t.isAfter(from) && t.isBefore(to)) t,
+      }.toList()
+        ..sort();
+
+  /// The earliest start in [from]..[to] with a free connection all the way
+  /// to [to] ([spans] = the account's other recordings).
+  static DateTime _freeBefore(List<({DateTime start, DateTime end})> spans,
+      DateTime from, DateTime to, int connections) {
+    final at = _edges(spans, from, to);
+    for (var i = at.length - 1; i > 0; i--) {
+      if (_busy(spans, at[i - 1], at[i]) >= connections) return at[i];
+    }
+    return from;
+  }
+
+  /// The latest end in [from]..[to] with a free connection all the way
+  /// from [from].
+  static DateTime _freeAfter(List<({DateTime start, DateTime end})> spans,
+      DateTime from, DateTime to, int connections) {
+    final at = _edges(spans, from, to);
+    for (var i = 0; i < at.length - 1; i++) {
+      if (_busy(spans, at[i], at[i + 1]) >= connections) return at[i];
+    }
+    return to;
   }
 
   /// A game's usual length when the feed gives no end time.
@@ -669,8 +827,9 @@ class RecordingService extends ChangeNotifier {
         .firstOrNull;
   }
 
-  /// Exact XMLTV start/stop, not the Sports overtime margins. Uses the same
-  /// native persisted alarm/boot scheduler and device storage limits.
+  /// The programme's guide times plus Start early / Keep recording
+  /// ([_planMargins]). Uses the same native persisted alarm/boot scheduler
+  /// and device storage limits.
   Future<RecordingEntry> recordProgramme(Channel channel, EpgProgram programme,
       {int maxConnections = 1}) async {
     if (!available) throw UnsupportedError('Recording requires Android');
@@ -693,6 +852,7 @@ class RecordingService extends ChangeNotifier {
     if (!_roomOn(vol) || _file == null) {
       throw StateError('Recording storage unavailable');
     }
+    _connections[channel.playlistId] = maxConnections;
     final entry = _programmeEntry(channel, programme, vol!);
     _items.add(entry);
     try {
@@ -716,7 +876,8 @@ class RecordingService extends ChangeNotifier {
       !(vol.free >= 0 && vol.free < settings.minFreeBytes + (256 << 20)) &&
       !(!vol.network && usedBytes >= settings.capGb * 1024 * 1024 * 1024);
 
-  /// One guide programme as a scheduled channel recording (exact window).
+  /// One guide programme as a scheduled channel recording: its own times,
+  /// the margins come with the save ([_planMargins]).
   RecordingEntry _programmeEntry(
       Channel channel, EpgProgram programme, RecordingVolume vol,
       {String seriesId = '', String episode = ''}) {
@@ -729,6 +890,7 @@ class RecordingService extends ChangeNotifier {
         gameKey: '',
         leagueId: '',
         gameStart: programme.start.toLocal(),
+        gameEnd: programme.stop.toLocal(),
         startAt: programme.start.toLocal(),
         endAt: programme.stop.toLocal(),
         channelId: channel.id,
@@ -746,25 +908,30 @@ class RecordingService extends ChangeNotifier {
         episode: episode);
   }
 
-  /// Maximum overlapping recordings, scoped to one provider account.
+  /// Maximum overlapping recordings, scoped to one provider account. Their
+  /// own times only: extra minutes give way ([_planMargins]), they never
+  /// refuse a recording.
   RecordingEntry? programmeConflict(
       Channel channel, EpgProgram programme, int maxConnections) {
+    DateTime startOf(RecordingEntry r) =>
+        r.gameEnd == null ? r.startAt : r.gameStart;
+    DateTime endOf(RecordingEntry r) => r.gameEnd ?? r.endAt;
     final overlaps = _items
         .where((r) =>
             r.playlistId == channel.playlistId &&
             (r.state == RecState.scheduled ||
                 r.state == RecState.recording ||
                 r.state == RecState.waiting) &&
-            r.startAt.isBefore(programme.stop) &&
-            r.endAt.isAfter(programme.start))
+            startOf(r).isBefore(programme.stop) &&
+            endOf(r).isAfter(programme.start))
         .toList();
     final points = [
       programme.start,
-      ...overlaps.map((r) => r.startAt).where((t) => t.isAfter(programme.start))
+      ...overlaps.map(startOf).where((t) => t.isAfter(programme.start))
     ];
     for (final at in points) {
-      final active =
-          overlaps.where((r) => !r.startAt.isAfter(at) && r.endAt.isAfter(at));
+      final active = overlaps
+          .where((r) => !startOf(r).isAfter(at) && endOf(r).isAfter(at));
       if (active.length >= (maxConnections < 1 ? 1 : maxConnections)) {
         return active.first;
       }
@@ -798,23 +965,22 @@ class RecordingService extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Records [channel] now until [until] (the guide program's end; 2 h
-  /// without a guide), or until stopped when [untilStopped] (4 h at most,
+  /// Records [channel] now until [until] (the guide program's end, plus
+  /// Keep recording; 2 h without a guide), or until stopped when [untilStopped] (4 h at most,
   /// a forgotten one shouldn't fill the disk). [program] = what's on, for
   /// the card.
   Future<RecordingEntry> recordChannel(Channel channel,
       {String program = '', DateTime? until, bool untilStopped = false}) async {
     await init();
     final running = recordingOf(channel);
-    if (running != null) return running;
+    // The show before this one, in its extra minutes, isn't this one.
+    if (running != null && !inExtraMinutes(running)) return running;
     final vol = await currentVolume();
-    final id = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
-    final now = DateTime.now();
-    final end = untilStopped
-        ? now.add(const Duration(hours: 4))
-        : (until != null && until.isAfter(now))
-            ? until.add(const Duration(minutes: 5))
-            : now.add(const Duration(hours: 2));
+    final now = _now();
+    final id = now.microsecondsSinceEpoch.toRadixString(36);
+    final stop =
+        !untilStopped && until != null && until.isAfter(now) ? until : null;
+    final end = stop ?? now.add(Duration(hours: untilStopped ? 4 : 2));
     final title = program.isEmpty ? channel.name : program;
     final entry = RecordingEntry(
       id: id,
@@ -823,6 +989,7 @@ class RecordingService extends ChangeNotifier {
       gameKey: '',
       leagueId: '',
       gameStart: now,
+      gameEnd: stop,
       startAt: now,
       endAt: end,
       channelId: channel.id,
@@ -989,6 +1156,9 @@ class RecordingService extends ChangeNotifier {
             // The channel's own User-Agent, else its playlist's choice
             // (PlaylistUserAgent); none = the recorder's default.
             if (_userAgentOf(r) case final agent?) 'userAgent': agent,
+            // Tuliprox's own servers only (TuliproxSession).
+            if (TuliproxSession.isTuliprox(r.url))
+              'tpSession': TuliproxSession.id,
             'minFreeBytes': settings.minFreeBytes,
             // The whole cap is shared: a new recording gets what's left
             // (its own bytes so far are already counted in usedBytes).
@@ -999,8 +1169,10 @@ class RecordingService extends ChangeNotifier {
               'fallbackPath': '$device/${r.path.split('/').last}',
             if (r.isDownload) ...{
               'kind': 'download',
-              'headers': PlaylistUserAgent.withAgent(r.headers,
-                  PlaylistUserAgent.instance.forPlaylist(r.playlistId)),
+              'headers': TuliproxSession.withSession(
+                  PlaylistUserAgent.withAgent(r.headers,
+                      PlaylistUserAgent.instance.forPlaylist(r.playlistId)),
+                  r.url),
               'maxConnections': r.maxConnections,
               'durationSec': r.durationSec,
             },
@@ -1009,9 +1181,31 @@ class RecordingService extends ChangeNotifier {
     ];
     debugPrint('RecordingService: ${due.length} recording(s) sent to the '
         'scheduler');
+    // Running ones whose end moved, before anything new opens the
+    // connection they give up.
+    final ends = {
+      for (final r in _items)
+        if (!r.isDownload &&
+            (r.state == RecState.recording ||
+                (r.state == RecState.scheduled && !r.startAt.isAfter(now))) &&
+            _sentEnds[r.id] != null &&
+            _sentEnds[r.id] != r.endAt)
+          r.id: r.endAt.millisecondsSinceEpoch,
+    };
+    _sentEnds
+      ..clear()
+      ..addAll({for (final r in _items) r.id: r.endAt});
+    if (ends.isNotEmpty) {
+      try {
+        await _invoke<void>('ends', {'ends': ends});
+      } catch (e) {
+        debugPrint('RecordingService: new end times not sent: '
+            '${e.runtimeType}');
+      }
+    }
     try {
-      exactSchedule = await _invoke<bool>('schedule', {'items': jsonEncode(due)}) ??
-          true;
+      exactSchedule =
+          await _invoke<bool>('schedule', {'items': jsonEncode(due)}) ?? true;
       _armProgrammeStart();
       return exactSchedule;
     } catch (e) {
@@ -1069,7 +1263,7 @@ class RecordingService extends ChangeNotifier {
       if (before != (r.state, r.bytes, r.note, r.path)) changed = true;
     }
     if (changed) {
-      await _save();
+      await _save(plan: false);
       notifyListeners();
     }
     unawaited(_saveMissingDetails());
@@ -1127,7 +1321,7 @@ class RecordingService extends ChangeNotifier {
     } finally {
       _savingDetails = false;
     }
-    if (changed) await _save();
+    if (changed) await _save(plan: false);
   }
 
   /// The network folder's videos ([NetworkFile]), or why it can't be read.
@@ -1228,12 +1422,20 @@ class RecordingService extends ChangeNotifier {
 
   /// The running recording of [channel], if any — play [teeUrl] instead
   /// of the provider so both share one connection.
-  RecordingEntry? recordingOf(Channel channel) => _items
-      .where((r) =>
-          !r.isDownload &&
-          r.state == RecState.recording &&
-          r.channelId == channel.id)
-      .firstOrNull;
+  RecordingEntry? recordingOf(Channel channel) {
+    RecordingEntry? last;
+    for (final r in _items) {
+      if (r.isDownload ||
+          r.state != RecState.recording ||
+          r.channelId != channel.id) {
+        continue;
+      }
+      // Two shows back to back with two connections: the later one, the
+      // first is in its extra minutes.
+      if (last == null || r.endAt.isAfter(last.endAt)) last = r;
+    }
+    return last;
+  }
 
   Future<String?> teeUrl(RecordingEntry r) async {
     try {
@@ -1422,8 +1624,8 @@ class RecordingService extends ChangeNotifier {
     _mainAccount = channel.playlistId;
     await _sendPolicy();
     try {
-      await _invoke('yield',
-          {'account': channel.playlistId}).timeout(const Duration(seconds: 6));
+      await _invoke('yield', {'account': channel.playlistId})
+          .timeout(const Duration(seconds: 6));
     } catch (_) {}
     // The provider needs a moment to free the connection.
     await Future<void>.delayed(const Duration(milliseconds: 800));
@@ -1505,6 +1707,7 @@ class RecordingService extends ChangeNotifier {
         skipRepeats: skipRepeats,
         created: _now());
     _series.add(rule);
+    _connections[channel.playlistId] = maxConnections;
     final before = List.of(_items);
     final plan = _planSeries(
         rule, channel, [programme, ...upcoming], maxConnections, vol);
@@ -1565,8 +1768,9 @@ class RecordingService extends ChangeNotifier {
         }
         final list = await programmes(channel);
         if (!_series.contains(rule)) continue;
-        final plan = _planSeries(rule, channel, list,
-            maxConnections?.call(channel.playlistId) ?? 1, vol);
+        final connections = maxConnections?.call(channel.playlistId) ?? 1;
+        _connections[channel.playlistId] = connections;
+        final plan = _planSeries(rule, channel, list, connections, vol);
         changed |= plan.changed;
         added += plan.added;
         conflicts += plan.conflicts;
@@ -1598,9 +1802,9 @@ class RecordingService extends ChangeNotifier {
     final now = _now();
     var changed = false;
     // One per start time: the held programme is usually in the guide too.
-    final list = {
-      for (final p in programmes) p.start.millisecondsSinceEpoch: p
-    }.values.toList()
+    final list = {for (final p in programmes) p.start.millisecondsSinceEpoch: p}
+        .values
+        .toList()
       ..sort((a, b) => a.start.compareTo(b.start));
     // Cancelled airings are only remembered while they could come back.
     final before = rule.skipped.length;
@@ -1631,12 +1835,13 @@ class RecordingService extends ChangeNotifier {
           .firstOrNull;
       if (same != null && rule.matches(same.title)) {
         final stop = same.stop.toLocal();
-        if (stop != r.endAt && stop.isAfter(r.startAt)) {
-          r.endAt = stop;
+        if (stop != r.gameEnd && stop.isAfter(r.gameStart)) {
+          r.gameEnd = stop;
           changed = true;
         }
-      } else if (list.any(
-          (p) => p.start.isBefore(r.endAt) && p.stop.isAfter(r.startAt))) {
+      } else if (list.any((p) =>
+          p.start.isBefore(r.gameEnd ?? r.endAt) &&
+          p.stop.isAfter(r.gameStart))) {
         // The guide now has something else in that slot: the airing moved
         // (its new time is added below) or was dropped.
         _items.remove(r);
@@ -1658,8 +1863,7 @@ class RecordingService extends ChangeNotifier {
         continue;
       }
       final key = programmeKey(channel, p);
-      if (rule.skipped.contains(key) ||
-          entryForProgramme(channel, p) != null) {
+      if (rule.skipped.contains(key) || entryForProgramme(channel, p) != null) {
         continue;
       }
       final episode = seriesEpisodeKey(p.description);
@@ -1766,9 +1970,9 @@ class RecordingService extends ChangeNotifier {
               gameKey: _key(g),
               leagueId: g.league.id,
               gameStart: start,
-              startAt:
-                  start.subtract(Duration(minutes: settings.minutesBefore)),
-              endAt: _endFor(g),
+              gameEnd: _gameEnd(g),
+              startAt: start,
+              endAt: _gameEnd(g),
               channelId: '',
               channelName: '',
               playlistId: '',
@@ -1801,10 +2005,9 @@ class RecordingService extends ChangeNotifier {
           // Rescheduled game.
           existing
             ..gameStart = g.start.toLocal()
-            ..startAt = g.start
-                .toLocal()
-                .subtract(Duration(minutes: settings.minutesBefore))
-            ..endAt = _endFor(g);
+            ..gameEnd = _gameEnd(g)
+            ..startAt = g.start.toLocal()
+            ..endAt = _gameEnd(g);
           changed = true;
         }
       }
@@ -1873,6 +2076,7 @@ class RecordingEntry {
     required this.gameKey,
     required this.leagueId,
     required this.gameStart,
+    this.gameEnd,
     required this.startAt,
     required this.endAt,
     required this.channelId,
@@ -1913,6 +2117,11 @@ class RecordingEntry {
   final String gameKey;
   final String leagueId;
   DateTime gameStart;
+
+  /// The game's / programme's own end ([gameStart] = its own start);
+  /// [startAt] and [endAt] are what's recorded, with the margins. Null = no
+  /// margins: a download, until stopped, no guide.
+  DateTime? gameEnd;
   DateTime startAt;
   DateTime endAt;
   String channelId;
@@ -1996,6 +2205,7 @@ class RecordingEntry {
         'gameKey': gameKey,
         'leagueId': leagueId,
         'gameStart': gameStart.millisecondsSinceEpoch,
+        if (gameEnd != null) 'gameEnd': gameEnd!.millisecondsSinceEpoch,
         'startAt': startAt.millisecondsSinceEpoch,
         'endAt': endAt.millisecondsSinceEpoch,
         'channelId': channelId,
@@ -2040,6 +2250,7 @@ class RecordingEntry {
       gameKey: m['gameKey'] as String? ?? '',
       leagueId: m['leagueId'] as String? ?? '',
       gameStart: t('gameStart'),
+      gameEnd: m['gameEnd'] == null ? null : t('gameEnd'),
       startAt: t('startAt'),
       endAt: t('endAt'),
       channelId: m['channelId'] as String? ?? '',
@@ -2281,9 +2492,7 @@ class SeriesRule {
         created: DateTime.fromMillisecondsSinceEpoch(
             (m['created'] as num?)?.toInt() ?? 0),
         skipped: {for (final k in (m['skipped'] as List? ?? const [])) '$k'},
-        episodes: {
-          for (final k in (m['episodes'] as List? ?? const [])) '$k'
-        },
+        episodes: {for (final k in (m['episodes'] as List? ?? const [])) '$k'},
       );
 }
 

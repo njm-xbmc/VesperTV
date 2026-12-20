@@ -222,15 +222,17 @@ class _PosterLookScreenState extends State<PosterLookScreen> {
 }
 
 /// The browse rows' card metrics for a draft, as the TV home draws them
-/// (`_browsePosterWidth` etc.: computers 1.26x, Wide 1.1x and 16:9).
+/// (`_browsePosterWidth` etc.: computers 1.26x, Wide 1.1x and 16:9, and
+/// [PosterLook.phoneWideRowFit] on a portrait phone: [phoneRows]).
 class _Metrics {
-  _Metrics(_Draft d)
+  _Metrics(_Draft d, {bool phoneRows = false})
       : look = d.look,
         wide = d.wide {
     final f = isDesktop ? 1.26 : 1.0;
-    final s = wide ? PosterLook.wideStyleScale * f : f;
+    final fit = wide && phoneRows ? PosterLook.phoneWideRowFit : 1.0;
+    final s = wide ? PosterLook.wideStyleScale * f * fit : f;
     posterHeight = look.posterHeight * s;
-    width = wide ? look.wideStyleWidth * f : look.width * f;
+    width = wide ? look.wideStyleWidth * f * fit : look.width * f;
     titleHeight = look.titleHeight * s;
   }
 
@@ -272,7 +274,10 @@ class _Preview extends StatelessWidget {
         child: ValueListenableBuilder<_Draft>(
           valueListenable: draft,
           builder: (context, d, _) {
-            final m = _Metrics(d);
+            // A portrait phone, as the TV home's `_compact`.
+            final screen = MediaQuery.sizeOf(context);
+            final m = _Metrics(d,
+                phoneRows: screen.width < 600 && screen.height > screen.width);
             Widget row(String title, List<_Sample> items, bool focusFirst) =>
                 Padding(
                   padding: EdgeInsets.only(bottom: m.rowGap),

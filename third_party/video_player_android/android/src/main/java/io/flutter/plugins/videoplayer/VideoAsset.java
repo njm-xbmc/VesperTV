@@ -84,6 +84,26 @@ public abstract class VideoAsset {
   @NonNull
   public abstract MediaSource.Factory getMediaSourceFactory(@NonNull Context context);
 
+  /**
+   * VesperTV patch: Dart said "a movie / episode" before the player was built (header
+   * {@code X-VesperTV-OnDemand}, taken out by HttpVideoAsset), so its first start uses the movie
+   * reserve. Dart's own setOnDemandBuffering only arrives once the player is ready: the film
+   * started on the live reserve, then stopped 7.5 s at 0:00 for the rebuffer reserve (owner's
+   * Homatics, 2026-12-13).
+   */
+  public boolean isOnDemand() {
+    return false;
+  }
+
+  /** VesperTV patch: the MediaItem's start position (a resume), see HttpVideoAsset. */
+  static final String START_MS_EXTRA = "vesper_start_ms";
+
+  /** Where the player starts, ms: 0 unless the asset said where (a resume). */
+  static long startPositionMs(@NonNull MediaItem item) {
+    android.os.Bundle extras = item.requestMetadata.extras;
+    return extras == null ? 0 : Math.max(0, extras.getLong(START_MS_EXTRA, 0));
+  }
+
   /** VesperTV patch: network byte counter for the Data pool (HTTP assets only). */
   @Nullable
   StreamStats streamStats() {

@@ -100,6 +100,8 @@ public class PlatformViewVideoPlayer extends VideoPlayer {
           policy[0] = new OnDemandLoadControl(loadControlBuilder.build(),
               io.flutter.plugins.videoplayer.BufferBudget.onDemandBytes(context),
               /* minBufferUs= */ 90_000_000L); // minBufferMs above
+          // A movie / episode from its first start (Dart's header), not only once it's ready.
+          policy[0].setOnDemand(asset.isOnDemand());
           builder.setLoadControl(policy[0]);
           // Stock selection, except DTS decoded by FFmpeg keeps the box decoder's rank
           // (DtsSoftwareDecoders).

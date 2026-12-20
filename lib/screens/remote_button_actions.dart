@@ -16,6 +16,8 @@ import '../services/remote_buttons.dart';
 import '../services/vesper_ai/vesper_tools.dart';
 import 'multiview_screen.dart';
 import 'player_screen.dart';
+import '../widgets/breaking_news_overlay.dart';
+import '../utils/app_store.dart';
 
 /// What each [RemoteAction] does (Settings > Backup & devices > Remote
 /// buttons). Player-only actions go to the open full-screen player
@@ -46,6 +48,13 @@ class RemoteButtonActions {
   Future<void> run(String action) async {
     final nav = navigatorKey.currentState;
     if (nav == null) return;
+    // A Breaking news pop-up on screen: a learned Play / Pause opens it, as
+    // the remote's own key does (BreakingNewsOverlay; never on Apple).
+    if (!kAppStoreBinary &&
+        action == 'play_pause' &&
+        BreakingNewsOverlay.takePlayPause()) {
+      return;
+    }
     // A learned Play / Pause with no player open first goes to what the
     // remote is on, as the remote's own key does (owner, 2026-12-01: Play /
     // Pause on the What's New slideshow never started its trailer: his

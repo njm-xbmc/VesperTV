@@ -17,6 +17,7 @@ import 'plain_reply.dart';
 import 'playlist_user_agent.dart';
 import 'tuliprox.dart';
 import 'xtream_bulk_list.dart';
+import 'tuliprox_session_id.dart';
 
 /// Talks to a real Xtream Codes ("XC API") panel via `player_api.php`.
 ///
@@ -54,7 +55,11 @@ class XtreamApiService {
   Map<String, String> get _headers {
     final agent =
         userAgent ?? PlaylistUserAgent.instance.forPlaylist(playlistId);
-    return agent == null ? const {} : {PlaylistUserAgent.header: agent};
+    return {
+      if (agent != null) PlaylistUserAgent.header: agent,
+      // Tuliprox's own servers only (TuliproxSession).
+      ...TuliproxSession.headersFor(server),
+    };
   }
 
   /// From the account's own `user_info.max_connections` (a string in the
@@ -162,8 +167,7 @@ class XtreamApiService {
     }
     final status = userInfo['status'] as String?;
     if (status != 'Active') {
-      throw Exception(tr('Xtream account is not active (status: {status})',
-          {'status': status}));
+      throw XtreamAccountInactive(status);
     }
     final rawMaxConnections =
         int.tryParse(userInfo['max_connections']?.toString() ?? '');
@@ -184,6 +188,7 @@ class XtreamApiService {
     // Player API on; uzumaki, 2026-12-10), else the older
     // `server_info.player_api_path`, which Tuliprox is taking out of the JSON
     // so a viewer opening it doesn't see the path.
+    TuliproxSession.noteTuliproxReply(server, reply.headers);
     final headerPath = reply.headers['x-tuliprox-player-api-path'];
     if (headerPath != null && headerPath.isNotEmpty) {
       Tuliprox.instance.noteServer(server, headerPath);
@@ -887,4 +892,19 @@ class XtreamHttpError implements Exception {
   final String message;
   @override
   String toString() => 'Exception: $message';
+}
+
+/// The panel answered, the login is right, but the account isn't active
+/// (Expired, Disabled, Banned...). Update Content can't do anything until the
+/// provider renews it: the launch question waits a day for such a playlist
+/// (`PlaylistSession.inactiveWait`; owner, 2026-12-19: asked at every launch,
+/// five Update Contents in a row, an expired playlist was the cause).
+class XtreamAccountInactive implements Exception {
+  const XtreamAccountInactive(this.status);
+
+  final String? status;
+
+  @override
+  String toString() => 'Exception: ${tr(
+      'Xtream account is not active (status: {status})', {'status': status})}';
 }

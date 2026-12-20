@@ -189,6 +189,37 @@ void main() {
     expect(tester.takeException(), isNull);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
+  testWidgets(
+      'a page opened right after the pop keeps the focus (Vesper Remote\'s '
+      'Settings tile, Remote buttons: pop to the home, then push)',
+      (tester) async {
+    // Favourites (empty) shown: the guide's first restore finds no row and
+    // tries again on the next frames, when the new page is already up.
+    await pumpHome(tester);
+    final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+    unawaited(nav.push(MaterialPageRoute<void>(
+        builder: (_) => const Scaffold(backgroundColor: Colors.black))));
+    await tester.pumpAndSettle();
+    DesktopMiniPlayer.instance.returningFromFullScreen(_b);
+    final pageButton = FocusNode(debugLabel: 'page');
+    addTearDown(pageButton.dispose);
+    // GuideKey.openSection: pops to the home, the home opens the page.
+    nav.pop();
+    unawaited(nav.push(MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+            body: TextButton(
+                focusNode: pageButton,
+                autofocus: true,
+                onPressed: () {},
+                child: const Text('Settings page'))))));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+    expect(pageButton.hasPrimaryFocus, isTrue,
+        reason: 'the guide never takes the focus back under the page');
+    expect(focusedRow(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
   testWidgets('nothing coming back: no row (the old path, LOG-CSS4JW)',
       (tester) async {
     await pumpHome(tester);

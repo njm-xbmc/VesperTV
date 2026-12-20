@@ -184,6 +184,11 @@ class AppConstants {
   static const String keyPipSize = 'vesper_pip_size';
   static const String keyPipSound = 'vesper_pip_sound';
 
+  /// Device-only, TV boxes: Settings > Playback > Player > PiP window style
+  /// (TvPipStyle's name: automatic / window / system, automatic unless
+  /// picked).
+  static const String keyPipStyle = 'vesper_pip_style';
+
   /// Device-only (never transferred or synced; a backup keeps it), Android:
   /// Settings > Playback > Player > Open in the external player
   /// automatically + Player app (`ExternalPlayer`). The prefix of the three
@@ -197,6 +202,12 @@ class AppConstants {
   /// The player app's package name; empty = Ask each time (chosen),
   /// missing = never set (works as Ask each time, no player tile).
   static const String keyExternalPlayerApp = 'vesper_external_player_app';
+
+  /// Device-only (the [keyExternalPlayer] prefix): the play handed to the
+  /// other app and not back yet (viewer, title, kind, start, app, when), so
+  /// a VesperTV killed while it played still records it on its next start
+  /// (`ExternalPlayer.takeColdReturn`).
+  static const String keyExternalPlayerAway = 'vesper_external_player_away';
 
   /// Its name as Android showed it when picked (shown even once it's gone).
   static const String keyExternalPlayerAppLabel =
@@ -343,6 +354,14 @@ class AppConstants {
   /// `UserGroups` for the JSON). Per viewer, not per playlist.
   static const String keyMyGroups = 'nox_my_groups';
 
+  /// The viewer's own Movies / TV Shows groups (`UserVodGroups`: an AI
+  /// sorts titles into "Netflix", "Disney+"...). Per viewer, synced.
+  static const String keyMyVodGroups = 'nox_my_vod_groups';
+
+  /// The streaming-service sort running on this device (`StreamingSortJob`):
+  /// where it is, so it carries on after a restart. Device-only.
+  static const String keySortJob = 'vesper_sort_job_state';
+
   /// Playlists whose groups are hidden from one category's groups column
   /// and browse rows (groups column > Playlists > Right > Hide), per viewer;
   /// the key gets a `_<category>` suffix ('tv'/'vod'/'series'). Their
@@ -394,6 +413,13 @@ class AppConstants {
   static const String mainViewerId = 'main';
   static const String keyViewerProfiles = 'nox_viewer_profiles';
   static const String keyActiveViewerId = 'nox_active_viewer';
+
+  /// Device-only: the profiles this device doesn't offer (Settings > Profiles
+  /// > Profiles on this device, cillfog's per-device sync request). The
+  /// hidden ones, not the shown ones, so a profile made on another device
+  /// shows here by default. Their data keeps syncing through this device.
+  static const String keyProfilesHiddenHere =
+      'vesper_sync_profiles_hidden_here';
   static const String keyParentalPin = 'nox_parental_pin';
 
   /// Minutes away after which a locked profile asks its PIN again (0 =
@@ -421,6 +447,10 @@ class AppConstants {
   /// (`M3uRefusal`), device-only; and the entries of its saved list (the
   /// closed-app update leaves big lists to the launch).
   static const String keyM3uRefusal = 'nox_m3u_refusal';
+
+  /// When an Xtream panel last said the account isn't active (expired,
+  /// disabled), per playlist; this device only.
+  static const String keyXtreamInactive = 'vesper_xtream_inactive';
   static const String keyM3uEntries = 'nox_m3u_entries';
 
   /// `_<playlistId>`: when Update Content's one-request list last failed on
@@ -530,11 +560,26 @@ class AppConstants {
   /// Settings > Appearance > Tabs > Favourites: the opt-in tab of favourite
   /// movies and shows (owner, 2026-12-05). Per viewer, off by default.
   static const String keyShowFavouritesTab = 'vesper_show_favourites_tab';
+  // News (per viewer): the tab, and the country / region / outlets / topics /
+  // Breaking news choices (lib/services/news/news_prefs.dart).
+  static const String keyShowNewsTab = 'vesper_show_news_tab';
+  static const String keyNewsPrefs = 'vesper_news';
+  // News, this device only: the site's feed list and when it was fetched,
+  // and the Breaking news stories already shown.
+  static const String keyNewsBank = 'vesper_news_bank';
+  static const String keyNewsBankAt = 'vesper_news_bank_at';
+  static const String keyNewsBreakingSeen = 'vesper_news_breaking_seen';
 
   /// The On Demand tab's default choice (per viewer): 'movies', 'series'
   /// or 'favourites' (the Favourites tab). OK on On Demand opens it; hold OK
   /// on On Demand picks it (owner, 2026-12-08).
   static const String keyOnDemandDefault = 'vesper_on_demand_default';
+
+  /// Settings > Playback > Movies & TV Shows > Titles opened from other
+  /// apps (per viewer): 'ask', 'hub' or 'playlists' (TitleLinkOpens). Where
+  /// a vespertv://title link (Vesper Home) opens when both Media Hub and
+  /// the playlists have the title.
+  static const String keyTitleLinkOpens = 'vesper_title_link_opens';
 
   /// The main tabs' order and which of them live in More (per viewer;
   /// owner, 2026-12-08: "Hold - move - left right ... so a user can
@@ -663,6 +708,15 @@ class AppConstants {
   /// The phones the viewer allowed on this TV (PlayOnTvAllowed list).
   static const String keyPlayOnTvAllowed = 'play_on_tv_dev_allowed';
 
+  /// Vesper Remote (a phone): the TV it drove last (its Play on TV id).
+  /// Device-only like every `play_on_tv_dev_` key.
+  static const String keyRemoteTv = 'play_on_tv_dev_remote_tv';
+
+  /// Setup through a phone: the setup QR's key while a setup runs
+  /// (`{kid, key, at}`, 24 h at most; dev-notes/phone-setup.md).
+  /// Device-only like every `play_on_tv_dev_` key.
+  static const String keyPhoneSetup = 'play_on_tv_dev_setup';
+
   /// What AI apps / Vesper changed in the playlist editor, for undo
   /// (`AiEditLog`, per viewer). Device-only: the edits themselves sync.
   static const String keyAiEditorUndo = 'vesper_ai_dev_editor_undo';
@@ -745,6 +799,11 @@ class AppConstants {
   /// 2026-12-10). This device only: never transferred, synced or backed up.
   static const String keyTvKeyboard = 'vesper_tv_keyboard';
 
+  /// The offer of VesperTV's keyboard ([TvTextFieldGate]) was answered
+  /// (Use, Keep, Back or no answer), or a keyboard was picked by hand in
+  /// Settings: never offered again on this device. Device-only.
+  static const String keyTvKeyboardAsked = 'vesper_tv_keyboard_asked';
+
   /// The first-setup walkthrough's progress (step, Back history, answers):
   /// a restart resumes there. Device-only, cleared when it ends.
   static const String keyWalkthrough = 'vesper_walkthrough';
@@ -802,9 +861,43 @@ class AppConstants {
   /// Device-only: never transferred or synced, kept by a backup.
   static const String keyAutoStart = 'vesper_auto_start';
 
+  /// Settings > Backup & devices > Storage (`services/app_storage.dart`):
+  /// every key starts with this. Device-only: never transferred, synced or
+  /// backed up (each device has its own room).
+  static const String keyStoragePrefix = 'vesper_storage_';
+
+  /// Storage > Smaller picture cache (off): the posters' files on disk kept
+  /// to about 60 MB, least recently shown first out.
+  static const String keyStorageSmallPictures = 'vesper_storage_small_pictures';
+
+  /// Storage > Compact automatically when idle (off).
+  static const String keyStorageAutoCompact = 'vesper_storage_auto_compact';
+
+  /// Storage > Shorter TV guide (off): no past days kept for catch-up
+  /// channels (2 hours of past, like every other channel).
+  static const String keyStorageShortGuide = 'vesper_storage_short_guide';
+
+  /// The low-space notice was shown once on this device.
+  static const String keyStorageLowNotice = 'vesper_storage_low_notice';
+
+  /// How fast this device compacted last time (bytes per second): the idle
+  /// compaction's estimate.
+  static const String keyStorageCompactSpeed = 'vesper_storage_compact_speed';
+
   /// When that job next has something due (ms since epoch). Read natively,
   /// so a run with nothing due doesn't start a Flutter engine.
   static const String keyContentUpdatesNextDue = 'vesper_content_next_due';
+
+  /// Playlist Manager > Update content at a set time (Android, off by
+  /// default): "HH:mm", absent = off. One household setting: synced, so
+  /// every device of the sync updates then (`ContentTimeAlarm.kt`, read
+  /// natively). Older builds ignore it.
+  static const String keyContentUpdateTime = 'vesper_content_update_time';
+
+  /// This device's 0-10 minutes after [keyContentUpdateTime], picked once:
+  /// four devices of one sync don't ask the provider at the same minute.
+  /// Device-only (never transferred, synced or backed up), read natively.
+  static const String keyContentTimeOffset = 'vesper_content_time_offset';
 
   /// Device-wide opt-in: choose a viewer after the splash, before startup routes
   /// or automatic playback. Backups retain it; transfers keep the target choice.
@@ -884,6 +977,10 @@ class AppConstants {
   /// Home page rows, per viewer: ordered row ids, a hidden row as `-id`
   /// (`HomeRows`). Null = never edited (the default order).
   static const String keyHomeRows = 'vesper_home_rows';
+
+  /// Movies / TV Shows categories shown on Home, one row each
+  /// (`HomeCategory.encoded`, in the order added). Per viewer, synced.
+  static const String keyHomeCategories = 'vesper_home_categories';
   static const String keyHideProfiles = 'vesper_hide_profiles';
 
   /// Home's mini player (top right), per viewer; null = on.
@@ -894,6 +991,9 @@ class AppConstants {
   static const String keyHomeContinueApart = 'vesper_home_continue_apart';
   // Search's Sort chip per category (view id -> SearchSort id); per viewer.
   static const String keySearchSorts = 'vesper_search_sorts';
+  // Movies' / TV Shows' own search: its results as a grid (+ '_movies' /
+  // '_shows'); per viewer.
+  static const String keyTabSearchGrid = 'vesper_tab_search_grid';
   // When each movie / episode last started on this device (Continue
   // Watching orders Trakt's paused movies among them); per viewer.
   static const String keyPlayedAt = 'vesper_played_at';
@@ -914,6 +1014,9 @@ class AppConstants {
   /// ([RemoteButtons]).
   static const String keyRemoteButtons = 'vesper_remote_buttons';
 
+  /// Vesper Remote on this phone: the touch pad instead of the D-pad.
+  static const String keyRemoteTouchPad = 'vesper_remote_touchpad';
+
   /// Per viewer, device only: the full-screen player's arrows on a live
   /// channel, JSON {left|right|up|down: action}; missing = today's default.
   static const String keyPlayerArrows = 'vesper_player_arrows';
@@ -927,6 +1030,9 @@ class AppConstants {
   static const String keyMatchScoreAlerts = 'vesper_match_score_alerts';
   static const String keyLeagueGoalAlerts = 'vesper_league_goal_alerts';
   static const String keySportsFollowedTeams = 'vesper_sports_followed_teams';
+
+  /// My Teams shown on a row of their own in Sports Trak (`leagueId|teamId`).
+  static const String keySportsTeamRows = 'vesper_sports_team_rows';
   static const String keyGameReminders = 'vesper_game_reminders';
   static const String keyProgrammeReminders = 'vesper_programme_reminders';
 
@@ -967,6 +1073,52 @@ class AppConstants {
   /// moved it to a Tuliprox (or back) writes it, the others follow. Synced,
   /// never transferred or backed up.
   static const String keySyncHome = 'vesper_sync_home';
+
+  /// What each device of the sync uses: `<prefix><deviceId>` = JSON {name,
+  /// off: [part ids], profilesHidden: [profile ids], locked, by, at}
+  /// (SyncDeviceChoice). Synced (any device may show / edit another's).
+  static const String keySyncDevicePrefix = 'vesper_sync_device_';
+
+  /// Which device is the mother ship: JSON {id: deviceId, at: ms}. Synced.
+  static const String keySyncMothership = 'vesper_sync_mothership';
+
+  /// Profiles with their own sync (profile-first sync, step 3,
+  /// lib/services/profile_sync.dart): `<prefix><viewer id>` = JSON {s:
+  /// secret, server, by, at} (ProfileSyncLink), one key per profile so two
+  /// devices giving two profiles their own sync at once don't overwrite each
+  /// other. Synced with the household only; the household leaves those
+  /// profiles' settings out.
+  static const String keySyncProfileSyncs = 'vesper_sync_profile_sync_';
+
+  /// Only inside a profile's own sync (profile_sync.dart), never saved under
+  /// this name: the playlists that belong to the profile (its entries of
+  /// [keyPlaylists] without their owner), and the profile itself (name,
+  /// colour, kids or not), for a TV it is shared to.
+  static const String keyProfilePlaylists = 'vesper_profile_playlists';
+
+  /// Profiles shared to this TV from another home (profile-first sync step
+  /// 6, Share on another TV): JSON [{profile: ViewerProfile JSON, link:
+  /// ProfileSyncLink JSON}]. Device-only: never synced with this TV's own
+  /// household, never transferred or backed up (the link is a key to
+  /// someone else's profile).
+  static const String keyGuestProfiles = 'vesper_guest_profiles';
+
+  /// A Kids profile's own PIN (profile-first sync step 8): {v, salt, hash}
+  /// like [keyParentalPin], under the profile's settings (`__vp_<id>`), so
+  /// it travels with the profile to every TV (a TV of another home doesn't
+  /// know this home's PIN). Leaving that profile asks it instead of the
+  /// household's.
+  static const String keyProfilePin = 'vesper_profile_pin';
+
+  /// A Kids profile's guardians: JSON [{id: the guardian profile's own sync
+  /// id, name}]. On any TV, a guardian in use manages the kid (what it may
+  /// see, its PIN, its key) without the PIN.
+  static const String keyProfileGuardians = 'vesper_profile_guardians';
+  static const String keyProfileRecord = 'vesper_profile_record';
+
+  /// This device's place on the sync it is on (the slot Devices on this sync
+  /// shows): which [keySyncDevicePrefix] entry is its own. Device-only.
+  static const String keySyncOwnSlot = 'vesper_sync_own_slot';
 
   /// UI language for the whole device (not per viewer): 'auto' follows the
   /// system language, or a language code ('en', 'fr', 'es', 'it'). See lib/l10n/l10n.dart.
@@ -1082,6 +1234,33 @@ class AppConstants {
   /// 2026-12-09, a photo of the TV home's rows on dark-blue boxes): the TV
   /// home on pure black, rows without a box until the remote is on them.
   static const String keyOledBlack = 'vesper_oled_black';
+
+  /// 'yes' on an install that started with this build (no playlist, no look
+  /// picked): OLED black, no column lines and Dark / Gold until the viewer
+  /// picks otherwise. 'no' for an install that already had its look
+  /// (owner, 2026-12-19: new users only). Decided once; this device only.
+  static const String keyNewLookDefaults = 'vesper_new_look_defaults';
+
+  /// Settings > Appearance > Look > Frost theme (utils/frost_look.dart):
+  /// frosted glass panels over a soft glow or the Home wallpaper. Per
+  /// viewer, off.
+  static const String keyFrostTheme = 'vesper_frost_theme';
+
+  /// OLED black was on when Frost turned it off (per viewer): Frost off puts
+  /// it back (owner, 2026-12-15).
+  static const String keyOledBeforeFrost = 'vesper_oled_before_frost';
+
+  /// Settings > Appearance > Look > Deep blue (per viewer, off; owner,
+  /// 2026-12-18: "use the original non frost theme and create a deep blue
+  /// toggle for it which takes the black and make it deep sky blue. Add some
+  /// shooting stars or golden stars"). Never with Frost or OLED black
+  /// (`DeepBlue`, utils/deep_blue.dart).
+  static const String keyDeepBlue = 'vesper_deep_blue';
+
+  /// What Deep blue turned off (per viewer): 'frost' or 'oled'; Deep blue off
+  /// puts it back.
+  static const String keyDeepBlueBefore = 'vesper_deep_blue_before';
+
   /// Settings > Appearance > Guide text (per viewer): the Timeline guide's
   /// programme titles and channel names. '' = white, 'accent' = the
   /// palette colour, or a `GroupColor` id (`guideTextColorOf`).

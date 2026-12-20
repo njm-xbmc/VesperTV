@@ -137,6 +137,8 @@ Future<void> _answer(WidgetTester tester, String url, bool ok) async {
 void main() {
   setUp(() {
     _asked.clear();
+    // A backdrop one test fails must not be skipped by the next.
+    HubBackdrops.clear();
     WideCardArt.debugLoad = (url) => (_asked[url] = Completer<bool>()).future;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(

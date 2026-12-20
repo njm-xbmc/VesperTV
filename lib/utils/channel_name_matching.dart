@@ -48,6 +48,9 @@ String _stripLeadingTag(String name) {
   return name.substring(bestIndex + bestSepLength);
 }
 
+/// [name] without its leading region / category tag (`US| `, `UK: `).
+String channelNameWithoutTag(String name) => _stripLeadingTag(name);
+
 /// The token set a channel name reduces to for matching — upper-cased,
 /// punctuation-normalized words with the leading region/category tag and
 /// any pure quality tokens removed. `+` is kept as part of a word (not

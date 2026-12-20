@@ -1085,9 +1085,57 @@ const List<SportsLeague> kSportsLeagueBank = [
   SportsLeague(
       id: 'bra.1',
       espnPath: 'soccer/bra.1',
+      homeTags: ['br'],
       name: 'Brasileirão Série A',
       shortName: 'BRA',
       logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/85.png',
+      region: 'Americas',
+      soccer: true),
+  // Brazil, checked 2026-12-14: ESPN has Série B (table), Copa do Brasil (no
+  // table) and Copa do Nordeste (group tables); Campeonato Baiano is only on
+  // TheSportsDB. No bare "serie b" phrase: Italy has a Serie B too.
+  SportsLeague(
+      id: 'bra.2',
+      espnPath: 'soccer/bra.2',
+      homeTags: ['br'],
+      seriesPhrases: ['brasileirao serie b', 'brasileiro serie b'],
+      name: 'Brasileirão Série B',
+      shortName: 'BRA B',
+      logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/2299.png',
+      region: 'Americas',
+      soccer: true),
+  SportsLeague(
+      id: 'bra.copa_do_brazil',
+      espnPath: 'soccer/bra.copa_do_brazil',
+      homeTags: ['br'],
+      seriesPhrases: ['copa do brasil'],
+      name: 'Copa do Brasil',
+      shortName: 'COPA BR',
+      logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/528.png',
+      region: 'Americas',
+      soccer: true,
+      hasStandings: false),
+  SportsLeague(
+      id: 'bra.copa_do_nordeste',
+      espnPath: 'soccer/bra.copa_do_nordeste',
+      homeTags: ['br'],
+      seriesPhrases: ['copa do nordeste'],
+      name: 'Copa do Nordeste',
+      shortName: 'NORDESTE',
+      logoUrl:
+          'https://r2.thesportsdb.com/images/media/league/badge/su831d1795670062.png',
+      region: 'Americas',
+      soccer: true),
+  SportsLeague(
+      id: 'bra.camp.baiano',
+      espnPath: 'soccer/bra.camp.baiano',
+      sportsDbId: '5684',
+      homeTags: ['br'],
+      seriesPhrases: ['campeonato baiano', 'baianao'],
+      name: 'Campeonato Baiano',
+      shortName: 'BAIANO',
+      logoUrl:
+          'https://r2.thesportsdb.com/images/media/league/badge/ehk7hw1756631450.png',
       region: 'Americas',
       soccer: true),
   SportsLeague(
@@ -1963,6 +2011,7 @@ class SportsTeam {
     required this.abbreviation,
     this.logoUrl,
     this.color,
+    this.altColor,
     this.record,
     this.score,
     this.pollRank,
@@ -1984,6 +2033,11 @@ class SportsTeam {
 
   /// Hex without `#`, e.g. `e30526`.
   final String? color;
+
+  /// The team's second colour (ESPN `alternateColor`), hex without `#`:
+  /// the colour card takes it when both teams' colours look alike
+  /// (TeamCardColors).
+  final String? altColor;
 
   /// "1-3-1" (W-L-OTL / W-D-L).
   final String? record;

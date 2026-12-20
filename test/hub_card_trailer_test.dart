@@ -158,8 +158,9 @@ void main() {
     });
   });
 
-  testWidgets('a rested card widens after 0.5 s and plays its trailer',
-      (tester) async {
+  testWidgets(
+      'a rested card widens at 1.2 s, its trailer playing at once '
+      '(the lookup at 0.3 s)', (tester) async {
     final service = await _open(tester, cardTrailers: true);
     await _right(tester);
     final title = _focused(tester).title;
@@ -168,14 +169,15 @@ void main() {
     await tester.pump(const Duration(milliseconds: 350));
     expect(asked, [id]);
     expect(_focused(tester).wideWidth, isNull);
-    await tester.pump(const Duration(milliseconds: 200));
+    // Still a poster at 1.1 s: the remote may not have stopped.
+    await tester.pump(const Duration(milliseconds: 750));
+    await tester.pump();
+    expect(_focused(tester).wideWidth, isNull);
+    expect(find.byType(CardTrailer), findsNothing);
+    await tester.pump(const Duration(milliseconds: 110));
     await tester.pump();
     expect(_focused(tester).wideWidth, isNotNull);
     expect(_focused(tester).wideVideo, isNotNull);
-    // The player waits for 1 s on the card.
-    expect(find.byType(CardTrailer), findsNothing);
-    await tester.pump(const Duration(milliseconds: 460));
-    await tester.pump();
     final trailer = tester.widget<CardTrailer>(find.byType(CardTrailer));
     expect(trailer.uri, _file(id));
     await tester.pump();
@@ -228,9 +230,35 @@ void main() {
     }
     expect(asked, hasLength(4));
     expect(video.created, isEmpty);
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 450));
+    await tester.pump();
     await tester.pump();
     expect(video.created, hasLength(1));
+    await tester.pumpWidget(const SizedBox());
+    await tester
+        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+    await video.events.close();
+    service.dispose();
+  });
+
+  // Owner (Homatics, 2026-12-17): "it feels like the card expands right
+  // away trying to play the trailer". At 0.5 s each card on a D-pad pace
+  // widened, reflowed the row and shrank on the next press.
+  testWidgets('steps every 600 ms never widen a card', (tester) async {
+    final service = await _open(tester, cardTrailers: true);
+    for (var i = 0; i < 5; i++) {
+      await _right(tester);
+      for (var t = 0; t < 6; t++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(
+            tester
+                .widgetList<PosterCard>(find.byType(PosterCard))
+                .where((c) => c.wideWidth != null),
+            isEmpty,
+            reason: 'step $i, ${t * 100 + 100} ms');
+      }
+    }
+    expect(video.created, isEmpty);
     await tester.pumpWidget(const SizedBox());
     await tester
         .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));

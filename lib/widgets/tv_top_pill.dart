@@ -4,6 +4,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../utils/frost_look.dart';
+import 'frost_glass.dart';
 import 'hold_to_activate.dart';
 import 'phone_pill_bar.dart';
 
@@ -479,6 +481,23 @@ class _TvPillSlot extends StatefulWidget {
 class _TvPillSlotState extends State<_TvPillSlot> {
   bool _focused = false;
 
+  /// Frost theme: [slot] on its glass tile (white focused, lighter when it's
+  /// the tab in use), the old margin around it.
+  Widget _frostSlot(bool frost, Widget slot) => frost
+      ? Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
+          child: FrostGlass(
+            kind: _focused
+                ? FrostKind.focus
+                : widget.item.selected
+                    ? FrostKind.selected
+                    : FrostKind.none,
+            radius: 26,
+            child: slot,
+          ),
+        )
+      : slot;
+
   void _onFocus(bool f) {
     setState(() => _focused = f);
     // Scrolled pill: bring the slot in (a jump, never an animation: §10).
@@ -496,13 +515,15 @@ class _TvPillSlotState extends State<_TvPillSlot> {
     final accent = Theme.of(context).colorScheme.primary;
     final item = widget.item;
     final lit = _focused || item.selected;
+    // Frost theme: the slot's baked glass tile, white when focused.
+    final frost = FrostScope.of(context);
     final labelText = Text(
       item.label,
       maxLines: 1,
       softWrap: false,
       style: TextStyle(
         color: _focused
-            ? accent
+            ? (frost ? Frost.onFocus : accent)
             : item.selected
                 ? Colors.white
                 : Colors.white70,
@@ -546,10 +567,14 @@ class _TvPillSlotState extends State<_TvPillSlot> {
             borderRadius: BorderRadius.circular(26),
             focusColor: Colors.transparent,
             hoverColor: Colors.white10,
-            child: AnimatedContainer(
+            child: _frostSlot(
+                frost,
+                AnimatedContainer(
               duration: const Duration(milliseconds: 120),
               width: widget.small ? null : widget.width,
-              margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
+              margin: frost
+                  ? EdgeInsets.zero
+                  : const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
               // The border is 1 px at rest and 2 focused: the padding gives
               // the difference back, so a slot is the same size either way
               // and the pill never changes height as the remote moves
@@ -560,7 +585,15 @@ class _TvPillSlotState extends State<_TvPillSlot> {
                       vertical: _focused ? 6 : 7)
                   : EdgeInsets.fromLTRB(_focused ? 0 : 1, _focused ? 4 : 5,
                       _focused ? 0 : 1, _focused ? 4 : 5),
-              decoration: BoxDecoration(
+              decoration: frost
+                  ? BoxDecoration(
+                      borderRadius: BorderRadius.circular(26),
+                      border: Border.all(
+                          color: item.onMoveStep != null
+                              ? accent
+                              : Colors.transparent,
+                          width: _focused ? 2 : 1))
+                  : BoxDecoration(
                 // The tab in use: a lighter bubble of the pill's glass,
                 // not a grey one (owner's Apple TV photo, 2026-11-30).
                 color: _focused
@@ -586,9 +619,11 @@ class _TvPillSlotState extends State<_TvPillSlot> {
                         Icon(
                           item.icon,
                           size: 20,
-                          color: lit
-                              ? accent
-                              : Colors.white.withValues(alpha: 0.8),
+                          color: frost && _focused
+                              ? Frost.ink(accent)
+                              : lit
+                                  ? accent
+                                  : Colors.white.withValues(alpha: 0.8),
                         ),
                         const SizedBox(height: 2),
                         Padding(
@@ -602,7 +637,7 @@ class _TvPillSlotState extends State<_TvPillSlot> {
                         ),
                       ],
                     ),
-            ),
+            )),
           ),
         ),
       ),

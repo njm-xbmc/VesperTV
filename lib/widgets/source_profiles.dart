@@ -148,11 +148,15 @@ class _SourceProfilesDialogState extends State<_SourceProfilesDialog> {
                 secondary: Icon(
                     p.isRestricted ? Icons.child_care : Icons.person_outline),
                 title: Text(p.displayName),
+                // Every profile is listed (Every profile means all of them,
+                // household-wide); one hidden here says so.
                 subtitle: p.id == active
                     ? Text(tr('This profile'))
-                    : p.isRestricted
-                        ? Text(tr('Kids profile'))
-                        : null,
+                    : viewers.isHiddenHere(p.id)
+                        ? Text(tr('Not on this device'))
+                        : p.isRestricted
+                            ? Text(tr('Kids profile'))
+                            : null,
                 onChanged: (v) => _toggle(p.id, p.isRestricted, v == true),
               ),
             ),

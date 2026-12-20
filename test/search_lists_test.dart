@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +15,7 @@ import 'package:nox_iptv/services/epg_service.dart';
 import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/services/tmdb_enrichment_service.dart';
+import 'package:nox_iptv/widgets/desktop_row_scroller.dart';
 import 'package:nox_iptv/widgets/glass_filter_chip.dart';
 import 'package:nox_iptv/widgets/poster_card.dart';
 import 'package:nox_iptv/widgets/search_list_tiles.dart';
@@ -158,6 +160,7 @@ void main() {
       String? text = 'tsn',
       List<int?> years = const [],
       List<String>? vodNames,
+      List<String> recents = const [],
       Size size = const Size(1280, 1600)}) async {
     SharedPreferences.setMockInitialValues({});
     storage = StorageService();
@@ -167,6 +170,9 @@ void main() {
     prefs.isTelevision = tv;
     if (wide) prefs.setWideCards(true);
     await storage.setSearchViews(views);
+    for (final r in recents.reversed) {
+      await storage.addRecentSearch(r);
+    }
     final catalog = CatalogDatabase();
     if (vodNames != null) await storage.setTmdbApiKey('key');
     playlists = _Playlists(storage, catalog,
@@ -433,6 +439,44 @@ void main() {
         isFalse);
     await done(tester);
   });
+
+  // Posters: Wide on a phone (owner, 2026-12-18: a portrait phone kept
+  // posters): upright, two smaller 16:9 cards a line; on its side, the
+  // cards at their own size as before.
+  for (final size in const [Size(390, 844), Size(844, 390)]) {
+    testWidgets(
+        'Wide cards on a ${size.width.toInt()}x${size.height.toInt()} phone',
+        (tester) async {
+      await pump(tester,
+          vod: 12, views: {'movies': 'list'}, wide: true, size: size);
+      final card = gridCard(tester, 0);
+      expect(card.wideStyle, isTrue);
+      expect(
+          card.cardWidth / card.cardPosterHeight,
+          closeTo(PosterCard.wideStyleWidth / PosterCard.wideStylePosterHeight,
+              0.001));
+      final upright = size.height > size.width;
+      final cols = upright
+          ? 2
+          : ((size.width - 20) / (PosterCard.wideStyleWidth + PosterCard.gap))
+              .floor();
+      if (!upright) {
+        expect(card.cardWidth, closeTo(PosterCard.wideStyleWidth, 0.01));
+      }
+      final first =
+          tester.getTopLeft(find.byKey(const ValueKey('moviesg_vod1')));
+      final last = find.byKey(ValueKey('moviesg_vod$cols'));
+      expect(tester.getTopLeft(last).dy, first.dy,
+          reason: 'the line holds $cols');
+      expect(tester.getTopRight(last).dx, lessThanOrEqualTo(size.width + 0.5));
+      final next = find.byKey(ValueKey('moviesg_vod${cols + 1}'));
+      if (next.evaluate().isNotEmpty) {
+        expect(tester.getTopLeft(next).dy, greaterThan(first.dy));
+      }
+      expect(tester.takeException(), isNull);
+      await done(tester);
+    });
+  }
 
   // Apple session's review: the sizes the owner sees. The Apple TV draws on
   // a 960x540 canvas (TvCanvas); an Android TV box at 1080p. Cards at a TV's
@@ -760,5 +804,127 @@ void main() {
     final field = tester.widget<TextField>(find.byType(TextField));
     expect(field.decoration!.focusedBorder, isA<OutlineInputBorder>());
     await done(tester);
+  });
+
+  // Owner, Windows: past the cards on screen needed the keyboard.
+  group('computers: arrows on the sideways rows', () {
+    final computer = TargetPlatformVariant.only(TargetPlatform.windows);
+
+    Future<TestGesture> mouse(WidgetTester tester) async {
+      final m = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await m.addPointer(location: const Offset(1, 1));
+      addTearDown(m.removePointer);
+      return m;
+    }
+
+    Finder rowOf(String title) => find.ancestor(
+        of: find.widgetWithText(PosterCard, title),
+        matching: find.byType(DesktopRowScroller));
+
+    Finder arrow(Finder row, IconData icon) =>
+        find.descendant(of: row, matching: find.byIcon(icon));
+
+    double shown(WidgetTester tester, Finder row, IconData icon) => tester
+        .widget<AnimatedOpacity>(find
+            .ancestor(
+                of: arrow(row, icon), matching: find.byType(AnimatedOpacity))
+            .first)
+        .opacity;
+
+    ScrollPosition position(WidgetTester tester, Finder row) => tester
+        .state<ScrollableState>(
+            find.descendant(of: row, matching: find.byType(Scrollable)).first)
+        .position;
+
+    const right = Icons.chevron_right_rounded;
+    const left = Icons.chevron_left_rounded;
+
+    Future<void> click(
+        WidgetTester tester, TestGesture m, Finder target) async {
+      await m.moveTo(tester.getCenter(target));
+      await tester.pump();
+      await m.down(tester.getCenter(target));
+      await tester.pump();
+      await m.up();
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('show on hover toward more; a click pages the row',
+        variant: computer, (tester) async {
+      await pump(tester, live: 30);
+      // The first row, Live TV (its first cards leave the tree once scrolled).
+      final row = find.byType(DesktopRowScroller).first;
+      expect(shown(tester, row, right), 0, reason: 'no pointer on the row');
+      final m = await mouse(tester);
+      await m
+          .moveTo(tester.getCenter(find.widgetWithText(PosterCard, 'TSN 2')));
+      await tester.pumpAndSettle();
+      expect(shown(tester, row, right), 1);
+      expect(shown(tester, row, left), 0, reason: 'at the start');
+      final viewport = position(tester, row).viewportDimension;
+      await click(tester, m, arrow(row, right));
+      expect(position(tester, row).pixels, closeTo(viewport * 0.8, 1));
+      expect(shown(tester, row, left), 1);
+      await click(tester, m, arrow(row, left));
+      expect(position(tester, row).pixels, 0);
+      await done(tester);
+    });
+
+    testWidgets('every row of results has them, none where all fits',
+        variant: computer, (tester) async {
+      await pump(tester, programmes: true);
+      await programmesIn(tester);
+      // Live TV, Programmes, Movies, TV Shows.
+      expect(find.byType(DesktopRowScroller), findsNWidgets(4));
+      final m = await mouse(tester);
+      await m
+          .moveTo(tester.getCenter(find.widgetWithText(PosterCard, 'TSN 2')));
+      await tester.pumpAndSettle();
+      expect(shown(tester, rowOf('TSN 1'), right), 0);
+      expect(shown(tester, rowOf('TSN 1'), left), 0);
+      await done(tester);
+    });
+
+    testWidgets('a mouse drag moves the row', variant: computer,
+        (tester) async {
+      await pump(tester, live: 30);
+      final row = find.byType(DesktopRowScroller).first;
+      final m = await mouse(tester);
+      final at = tester.getCenter(find.widgetWithText(PosterCard, 'TSN 3'));
+      await m.moveTo(at);
+      await m.down(at);
+      for (var i = 0; i < 20; i++) {
+        await m.moveBy(const Offset(-10, 0));
+        await tester.pump();
+      }
+      await m.up();
+      await tester.pumpAndSettle();
+      expect(position(tester, row).pixels, greaterThan(100));
+      await done(tester);
+    });
+
+    testWidgets('recent searches too', variant: computer, (tester) async {
+      await pump(tester,
+          text: null,
+          recents: [for (var i = 0; i < 8; i++) 'a long recent search $i'],
+          size: const Size(800, 600));
+      final row = find.byType(DesktopRowScroller);
+      expect(row, findsOneWidget);
+      final m = await mouse(tester);
+      await m.moveTo(tester.getCenter(find.byType(ActionChip).first));
+      await tester.pumpAndSettle();
+      expect(shown(tester, row, right), 1);
+      await click(tester, m, arrow(row, right));
+      expect(position(tester, row).pixels, greaterThan(0));
+      await done(tester);
+    });
+
+    testWidgets('phones and TV boxes: the plain list',
+        variant: TargetPlatformVariant.only(TargetPlatform.android),
+        (tester) async {
+      await pump(tester, live: 30);
+      expect(find.byType(DesktopRowScroller), findsNothing);
+      await done(tester);
+    });
   });
 }

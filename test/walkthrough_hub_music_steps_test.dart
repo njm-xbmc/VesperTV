@@ -51,6 +51,8 @@ class _Host implements WalkthroughHost {
   void skipSection() => calls.add('skip');
   @override
   void finish() => calls.add('finish');
+  @override
+  void jumpTo(String id) => calls.add('jumpTo $id');
 
   @override
   Future<T?> openScreen<T>(Route<T> route, {required String coach}) async {

@@ -179,7 +179,8 @@ class ConnectionCheck {
     // The copy's own playlist's User-Agent goes with its link.
     return channel.copyWith(
         url: copy.url,
-        httpHeaders: PlaylistUserAgent.instance.channelHeaders(copy));
+        httpHeaders:
+            PlaylistUserAgent.instance.channelHeadersWithFormat(copy));
   }
 
   /// This device's streams on [account] now.

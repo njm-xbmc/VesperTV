@@ -136,18 +136,18 @@ void main() {
           FromAnotherDeviceScreen.offersBackup ? findsOneWidget : findsNothing);
     });
 
-    testWidgets('Sync opens I have a code over Sync (never Set up sync first)',
+    testWidgets('Sync opens I have a code over Sync (never the question first)',
         (tester) async {
       await pump(tester);
       await tester.tap(find.widgetWithText(TvMenuTile, 'Sync'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('I have a code'), findsWidgets);
-      expect(find.text('Set up sync'), findsNothing);
+      expect(find.text('Who uses VesperTV on this device?'), findsNothing);
       // Back = Sync's own page, then this one.
       await tester.pageBack();
       await tester.pumpAndSettle();
-      expect(find.text('Set up sync'), findsOneWidget);
+      expect(find.text('Who uses VesperTV on this device?'), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(find.widgetWithText(TvMenuTile, 'Receive a transfer'),

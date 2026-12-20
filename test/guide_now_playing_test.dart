@@ -350,6 +350,64 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  // Owner's Homatics (photo, 2026-12-13): the old channel kept its tag and
+  // its column fill after a zap. Not reproduced here: the tree and the
+  // pixels move at once, also under a covering page. GuideTagCheck's Send
+  // log line tells what the box really does.
+  for (final covered in [false, true]) {
+    testWidgets('the zap moves the tag, and the log says so (covered=$covered)',
+        (tester) async {
+      final lines = <String>[];
+      final old = debugPrint;
+      debugPrint = (m, {wrapWidth}) {
+        if (m != null && m.startsWith('GuideTag:')) lines.add(m);
+      };
+      try {
+        final playback = await pumpHome(tester, playing: _a);
+        final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+        if (covered) {
+          nav.push(MaterialPageRoute<void>(
+              builder: (_) => const Material(child: Text('full'))));
+          await tester.pumpAndSettle();
+        }
+        lines.clear();
+        playback.playing(_b);
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 3));
+        if (covered) {
+          expect(lines, isEmpty, reason: 'nothing on screen to check');
+          nav.pop();
+          await tester.pumpAndSettle();
+          await tester.pump(const Duration(seconds: 3));
+        }
+        expect(tag(), findsOneWidget);
+        expect(insideBlock(tester, tag(), 'No program data available'), isTrue);
+        expect(lines, [
+          'GuideTag: ok playing=${_b.id} tags=[${_b.id}] columns=[${_b.id}]'
+        ]);
+        // Same channel notifying again: not another line.
+        playback.playing(_b);
+        await tester.pump(const Duration(seconds: 3));
+        expect(lines, hasLength(1));
+        await tester.pump(const Duration(seconds: 8));
+      } finally {
+        debugPrint = old;
+      }
+    });
+  }
+
+  testWidgets('a row left on the old channel is named as stale',
+      (tester) async {
+    final playback = await pumpHome(tester, playing: _a);
+    final guide = tester.element(find.byType(TvHomeScreen));
+    expect(GuideTagCheck.read(guide, _a.id), startsWith('GuideTag: ok'));
+    // As if the rows had missed the change to B.
+    expect(GuideTagCheck.read(guide, _b.id),
+        'GuideTag: STALE playing=${_b.id} tags=[${_a.id}] columns=[${_a.id}]');
+    playback.playing(null);
+    await tester.pump(const Duration(seconds: 3));
+  });
+
   // Owner, 2026-12-11: "a separate option for the now playing tag".
   testWidgets('the tag wears the theme colour, or its own choice',
       (tester) async {
@@ -470,8 +528,8 @@ void main() {
 
   /// The programme block's own box (rounded 6) around [label].
   BoxDecoration boxOf(WidgetTester tester, String label) => tester
-      .widgetList<Container>(find.ancestor(
-          of: find.text(label), matching: find.byType(Container)))
+      .widgetList<Container>(
+          find.ancestor(of: find.text(label), matching: find.byType(Container)))
       .map((c) => c.decoration)
       .whereType<BoxDecoration>()
       .firstWhere((d) => d.borderRadius == BorderRadius.circular(6));

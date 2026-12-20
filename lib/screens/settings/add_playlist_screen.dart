@@ -32,6 +32,7 @@ import '../../l10n/l10n.dart';
 import '../../utils/refined_finish.dart';
 import '../../utils/reveal_on_screen.dart';
 import '../../widgets/playlist_dns_field.dart';
+import 'playlist_owner.dart';
 
 /// `TextField`/`EditableText` scrolls itself into view on focus for free —
 /// plain buttons don't. Reported directly: once Smart Add's Stage 2 review
@@ -1183,6 +1184,12 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
 
       if (!isEditing && profile.isXtream) {
         await _promptDownloadScope(playlist, playlistId);
+      }
+
+      // Two or more profiles: who the new playlist is for (step 5 of the
+      // profile-first sync). Everyone in this home stays the default.
+      if (!isEditing && mounted) {
+        await askPlaylistOwner(context, playlist, playlistId);
       }
 
       if (!mounted) return;

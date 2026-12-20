@@ -3,6 +3,8 @@
 package com.nox.nox_iptv
 
 import android.app.Activity
+import android.content.Context
+import android.media.AudioManager
 import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
@@ -66,8 +68,145 @@ class RemoteAssistBridge(private val activity: Activity) {
                 scroll(x, y, call.argument<Int>("dy") ?: 0)
                 result.success(null)
             }
+            // Vesper Remote (dev-notes/vesper-remote.md): a phone's key going down / up, dispatched here
+            // and now on the main thread (this handler runs there: no queue, no extra hop), the TV making
+            // the repeats while it is held, as the remote's own key does.
+            "keyDown" -> {
+                val code = call.argument<Int>("code") ?: return result.error("bad", null, null)
+                keyDown(code)
+                result.success(null)
+            }
+            "keyUp" -> {
+                val code = call.argument<Int>("code") ?: return result.error("bad", null, null)
+                keyUp(code)
+                result.success(null)
+            }
+            "keysUp" -> {
+                for (code in held.keys.toList()) keyUp(code)
+                result.success(null)
+            }
+            "lowLatency" -> {
+                lowLatency(call.argument<Boolean>("on") ?: false)
+                result.success(null)
+            }
+            // Vesper Remote's Volume - / + / Mute (owner, 2026-12-16): the box's own media volume (and,
+            // on boxes that pass it on, the TV's over HDMI-CEC), with the system's volume bar. A key
+            // dispatched to the activity would only reach VesperTV, never the system.
+            "volume" -> result.success(volume(call.argument<String>("dir") ?: ""))
+            "volumeLevel" -> result.success(volumeLevel())
             else -> result.notImplemented()
         }
+    }
+
+    private val audio: AudioManager?
+        get() = activity.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+
+    /** [dir] up / down / mute on STREAM_MUSIC; the level after it ([volumeLevel]). */
+    private fun volume(dir: String): Map<String, Any>? {
+        val am = audio ?: return null
+        val how = when (dir) {
+            "up" -> AudioManager.ADJUST_RAISE
+            "down" -> AudioManager.ADJUST_LOWER
+            "mute" -> AudioManager.ADJUST_TOGGLE_MUTE
+            else -> return volumeLevel()
+        }
+        try {
+            am.adjustStreamVolume(AudioManager.STREAM_MUSIC, how, AudioManager.FLAG_SHOW_UI)
+        } catch (_: SecurityException) {
+            // Do Not Disturb refuses a mute change on some systems.
+        }
+        return volumeLevel()
+    }
+
+    /** The media volume as 0-100 and whether it is muted. */
+    private fun volumeLevel(): Map<String, Any>? {
+        val am = audio ?: return null
+        val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        val now = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+        val muted = am.isStreamMute(AudioManager.STREAM_MUSIC)
+        return mapOf("level" to (now * 100 / max), "muted" to muted)
+    }
+
+    /** A key held by a remote: its down time and its next repeat. */
+    private class Held(val down: Long, val repeat: Runnable) {
+        var count = 0
+    }
+
+    private val held = HashMap<Int, Held>()
+
+    /**
+     * A phone's key down: dispatched at once, then the remote's repeats while held (400 ms, then every 50 ms:
+     * HoldToActivate wants repeats as proof of a hold). A second down of a held key (a lost up) lets go first.
+     * Back = the activity's back handling, on the down: its key events dispatched straight to the activity
+     * never reach the back callbacks (see [press]).
+     */
+    private fun keyDown(code: Int) {
+        if (code == KeyEvent.KEYCODE_BACK) {
+            @Suppress("DEPRECATION")
+            activity.onBackPressed()
+            return
+        }
+        if (held.containsKey(code)) keyUp(code)
+        val down = SystemClock.uptimeMillis()
+        lateinit var repeat: Runnable
+        repeat = Runnable {
+            val h = held[code] ?: return@Runnable
+            h.count++
+            activity.dispatchKeyEvent(event(h.down, SystemClock.uptimeMillis(), KeyEvent.ACTION_DOWN, code, h.count))
+            main.postDelayed(repeat, 50)
+        }
+        held[code] = Held(down, repeat)
+        activity.dispatchKeyEvent(event(down, down, KeyEvent.ACTION_DOWN, code, 0))
+        main.postDelayed(repeat, 400)
+    }
+
+    private fun keyUp(code: Int) {
+        val h = held.remove(code) ?: return
+        main.removeCallbacks(h.repeat)
+        activity.dispatchKeyEvent(event(h.down, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, code, 0))
+    }
+
+    private var wifiLock: android.net.wifi.WifiManager.WifiLock? = null
+
+    /**
+     * While a remote is connected: Android's low-latency Wi-Fi (Android 10+: no power save on the radio, the
+     * 100-300 ms a packet waits after a quiet moment), else high-performance Wi-Fi. Released with the last
+     * session (and when the activity goes: [release]).
+     */
+    private fun lowLatency(on: Boolean) {
+        if (!on) {
+            try {
+                wifiLock?.let { if (it.isHeld) it.release() }
+            } catch (_: Throwable) {
+            }
+            wifiLock = null
+            return
+        }
+        if (wifiLock?.isHeld == true) return
+        try {
+            val wm = activity.applicationContext.getSystemService(android.content.Context.WIFI_SERVICE)
+                as? android.net.wifi.WifiManager ?: return
+            val mode = if (android.os.Build.VERSION.SDK_INT >= 29) {
+                android.net.wifi.WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+            } else {
+                @Suppress("DEPRECATION")
+                android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF
+            }
+            wifiLock = wm.createWifiLock(mode, "VesperTV:remote").apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+        } catch (_: Throwable) {
+            wifiLock = null
+        }
+    }
+
+    /** The activity is going: nothing stays held. */
+    fun release() {
+        for (code in held.keys.toList()) {
+            held.remove(code)?.let { main.removeCallbacks(it.repeat) }
+        }
+        lowLatency(false)
     }
 
     private fun encode(call: MethodCall, result: MethodChannel.Result) {

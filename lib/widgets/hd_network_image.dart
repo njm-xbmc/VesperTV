@@ -4,6 +4,8 @@ import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart'
+    show HttpExceptionWithStatus;
 
 import '../utils/image_urls.dart';
 import '../services/image_diagnostics.dart';
@@ -62,6 +64,31 @@ class HdNetworkImage extends StatelessWidget {
   static int screenDecodeWidth(BuildContext context, double logicalWidth) {
     final px = (logicalWidth * MediaQuery.of(context).devicePixelRatio).round();
     return px.clamp(1, Platform.isAndroid ? 1920 : 3840);
+  }
+
+  /// Tests: told of every [precache] (url, kind, decode width).
+  @visibleForTesting
+  static void Function(String url, ImageKind kind, int decodeWidth)?
+      debugPrecache;
+
+  /// The provider whose memory-cache entry a [HdNetworkImage] with these
+  /// arguments fills: OctoImage wraps the plain provider in a ResizeImage
+  /// (width only); a provider `maxWidth` would be a different key.
+  @visibleForTesting
+  static ImageProvider precacheProvider(
+          String url, ImageKind kind, int decodeWidth) =>
+      ResizeImage.resizeIfNeeded(decodeWidth, null,
+          CachedNetworkImageProvider(hdImageUrl(url, kind, decodeWidth)));
+
+  /// Loads [url] into the image cache the way a [HdNetworkImage] with this
+  /// [kind] / [decodeWidth] asks for it (same address, same decode cap), so
+  /// it later shows at once. Failures are ignored.
+  static Future<void> precache(
+      BuildContext context, String url, ImageKind kind, int decodeWidth) async {
+    debugPrecache?.call(url, kind, decodeWidth);
+    try {
+      await precacheImage(precacheProvider(url, kind, decodeWidth), context);
+    } catch (_) {}
   }
 
   @override
@@ -124,7 +151,11 @@ class HdSwapImage extends StatefulWidget {
     required this.decodeWidth,
     this.alignment = Alignment.center,
     this.fadeInDuration = const Duration(milliseconds: 300),
+    this.onFailed,
   });
+
+  /// Called (during build) when the picture doesn't load.
+  final VoidCallback? onFailed;
 
   final String url;
   final ImageKind kind;
@@ -194,7 +225,10 @@ class _HdSwapImageState extends State<HdSwapImage> {
           alignment: widget.alignment,
           fadeInDuration: widget.fadeInDuration,
           onLoaded: _scheduleDrop,
-          onFailed: _scheduleDrop,
+          onFailed: () {
+            widget.onFailed?.call();
+            _scheduleDrop();
+          },
         ),
       ],
     );
@@ -212,6 +246,9 @@ class HdImageHold {
   /// True once the picture is in memory, false when neither link loaded (or
   /// the hold was released first).
   late final Future<bool> loaded;
+
+  /// The last failed download's HTTP status, when the server answered.
+  int? status;
 
   final List<(ImageStream, ImageStreamListener)> _streams = [];
   final List<Completer<bool>> _pending = [];
@@ -248,6 +285,7 @@ class HdImageHold {
       },
       onError: (error, _) {
         ImageDiagnostics.failure(url, error);
+        if (error is HttpExceptionWithStatus) status = error.statusCode;
         if (!done.isCompleted) done.complete(false);
       },
     );

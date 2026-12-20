@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
+import 'package:flutter/foundation.dart'
+    show debugPrint, setEquals, visibleForTesting;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -14,6 +15,9 @@ import 'profile_photos.dart';
 import 'local_playlist_files.dart';
 import 'm3u_refusal.dart';
 import 'playlist_user_agent.dart';
+import 'profile_keys.dart' show localProfileKey;
+import 'profile_sync.dart' show ProfileSyncLink, profileSyncViewersIn;
+import 'sync_device_choice.dart';
 import 'sync_profile_match.dart' show syncProfileNameKey;
 import '../utils/adult_groups.dart';
 import '../utils/app_store.dart';
@@ -224,6 +228,7 @@ class StorageService {
         _prefs.getString(AppConstants.keyActiveViewerId) ??
         AppConstants.mainViewerId;
     if (migrate) {
+      await _decideNewLookDefaults();
       await _migrateViewerPalettes();
       await _migrateViewerTabs();
       await _migrateViewerWideCards();
@@ -238,6 +243,30 @@ class StorageService {
       _vk(AppConstants.keyEpisodeAlerts, viewerId: viewerId);
 
   String getLanguage() => _prefs.getString(AppConstants.keyLanguage) ?? 'auto';
+
+  /// [AppConstants.keyNewLookDefaults], decided at the first start of this
+  /// build: a new install has no playlist, no theme picked and nothing
+  /// watched.
+  Future<void> _decideNewLookDefaults() async {
+    if (!debugDecideNewLook) return;
+    if (_prefs.containsKey(AppConstants.keyNewLookDefaults)) return;
+    final fresh = getPlaylists().isEmpty &&
+        !_prefs.containsKey(AppConstants.keyPaletteId) &&
+        !_prefs.containsKey(AppConstants.keyLastChannelId) &&
+        !_prefs.containsKey(AppConstants.keyOledBlack) &&
+        !_prefs.containsKey(AppConstants.keyColumnLines);
+    await _prefs.setString(
+        AppConstants.keyNewLookDefaults, fresh ? 'yes' : 'no');
+  }
+
+  /// Tests: off in flutter_test_config (their empty settings would count as
+  /// a new install); new_install_look_test turns it on.
+  @visibleForTesting
+  static bool debugDecideNewLook = true;
+
+  /// A new install's look: OLED black, no column lines, Dark / Gold.
+  bool get newLookDefaults =>
+      _prefs.getString(AppConstants.keyNewLookDefaults) == 'yes';
 
   /// Snapshot the old shared colour for existing viewers once. Main's
   /// original key is read only; future profiles start with the default.
@@ -434,6 +463,66 @@ class StorageService {
     if (await file.exists()) {
       await file.delete();
     }
+  }
+
+  /// The cache files named after a playlist (`<base>_<playlist id>.json` /
+  /// `.m3u`, `PlaylistSession._cacheName`): its live list, category lists
+  /// and M3U copies.
+  static const _playlistCacheBases = [
+    AppConstants.cacheFileLiveFirstSeen,
+    AppConstants.cacheFileM3uChannels,
+    AppConstants.cacheFileM3uSource,
+    AppConstants.cacheFileM3uCatalog,
+    AppConstants.cacheFileLiveChannels,
+    AppConstants.cacheFileLiveCategories,
+    AppConstants.cacheFileVodCategories,
+    AppConstants.cacheFileSeriesCategories,
+  ];
+
+  static final _playlistCacheName =
+      RegExp('^(${_playlistCacheBases.join('|')})_(.+)\\.(json|m3u)\$');
+
+  /// The playlist id a cache file [name] belongs to, or null.
+  @visibleForTesting
+  static String? playlistOfCacheFile(String name) =>
+      _playlistCacheName.firstMatch(name)?.group(2);
+
+  /// Bytes of the cache files per playlist id (Storage page).
+  Future<Map<String, int>> playlistCacheBytes() async {
+    final out = <String, int>{};
+    try {
+      final dir = await _ensureCacheDir();
+      await for (final f in dir.list()) {
+        if (f is! File) continue;
+        final id = playlistOfCacheFile(f.uri.pathSegments.last);
+        if (id == null) continue;
+        try {
+          out[id] = (out[id] ?? 0) + await f.length();
+        } catch (_) {}
+      }
+    } catch (_) {}
+    return out;
+  }
+
+  /// Deletes the cache files of [ids] (a removed or turned-off playlist's
+  /// lists: they download again if it comes back). Returns the bytes freed.
+  Future<int> deletePlaylistCacheFiles(Set<String> ids) async {
+    if (ids.isEmpty) return 0;
+    var bytes = 0;
+    try {
+      final dir = await _ensureCacheDir();
+      await for (final f in dir.list()) {
+        if (f is! File) continue;
+        final id = playlistOfCacheFile(f.uri.pathSegments.last);
+        if (id == null || !ids.contains(id)) continue;
+        try {
+          final size = await f.length();
+          await f.delete();
+          bytes += size;
+        } catch (_) {}
+      }
+    } catch (_) {}
+    return bytes;
   }
 
   // --- Multi-playlist list --------------------------------------------------
@@ -883,8 +972,7 @@ class StorageService {
       _prefs.setStringList(AppConstants.keyAtmosTitles, ids.toList());
 
   Set<String> getMpvTlsHosts() =>
-      (_prefs.getStringList(AppConstants.keyMpvTlsHosts) ?? const [])
-          .toSet();
+      (_prefs.getStringList(AppConstants.keyMpvTlsHosts) ?? const []).toSet();
   Future<void> setMpvTlsHosts(Set<String> hosts) =>
       _prefs.setStringList(AppConstants.keyMpvTlsHosts, hosts.toList());
 
@@ -918,6 +1006,13 @@ class StorageService {
 
   Future<void> setTvKeyboard(bool value) =>
       _prefs.setBool(AppConstants.keyTvKeyboard, value);
+
+  /// See [AppConstants.keyTvKeyboardAsked].
+  bool getTvKeyboardAsked() =>
+      _prefs.getBool(AppConstants.keyTvKeyboardAsked) ?? false;
+
+  Future<void> setTvKeyboardAsked() =>
+      _prefs.setBool(AppConstants.keyTvKeyboardAsked, true);
 
   /// The first-setup walkthrough's progress, JSON ([AppConstants
   /// .keyWalkthrough]); null removes it.
@@ -1026,11 +1121,48 @@ class StorageService {
   Future<void> setContentUpdates(bool value) =>
       _prefs.setBool(AppConstants.keyContentUpdates, value);
 
+  /// See [AppConstants.keyContentUpdateTime]: "HH:mm" or null (off).
+  String? getContentUpdateTime() =>
+      _prefs.getString(AppConstants.keyContentUpdateTime);
+  Future<void> setContentUpdateTime(String? hhmm) => hhmm == null
+      ? _prefs.remove(AppConstants.keyContentUpdateTime)
+      : _prefs.setString(AppConstants.keyContentUpdateTime, hhmm);
+
+  /// See [AppConstants.keyContentTimeOffset]; null = not picked yet.
+  int? getContentTimeOffset() =>
+      _prefs.getInt(AppConstants.keyContentTimeOffset);
+  Future<void> setContentTimeOffset(int minutes) =>
+      _prefs.setInt(AppConstants.keyContentTimeOffset, minutes);
+
   /// See [AppConstants.keyAutoStart].
   String getAutoStart() =>
       AutoStart.normalize(_prefs.getString(AppConstants.keyAutoStart));
   Future<void> setAutoStart(String value) =>
       _prefs.setString(AppConstants.keyAutoStart, AutoStart.normalize(value));
+
+  /// Settings > Backup & devices > Storage's switches (device-only, off).
+  bool getStorageSmallPictures() =>
+      _prefs.getBool(AppConstants.keyStorageSmallPictures) ?? false;
+  Future<void> setStorageSmallPictures(bool on) =>
+      _prefs.setBool(AppConstants.keyStorageSmallPictures, on);
+  bool getStorageAutoCompact() =>
+      _prefs.getBool(AppConstants.keyStorageAutoCompact) ?? false;
+  Future<void> setStorageAutoCompact(bool on) =>
+      _prefs.setBool(AppConstants.keyStorageAutoCompact, on);
+  bool getStorageShortGuide() =>
+      _prefs.getBool(AppConstants.keyStorageShortGuide) ?? false;
+  Future<void> setStorageShortGuide(bool on) =>
+      _prefs.setBool(AppConstants.keyStorageShortGuide, on);
+  bool getStorageLowNoticeShown() =>
+      _prefs.getBool(AppConstants.keyStorageLowNotice) ?? false;
+  Future<void> setStorageLowNoticeShown() =>
+      _prefs.setBool(AppConstants.keyStorageLowNotice, true);
+
+  /// Bytes per second this device compacted at last time; null = never.
+  int? getStorageCompactSpeed() =>
+      _prefs.getInt(AppConstants.keyStorageCompactSpeed);
+  Future<void> setStorageCompactSpeed(int bytesPerSecond) =>
+      _prefs.setInt(AppConstants.keyStorageCompactSpeed, bytesPerSecond);
 
   /// See [AppConstants.keyContentUpdatesNextDue]. 0 = check at the next run.
   Future<void> setContentUpdatesNextDue(DateTime? at) => _prefs.setInt(
@@ -1154,6 +1286,15 @@ class StorageService {
   Future<void> setPlayOnTvAllowed(String? json) => json == null
       ? _prefs.remove(AppConstants.keyPlayOnTvAllowed)
       : _prefs.setString(AppConstants.keyPlayOnTvAllowed, json);
+
+  String? getPhoneSetup() => _prefs.getString(AppConstants.keyPhoneSetup);
+  Future<void> setPhoneSetup(String? value) => value == null
+      ? _prefs.remove(AppConstants.keyPhoneSetup)
+      : _prefs.setString(AppConstants.keyPhoneSetup, value);
+
+  String? getRemoteTv() => _prefs.getString(AppConstants.keyRemoteTv);
+  Future<void> setRemoteTv(String id) =>
+      _prefs.setString(AppConstants.keyRemoteTv, id);
 
   /// See [AppConstants.keyAiEditorUndo].
   String? getAiEditorUndo() =>
@@ -1429,6 +1570,29 @@ class StorageService {
   bool getHideHome() => _prefs.getBool(_vk(AppConstants.keyHideHome)) ?? false;
   Future<void> setHideHome(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyHideHome), value);
+  bool getShowNewsTab() =>
+      _prefs.getBool(_vk(AppConstants.keyShowNewsTab)) ?? false;
+  Future<void> setShowNewsTab(bool value) =>
+      _prefs.setBool(_vk(AppConstants.keyShowNewsTab), value);
+  String? getNewsPrefs() => _prefs.getString(_vk(AppConstants.keyNewsPrefs));
+  Future<void> setNewsPrefs(String value) =>
+      _prefs.setString(_vk(AppConstants.keyNewsPrefs), value);
+  String? getNewsBank() => _prefs.getString(AppConstants.keyNewsBank);
+  int getNewsBankAt() => _prefs.getInt(AppConstants.keyNewsBankAt) ?? 0;
+  Future<void> setNewsBank(String json, int at) async {
+    await _prefs.setString(AppConstants.keyNewsBank, json);
+    await _prefs.setInt(AppConstants.keyNewsBankAt, at);
+  }
+
+  List<String> getNewsBreakingSeen() =>
+      _prefs.getStringList(AppConstants.keyNewsBreakingSeen) ?? const [];
+  Future<void> setNewsBreakingSeen(List<String> value) =>
+      _prefs.setStringList(AppConstants.keyNewsBreakingSeen, value);
+
+  /// The profile in use is a Kids profile.
+  bool get activeViewerRestricted =>
+      getViewerProfiles().any((p) => p.id == _activeViewerId && p.isRestricted);
+
   bool getShowFavouritesTab() =>
       _prefs.getBool(_vk(AppConstants.keyShowFavouritesTab)) ?? false;
   Future<void> setShowFavouritesTab(bool value) =>
@@ -1452,6 +1616,13 @@ class StorageService {
       _prefs.getString(_vk(AppConstants.keyOnDemandDefault)) ?? 'movies';
   Future<void> setOnDemandDefault(String id) =>
       _prefs.setString(_vk(AppConstants.keyOnDemandDefault), id);
+
+  /// See [AppConstants.keyTitleLinkOpens]; 'ask' unless set
+  /// ([TitleLinkOpens]).
+  String getTitleLinkOpens() =>
+      _prefs.getString(_vk(AppConstants.keyTitleLinkOpens)) ?? 'ask';
+  Future<void> setTitleLinkOpens(String id) =>
+      _prefs.setString(_vk(AppConstants.keyTitleLinkOpens), id);
   bool getMinimalist() =>
       _prefs.getBool(_vk(AppConstants.keyMinimalist)) ?? false;
   Future<void> setMinimalist(bool value) =>
@@ -1593,6 +1764,15 @@ class StorageService {
     return _prefs.setString(_vk(AppConstants.keySearchSorts), jsonEncode(map));
   }
 
+  /// Movies' ([movies]) or TV Shows' own search: its results as a grid
+  /// instead of rows.
+  bool getTabSearchGrid({required bool movies}) =>
+      _prefs.getBool(_tabSearchGridKey(movies)) ?? false;
+  Future<void> setTabSearchGrid(bool value, {required bool movies}) =>
+      _prefs.setBool(_tabSearchGridKey(movies), value);
+  String _tabSearchGridKey(bool movies) =>
+      _vk('${AppConstants.keyTabSearchGrid}_${movies ? 'movies' : 'shows'}');
+
   /// Media Hub's What's New slideshow (`HubSpotlight` at the top of Movies /
   /// TV Shows): per viewer, on by default.
   bool getHubWhatsNew() =>
@@ -1605,6 +1785,17 @@ class StorageService {
       _prefs.getStringList(_vk(AppConstants.keyHomeRows));
   Future<void> setHomeRows(List<String> ids) =>
       _prefs.setStringList(_vk(AppConstants.keyHomeRows), ids);
+
+  /// See [AppConstants.keyHomeCategories].
+  List<String> getHomeCategories() =>
+      _prefs.getStringList(_vk(AppConstants.keyHomeCategories)) ??
+      const <String>[];
+  Future<void> setHomeCategories(List<String> values) {
+    final key = _vk(AppConstants.keyHomeCategories);
+    return values.isEmpty
+        ? _prefs.remove(key)
+        : _prefs.setStringList(key, values);
+  }
 
   /// Settings > Playback > Player bar / Options row transparency, percent;
   /// 15 = the player's menus as they were before the settings.
@@ -1667,6 +1858,15 @@ class StorageService {
       _prefs.getBool(_vk('vesper_sports_hidden_groups')) ?? false;
   Future<void> setSportsSearchHiddenGroups(bool value) =>
       _prefs.setBool(_vk('vesper_sports_hidden_groups'), value);
+
+  /// Settings > Appearance > Live TV > Search in hidden groups (owner,
+  /// 2026-12-17): Search also finds the channels, movies and shows of the
+  /// groups the viewer hid (`PlaylistManager.searchesHiddenGroups`; never on
+  /// a kids profile, never a PIN-locked group). Per viewer, off.
+  bool getSearchHiddenGroups() =>
+      _prefs.getBool(_vk('vesper_search_hidden_groups')) ?? false;
+  Future<void> setSearchHiddenGroups(bool value) =>
+      _prefs.setBool(_vk('vesper_search_hidden_groups'), value);
 
   /// Empty preserves the existing ranking. Per viewer; Backup/Transfer included.
   List<String> getSportsPreferredCountries() =>
@@ -1818,6 +2018,12 @@ class StorageService {
         _prefs.setStringList(_vk(AppConstants.keySportsFollowedTeams), teams),
       );
 
+  /// My Teams with a row of their own in Sports Trak, as `leagueId|teamId`.
+  List<String> getSportsTeamRows() =>
+      _prefs.getStringList(_vk(AppConstants.keySportsTeamRows)) ?? const [];
+  Future<void> setSportsTeamRows(List<String> teams) =>
+      _prefs.setStringList(_vk(AppConstants.keySportsTeamRows), teams);
+
   /// Last Multiview layout: true = 4 screens (2x2), false = 2 stacked.
   bool getMultiviewQuad() =>
       _prefs.getBool(AppConstants.keyMultiviewQuad) ?? false;
@@ -1872,7 +2078,9 @@ class StorageService {
 
   String getPaletteId() =>
       _prefs.getString(_vk(AppConstants.keyPaletteId)) ??
-      AppConstants.cyberpunkPalettes.first.id;
+      (newLookDefaults
+          ? 'dark_gold'
+          : AppConstants.cyberpunkPalettes.first.id);
   Future<void> setPaletteId(String id) =>
       _prefs.setString(_vk(AppConstants.keyPaletteId), id);
 
@@ -1981,6 +2189,7 @@ class StorageService {
       _prefs.getBool(AppConstants.keyExpandedBrowse) ?? false;
   Future<void> setExpandedBrowse(bool value) =>
       _prefs.setBool(AppConstants.keyExpandedBrowse, value);
+
   /// Posters: Vertical / Wide (per viewer since 2026-12-12; Main keeps the
   /// old device key, see [_migrateViewerWideCards]).
   bool getWideCards() =>
@@ -2028,7 +2237,8 @@ class StorageService {
 
   /// See [AppConstants.keyColumnLines]; '' = the theme's lines.
   String getColumnLines() =>
-      _prefs.getString(_vk(AppConstants.keyColumnLines)) ?? '';
+      _prefs.getString(_vk(AppConstants.keyColumnLines)) ??
+      (newLookDefaults ? 'none' : '');
   Future<void> setColumnLines(String value) =>
       _prefs.setString(_vk(AppConstants.keyColumnLines), value);
 
@@ -2047,9 +2257,34 @@ class StorageService {
   /// See [AppConstants.keyFrostedTabBar]; off unless set.
   /// See [AppConstants.keyOledBlack].
   bool getOledBlack() =>
-      _prefs.getBool(_vk(AppConstants.keyOledBlack)) ?? false;
+      _prefs.getBool(_vk(AppConstants.keyOledBlack)) ?? newLookDefaults;
   Future<void> setOledBlack(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyOledBlack), value);
+
+  /// See [AppConstants.keyFrostTheme].
+  bool getFrostTheme() =>
+      _prefs.getBool(_vk(AppConstants.keyFrostTheme)) ?? false;
+  Future<void> setFrostTheme(bool value) =>
+      _prefs.setBool(_vk(AppConstants.keyFrostTheme), value);
+
+  /// See [AppConstants.keyDeepBlue].
+  bool getDeepBlue() => _prefs.getBool(_vk(AppConstants.keyDeepBlue)) ?? false;
+  Future<void> setDeepBlue(bool value) =>
+      _prefs.setBool(_vk(AppConstants.keyDeepBlue), value);
+
+  /// See [AppConstants.keyDeepBlueBefore]: '' = nothing to put back.
+  String getDeepBlueBefore() =>
+      _prefs.getString(_vk(AppConstants.keyDeepBlueBefore)) ?? '';
+  Future<void> setDeepBlueBefore(String value) => value.isEmpty
+      ? _prefs.remove(_vk(AppConstants.keyDeepBlueBefore))
+      : _prefs.setString(_vk(AppConstants.keyDeepBlueBefore), value);
+
+  /// See [AppConstants.keyOledBeforeFrost].
+  bool getOledBeforeFrost() =>
+      _prefs.getBool(_vk(AppConstants.keyOledBeforeFrost)) ?? false;
+  Future<void> setOledBeforeFrost(bool value) => value
+      ? _prefs.setBool(_vk(AppConstants.keyOledBeforeFrost), true)
+      : _prefs.remove(_vk(AppConstants.keyOledBeforeFrost));
 
   bool getFrostedTabBar() =>
       _prefs.getBool(_vk(AppConstants.keyFrostedTabBar)) ?? false;
@@ -2336,10 +2571,22 @@ class StorageService {
   Future<void> setPipSize(String value) =>
       _prefs.setString(AppConstants.keyPipSize, value);
 
+  /// See [AppConstants.keyPipStyle] (TvPipStyle's name, null = automatic).
+  String? getPipStyle() => _prefs.getString(AppConstants.keyPipStyle);
+  Future<void> setPipStyle(String value) =>
+      _prefs.setString(AppConstants.keyPipStyle, value);
+
   /// See [AppConstants.keyPipSound]. Off unless turned on.
   bool getPipSound() => _prefs.getBool(AppConstants.keyPipSound) ?? false;
   Future<void> setPipSound(bool value) =>
       _prefs.setBool(AppConstants.keyPipSound, value);
+
+  /// See [AppConstants.keyExternalPlayerAway]: the open hand-off's note.
+  String? getExternalPlayerAway() =>
+      _prefs.getString(AppConstants.keyExternalPlayerAway);
+  Future<void> setExternalPlayerAway(String? note) => note == null
+      ? _prefs.remove(AppConstants.keyExternalPlayerAway)
+      : _prefs.setString(AppConstants.keyExternalPlayerAway, note);
 
   /// See [AppConstants.keyExternalPlayerMode]: `off`, `live`, `vod` or
   /// `all`. Off unless picked.
@@ -2632,6 +2879,21 @@ class StorageService {
   /// [AppConstants.keyMyGroups]'s raw JSON (parsed by `UserGroups`).
   String? getMyGroups() => _prefs.getString(_vk(AppConstants.keyMyGroups));
 
+  /// [AppConstants.keyMyVodGroups]'s raw JSON (parsed by `UserVodGroups`);
+  /// [viewerId]: another profile's (the streaming-service sort fills the
+  /// groups of the profile that started it).
+  String? getMyVodGroups({String? viewerId}) => _prefs
+      .getString(_vk(AppConstants.keyMyVodGroups, viewerId: viewerId));
+  Future<void> setMyVodGroups(String json, {String? viewerId}) =>
+      _prefs.setString(
+          _vk(AppConstants.keyMyVodGroups, viewerId: viewerId), json);
+
+  /// [AppConstants.keySortJob] (device-only).
+  String? getSortJob() => _prefs.getString(AppConstants.keySortJob);
+  Future<void> setSortJob(String? json) => json == null
+      ? _prefs.remove(AppConstants.keySortJob)
+      : _prefs.setString(AppConstants.keySortJob, json);
+
   /// Pending game reminders stay on this device and belong to one viewer.
   String? getGameReminders({String? viewerId}) =>
       _prefs.getString(_vk(AppConstants.keyGameReminders, viewerId: viewerId));
@@ -2841,6 +3103,21 @@ class StorageService {
   }
 
   /// What the last scheduled update of an M3U link got wrong (device-only).
+  /// When the panel last said [playlistId]'s account isn't active.
+  DateTime? getXtreamInactiveAt(String playlistId) {
+    final ms = _prefs.getInt('${AppConstants.keyXtreamInactive}_$playlistId');
+    return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
+  }
+
+  Future<void> setXtreamInactiveAt(String playlistId, DateTime? at) async {
+    final key = '${AppConstants.keyXtreamInactive}_$playlistId';
+    if (at == null) {
+      if (_prefs.containsKey(key)) await _prefs.remove(key);
+    } else {
+      await _prefs.setInt(key, at.millisecondsSinceEpoch);
+    }
+  }
+
   M3uRefusal? getM3uRefusal(String playlistId) => M3uRefusal.fromJsonString(
       _prefs.getString('${AppConstants.keyM3uRefusal}_$playlistId'));
 
@@ -3273,6 +3550,18 @@ class StorageService {
   static const _transferSkipPrefixes = [
     // B2B VESPER TV: this device's panel sign-in and id.
     'b2b_',
+    // Profiles on this device: each device picks its own.
+    AppConstants.keyProfilesHiddenHere,
+    // Profiles shared to this TV from another home: their keys are theirs.
+    AppConstants.keyGuestProfiles,
+    // News: the site's feed list (a cache) and the Breaking news already
+    // shown on this device.
+    AppConstants.keyNewsBank,
+    AppConstants.keyNewsBankAt,
+    AppConstants.keyNewsBreakingSeen,
+    // The App Store subscription StoreKit last confirmed: this device's
+    // Apple Account (AppPurchase).
+    'vesper_purchase_state',
     // What's New's matches: each device and profile makes its own.
     AppConstants.keyWhatsNewTmdbLastRefreshed,
     AppConstants.keyWhatsNewVodIds,
@@ -3284,6 +3573,8 @@ class StorageService {
     AppConstants.keyTraktPausedHidden,
     AppConstants.keyLastFullSyncAt,
     AppConstants.keyM3uRefusal,
+    AppConstants.keyXtreamInactive,
+    AppConstants.keyNewLookDefaults,
     AppConstants.keyM3uEntries,
     // TMDB programme pictures found on this device: a cache.
     AppConstants.keyProgrammeArtCache,
@@ -3303,6 +3594,13 @@ class StorageService {
     AppConstants.keyWallpaperOnProfiles,
     // Synced only ([_syncable]): which server THIS sync lives on.
     AppConstants.keySyncHome,
+    // Synced only too: what each device of THIS sync uses, its mother
+    // ship; and this device's own place on it (device-only).
+    AppConstants.keySyncDevicePrefix,
+    AppConstants.keySyncMothership,
+    AppConstants.keySyncOwnSlot,
+    // Which profiles have their own sync, with its secret: THIS household's.
+    AppConstants.keySyncProfileSyncs,
     // WireGuard files hold private keys: imported on each device, never
     // carried anywhere (not even in a backup file).
     AppConstants.keyWireGuardTunnels,
@@ -3315,8 +3613,17 @@ class StorageService {
     AppConstants.keySavedLiveGen,
     // Which keyboard takes this box's remote: this device's own.
     AppConstants.keyTvKeyboard,
+    AppConstants.keyTvKeyboardAsked,
     // Where this device is in the first-setup walkthrough.
     AppConstants.keyWalkthrough,
+    // This device's minutes after the household's Update content time.
+    AppConstants.keyContentTimeOffset,
+
+    // Storage page: this device's room and switches.
+    AppConstants.keyStoragePrefix,
+    // Where this device's streaming-service sort is (rewritten every
+    // minute while it runs; the groups it fills sync on their own).
+    AppConstants.keySortJob,
   ];
 
   static const _goalPhoneCheckpoint = 'vesper_goal_phone_checkpoint';
@@ -3326,6 +3633,7 @@ class StorageService {
   /// the network the faster downloads were tried on.
   static const _transferOnlySkipPrefixes = [
     AppConstants.keyRemoteButtons,
+    AppConstants.keyRemoteTouchPad,
     AppConstants.keyPlayerArrows,
     AppConstants.keyReadAhead,
     AppConstants.keyReadAheadIptv,
@@ -3397,12 +3705,19 @@ class StorageService {
 
   /// Everything [_backupable] in the same type-tagged form as
   /// [exportForTransfer] — see `BackupService`.
-  Map<String, Object> exportForBackup() => _exportWhere(_backupable);
+  ///
+  /// Profiles shared here from another home stay out (theirs to back up).
+  Map<String, Object> exportForBackup() =>
+      _exportWhere(_backupable, skip: _isGuestKey)..let(_dropGuestPlaylists);
 
   /// Replaces the setup with a backup from [exportForBackup] (or an older
-  /// one); the app must restart afterwards, as after a transfer.
-  Future<void> importForBackup(Map<String, Object?> values) =>
-      _importWhere(values, _backupable, keep: _keepSignInsUnless(values));
+  /// one); the app must restart afterwards, as after a transfer. Profiles
+  /// shared here from another home are kept as they are.
+  Future<void> importForBackup(Map<String, Object?> values) {
+    final keepSignIns = _keepSignInsUnless(values);
+    return _keepGuestPlaylists(() => _importWhere(values, _backupable,
+        keep: (key) => keepSignIns(key) || _isGuestKey(key)));
+  }
 
   Map<String, Object> _exportWhere(
     bool Function(String key) include, {
@@ -3559,11 +3874,14 @@ class StorageService {
   /// [includeArchive] false (Transfer > "Include Archive tab data" off)
   /// leaves out [_isArchiveKey] keys and marks the payload so the receiver
   /// keeps its own Archive data.
+  /// Profiles shared here from another home stay out (they belong to that
+  /// home, which shares them TV by TV).
   Map<String, Object> exportForTransfer({bool includeArchive = true}) => {
         if (!includeArchive) _transferArchiveExcluded: {'t': 'b', 'v': true},
         ..._exportWhere(_transferable,
-            skip: includeArchive ? null : _isArchiveKey),
-      };
+            skip: (key) =>
+                _isGuestKey(key) || (!includeArchive && _isArchiveKey(key))),
+      }..let(_dropGuestPlaylists);
 
   /// Replaces this device's setup with [values] from [exportForTransfer].
   /// Device-only keys ([_transferable] = false) are kept; everything else
@@ -3572,11 +3890,14 @@ class StorageService {
   Future<void> importForTransfer(Map<String, Object?> values) {
     final keepSignIns = _keepSignInsUnless(values);
     final archive = values.containsKey(_transferArchiveExcluded);
-    return _importWhere(
-      values,
-      _transferable,
-      keep: (key) => keepSignIns(key) || (archive && _isArchiveKey(key)),
-    );
+    return _keepGuestPlaylists(() => _importWhere(
+          values,
+          _transferable,
+          keep: (key) =>
+              keepSignIns(key) ||
+              _isGuestKey(key) ||
+              (archive && _isArchiveKey(key)),
+        ));
   }
 
   /// Kept per device even when syncing, on top of what Transfer leaves
@@ -3624,10 +3945,14 @@ class StorageService {
     AppConstants.keyPipCorner,
     AppConstants.keyPipSize,
     AppConstants.keyPipSound,
+    AppConstants.keyPipStyle,
   };
 
   static bool _syncable(String key) =>
       key == AppConstants.keySyncHome ||
+      key == AppConstants.keySyncMothership ||
+      key.startsWith(AppConstants.keySyncProfileSyncs) ||
+      key.startsWith(AppConstants.keySyncDevicePrefix) ||
       (_transferable(key) && !_syncSkipExact.contains(key));
 
   /// Keys cloud sync may write while the app runs: the ones
@@ -3642,6 +3967,9 @@ class StorageService {
       _liveSyncPrefixes.any(key.startsWith);
 
   static const _liveSyncPrefixes = [
+    // Read from storage each time the alarm is armed (ContentUpdateTime);
+    // main.dart arms it again when a sync brings a new time.
+    AppConstants.keyContentUpdateTime,
     AppConstants.keyFavorites,
     AppConstants.keyFavoriteSeries,
     AppConstants.keyFavoritedGroups,
@@ -3671,8 +3999,15 @@ class StorageService {
     AppConstants.keyArchiveHistory,
     // Read when Multiview's Presets menu opens.
     AppConstants.keyMultiviewPresets,
+    // Read by Home at every load.
+    AppConstants.keyHomeCategories,
     // Read by the sync engine itself (SyncEngine.movedElsewhere).
     AppConstants.keySyncHome,
+    // Read by CloudSyncService before every sync (What this device syncs).
+    AppConstants.keySyncDevicePrefix,
+    AppConstants.keySyncMothership,
+    // Read by CloudSyncService before every sync (profile syncs).
+    AppConstants.keySyncProfileSyncs,
   ];
 
   /// Cloud sync's view of the setup (`SyncData`, cloud_sync.dart): the
@@ -3689,12 +4024,15 @@ class StorageService {
     if (playlists is Map && playlists['v'] is String) {
       try {
         final list = jsonDecode(playlists['v'] as String);
-        if (list is List && list.any(LocalPlaylistFiles.isDeviceOnlyEntry)) {
+        final own = profilesOutOfHousehold();
+        bool leftOut(Object? e) =>
+            LocalPlaylistFiles.isDeviceOnlyEntry(e) || _ownedBy(e, own);
+        if (list is List && list.any(leftOut)) {
           out[AppConstants.keyPlaylists] = {
             't': 's',
             'v': jsonEncode([
               for (final e in list)
-                if (!LocalPlaylistFiles.isDeviceOnlyEntry(e)) e,
+                if (!leftOut(e)) e,
             ]),
           };
         }
@@ -3703,6 +4041,76 @@ class StorageService {
       }
     }
     return out;
+  }
+
+  /// A playlist list entry that belongs to one of [viewers] (profiles with
+  /// their own sync: it travels in theirs, profile_sync.dart).
+  static bool _ownedBy(Object? entry, Set<String> viewers) =>
+      viewers.isNotEmpty &&
+      entry is Map &&
+      entry['owner'] is String &&
+      viewers.contains(entry['owner']);
+
+  /// The playlists that belong to [viewerId], for that profile's own sync:
+  /// the list entries without their owner (another device may know the
+  /// profile by another id). Device-only file playlists never go. Null when
+  /// there are none.
+  String? profilePlaylistsFor(String viewerId) {
+    final saved = _prefs.getString(AppConstants.keyPlaylists);
+    if (saved == null) return null;
+    try {
+      final list = jsonDecode(saved);
+      if (list is! List) return null;
+      final mine = [
+        for (final e in list)
+          if (e is Map &&
+              e['owner'] == viewerId &&
+              !LocalPlaylistFiles.isDeviceOnlyEntry(e))
+            {...e}..remove('owner'),
+      ];
+      return mine.isEmpty ? null : jsonEncode(mine);
+    } on FormatException {
+      return null;
+    }
+  }
+
+  /// [viewerId]'s playlists as its own sync holds them ([json] null = none):
+  /// replaces this device's entries that belong to it (its file playlists
+  /// stay), an entry with the same id becomes the profile's.
+  Future<void> setProfilePlaylists(String viewerId, String? json) async {
+    List<Object?> incoming = const [];
+    if (json != null) {
+      try {
+        final list = jsonDecode(json);
+        if (list is List) incoming = list;
+      } on FormatException {
+        return;
+      }
+    }
+    final ids = {
+      for (final e in incoming)
+        if (e is Map) e['id'],
+    };
+    List<Object?> saved = const [];
+    try {
+      final list =
+          jsonDecode(_prefs.getString(AppConstants.keyPlaylists) ?? '[]');
+      if (list is List) saved = list;
+    } on FormatException {
+      return;
+    }
+    final next = [
+      for (final e in saved)
+        if (!(e is Map &&
+            (ids.contains(e['id']) ||
+                (e['owner'] == viewerId &&
+                    !LocalPlaylistFiles.isDeviceOnlyEntry(e)))))
+          e,
+      for (final e in incoming)
+        if (e is Map && e['id'] is String) {...e, 'owner': viewerId},
+    ];
+    if (jsonEncode(next) == jsonEncode(saved)) return;
+    await _prefs.setString(AppConstants.keyPlaylists, jsonEncode(next));
   }
 
   /// [changed] / [removed] with this device's file playlists put back into
@@ -3717,13 +4125,18 @@ class StorageService {
     if (!changed.containsKey(key) && !removed.contains(key)) {
       return (changed, removed);
     }
+    // The profiles with their own sync: this device's note and one coming
+    // in with these changes (their playlists are in their own syncs).
+    final own = {
+      ...profilesOutOfHousehold(),
+      ...profileSyncViewersIn(changed),
+    };
     final mine = <Map>[];
     try {
       final saved = jsonDecode(_prefs.getString(key) ?? '[]');
       if (saved is List) {
-        mine.addAll(saved.whereType<Map>().where(
-              LocalPlaylistFiles.isDeviceOnlyEntry,
-            ));
+        mine.addAll(saved.whereType<Map>().where((e) =>
+            LocalPlaylistFiles.isDeviceOnlyEntry(e) || _ownedBy(e, own)));
       }
     } on FormatException {
       return (changed, removed);
@@ -3742,13 +4155,25 @@ class StorageService {
     } else if (!removed.contains(key)) {
       return (changed, removed);
     }
-    // This device's own entry wins over a copy of it still on the server
-    // (synced by an older build).
-    final ids = {for (final e in mine) e['id']};
+    // This device's own file playlist wins over a copy of it still on the
+    // server (synced by an older build). A playlist of a profile with its
+    // own sync is kept only while the household's list hasn't got it: one
+    // given back to everyone comes in as the household's (keeping the
+    // profile's copy, its profile's sync then removed it here, and the next
+    // household round sent that removal to every device).
+    final incomingIds = {
+      for (final e in incoming)
+        if (e is Map) e['id'],
+    };
+    final fileIds = {
+      for (final e in mine)
+        if (LocalPlaylistFiles.isDeviceOnlyEntry(e)) e['id'],
+    };
     final merged = [
       for (final e in incoming)
-        if (!(e is Map && ids.contains(e['id']))) e,
-      ...mine,
+        if (!(e is Map && fileIds.contains(e['id']))) e,
+      for (final e in mine)
+        if (fileIds.contains(e['id']) || !incomingIds.contains(e['id'])) e,
     ];
     return (
       {
@@ -3796,6 +4221,186 @@ class StorageService {
     }
     await Future.wait(writes);
     await _followActiveViewer(before);
+    // The mother ship changed this device's profiles: the fallback key
+    // follows.
+    final own = getSyncOwnSlot();
+    if (own != null &&
+        (changed.containsKey('${AppConstants.keySyncDevicePrefix}$own') ||
+            removed.contains('${AppConstants.keySyncDevicePrefix}$own'))) {
+      await _keepProfilesHiddenKey(getProfilesHiddenHere());
+    }
+    await _followHiddenHere(before);
+  }
+
+  /// The profiles this device doesn't offer ([AppConstants
+  /// .keyProfilesHiddenHere]); ids of profiles that no longer exist are
+  /// left in (harmless, and a join's rename follows them).
+  /// While this device syncs, its entry on the sync ([getSyncDeviceChoice])
+  /// holds them (the mother ship may change them); the device-only key is
+  /// kept in step as the fallback (sync off, an entry not written yet).
+  Set<String> getProfilesHiddenHere() {
+    final own = getSyncOwnSlot();
+    final entry = own == null ? null : getSyncDeviceChoice(own);
+    return entry?.profilesHidden ??
+        (_prefs.getStringList(AppConstants.keyProfilesHiddenHere) ?? const [])
+            .toSet();
+  }
+
+  Future<void> setProfilesHiddenHere(Set<String> ids) async {
+    final own = getSyncOwnSlot();
+    final entry = own == null ? null : getSyncDeviceChoice(own);
+    if (own != null && entry != null && !setEquals(entry.profilesHidden, ids)) {
+      await setSyncDeviceChoice(
+          own,
+          entry.copyWith(
+              profilesHidden: ids,
+              by: own,
+              at: DateTime.now().millisecondsSinceEpoch));
+    }
+    await _keepProfilesHiddenKey(ids);
+  }
+
+  Future<void> _keepProfilesHiddenKey(Set<String> ids) async {
+    if (ids.isEmpty) {
+      await _prefs.remove(AppConstants.keyProfilesHiddenHere);
+    } else {
+      await _prefs.setStringList(
+          AppConstants.keyProfilesHiddenHere, ids.toList()..sort());
+    }
+    // A hidden profile's game reminders / goal alerts stop here, a shown
+    // one's start again (planned from now on: none replayed).
+    onSportsNotificationsChanged?.call();
+  }
+
+  // ------------------------------------------- What each device uses (sync)
+
+  /// This device's place on the sync it is on (`syncDeviceSlot`), null when
+  /// it doesn't sync. Device-only.
+  String? getSyncOwnSlot() => _prefs.getString(AppConstants.keySyncOwnSlot);
+
+  Future<void> setSyncOwnSlot(String? slot) => slot == null
+      ? _prefs.remove(AppConstants.keySyncOwnSlot)
+      : _prefs.setString(AppConstants.keySyncOwnSlot, slot);
+
+  SyncDeviceChoice? getSyncDeviceChoice(String slot) => SyncDeviceChoice.decode(
+      _prefs.getString('${AppConstants.keySyncDevicePrefix}$slot'));
+
+  /// Every device's entry, by slot.
+  Map<String, SyncDeviceChoice> getSyncDeviceChoices() => {
+        for (final key in _prefs.getKeys())
+          if (key.startsWith(AppConstants.keySyncDevicePrefix))
+            if (SyncDeviceChoice.decode(_prefs.getString(key)) case final c?)
+              key.substring(AppConstants.keySyncDevicePrefix.length): c,
+      };
+
+  Future<void> setSyncDeviceChoice(String slot, SyncDeviceChoice? choice) {
+    final key = '${AppConstants.keySyncDevicePrefix}$slot';
+    return choice == null
+        ? _prefs.remove(key)
+        : _prefs.setString(key, choice.encode());
+  }
+
+  /// The mother ship locked this device's choices (and this device isn't
+  /// the mother ship): its parts and Profiles on this device can't change
+  /// here.
+  bool syncChoiceLockedHere() {
+    final own = getSyncOwnSlot();
+    if (own == null) return false;
+    return (getSyncDeviceChoice(own)?.locked ?? false) &&
+        getSyncMothership()?.slot != own;
+  }
+
+  /// Profiles with their own sync ([AppConstants.keySyncProfileSyncs]).
+  Map<String, ProfileSyncLink> getProfileSyncs() {
+    const prefix = AppConstants.keySyncProfileSyncs;
+    return {
+      for (final key in _prefs.getKeys())
+        if (key.startsWith(prefix))
+          if (ProfileSyncLink.decode(_prefs.getString(key)) case final link?)
+            key.substring(prefix.length): link,
+    };
+  }
+
+  Future<void> setProfileSyncs(Map<String, ProfileSyncLink> links) async {
+    const prefix = AppConstants.keySyncProfileSyncs;
+    for (final key in _prefs.getKeys().toList()) {
+      if (key.startsWith(prefix) &&
+          !links.containsKey(key.substring(prefix.length))) {
+        await _prefs.remove(key);
+      }
+    }
+    for (final e in links.entries) {
+      final text = e.value.encode();
+      if (_prefs.getString('$prefix${e.key}') != text) {
+        await _prefs.setString('$prefix${e.key}', text);
+      }
+    }
+  }
+
+  SyncMothership? getSyncMothership() =>
+      SyncMothership.decode(_prefs.getString(AppConstants.keySyncMothership));
+
+  Future<void> setSyncMothership(SyncMothership? ship) => ship == null
+      ? _prefs.remove(AppConstants.keySyncMothership)
+      : _prefs.setString(AppConstants.keySyncMothership, ship.encode());
+
+  /// Sync stopped on this device: the entries belong to that sync.
+  Future<void> clearSyncDeviceChoices() async {
+    for (final key in _prefs.getKeys().toList()) {
+      if (key.startsWith(AppConstants.keySyncDevicePrefix) ||
+          key == AppConstants.keySyncMothership) {
+        await _prefs.remove(key);
+      }
+    }
+    await setSyncOwnSlot(null);
+  }
+
+  /// The profiles this device offers: every profile but the hidden ones, the
+  /// one in use always. Background alerts (Notify me, goals, game reminders)
+  /// run for these only.
+  List<ViewerProfile> getViewerProfilesHere() {
+    final hidden = getProfilesHiddenHere();
+    final all = getViewerProfiles();
+    final here = [
+      for (final p in all)
+        if (!hidden.contains(p.id) || p.id == _activeViewerId) p,
+    ];
+    return here.isEmpty ? all : here;
+  }
+
+  /// A join gave a hidden profile the synced id: the hidden list follows it
+  /// to the one new profile with its name (as [_followActiveViewer]).
+  Future<void> _followHiddenHere(List<ViewerProfile> before) async {
+    final hidden = getProfilesHiddenHere();
+    if (hidden.isEmpty) return;
+    final now = getViewerProfiles();
+    final nowIds = {for (final p in now) p.id};
+    final known = {for (final p in before) p.id};
+    var changed = false;
+    final next = <String>{};
+    for (final id in hidden) {
+      if (nowIds.contains(id)) {
+        next.add(id);
+        continue;
+      }
+      final old = before.where((p) => p.id == id).firstOrNull;
+      if (old == null) {
+        next.add(id);
+        continue;
+      }
+      final name = syncProfileNameKey(old.name);
+      final target = now
+          .where((p) =>
+              !known.contains(p.id) && syncProfileNameKey(p.name) == name)
+          .toList();
+      if (target.length == 1) {
+        next.add(target.single.id);
+        changed = true;
+      } else {
+        next.add(id);
+      }
+    }
+    if (changed) await setProfilesHiddenHere(next);
   }
 
   /// The current viewer is device-only, so a join that gave its profile the
@@ -3875,7 +4480,14 @@ class StorageService {
 
   /// Always at least one entry (Main) — an install that's never configured
   /// any other viewer simply hasn't written this key yet.
-  List<ViewerProfile> getViewerProfiles() {
+  /// The household's profiles, then the ones shared to this TV from
+  /// another home ([getGuestProfileIds]).
+  List<ViewerProfile> getViewerProfiles() => [
+        ..._householdProfiles(),
+        for (final g in _guests()) g.profile,
+      ];
+
+  List<ViewerProfile> _householdProfiles() {
     final raw = _prefs.getString(AppConstants.keyViewerProfiles);
     if (raw == null || raw.isEmpty) return [ViewerProfile.main()];
     try {
@@ -3889,11 +4501,267 @@ class StorageService {
     }
   }
 
-  Future<void> setViewerProfiles(List<ViewerProfile> profiles) =>
-      _prefs.setString(
-        AppConstants.keyViewerProfiles,
-        jsonEncode(profiles.map((p) => p.toJson()).toList()),
-      );
+  /// Shared profiles go to their own device-only list (a rename stays on
+  /// this TV; one left out is no longer here), the rest to the household's.
+  Future<void> setViewerProfiles(List<ViewerProfile> profiles) async {
+    final guests = _guests();
+    if (guests.isNotEmpty) {
+      final byId = {for (final p in profiles) p.id: p};
+      // A shared profile deleted here: its playlists and settings go first
+      // (once it's off the list they'd belong to nobody, and a sync in
+      // between would send them up into this household).
+      for (final g in guests) {
+        if (byId.containsKey(g.id)) continue;
+        await setProfilePlaylists(g.id, null);
+        await deleteViewerData(g.id);
+      }
+      await _setGuests([
+        for (final g in guests)
+          if (byId[g.id] case final p?) (id: g.id, profile: p, link: g.link),
+      ]);
+    }
+    final ids = {for (final g in guests) g.id};
+    await _prefs.setString(
+      AppConstants.keyViewerProfiles,
+      jsonEncode([
+        for (final p in profiles)
+          if (!ids.contains(p.id)) p.toJson(),
+      ]),
+    );
+  }
+
+  // --------------------------------------------- profiles from another home
+
+  List<({String id, ViewerProfile profile, ProfileSyncLink link})> _guests() {
+    final raw = _prefs.getString(AppConstants.keyGuestProfiles);
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final list = jsonDecode(raw);
+      if (list is! List) return const [];
+      return [
+        for (final e in list)
+          if (e is Map &&
+              e['profile'] is Map &&
+              ProfileSyncLink.fromJson(e['link']) != null)
+            () {
+              final p = ViewerProfile.fromJson(
+                  (e['profile'] as Map).cast<String, dynamic>());
+              return (
+                id: p.id,
+                profile: p,
+                link: ProfileSyncLink.fromJson(e['link'])!
+              );
+            }(),
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> _setGuests(
+          List<({String id, ViewerProfile profile, ProfileSyncLink link})>
+              guests) =>
+      guests.isEmpty
+          ? _prefs.remove(AppConstants.keyGuestProfiles)
+          : _prefs.setString(
+              AppConstants.keyGuestProfiles,
+              jsonEncode([
+                for (final g in guests)
+                  {'profile': g.profile.toJson(), 'link': g.link.toJson()},
+              ]));
+
+  /// The profiles shared to this TV from another home: viewer id -> its
+  /// sync (profile_sync.dart).
+  Map<String, ProfileSyncLink> getGuestProfileLinks() =>
+      {for (final g in _guests()) g.id: g.link};
+
+  Set<String> getGuestProfileIds() => {for (final g in _guests()) g.id};
+
+  bool isGuestProfile(String viewerId) =>
+      _guests().any((g) => g.id == viewerId);
+
+  /// Adds (or replaces) a profile shared from another home.
+  Future<void> addGuestProfile(ViewerProfile profile, ProfileSyncLink link) =>
+      _setGuests([
+        for (final g in _guests())
+          if (g.id != profile.id) g,
+        (id: profile.id, profile: profile, link: link),
+      ]);
+
+  /// The shared profile's details as its own sync sends them (name, colour,
+  /// kids or not, locked or not): the TV it is shared to shows them.
+  Future<void> setGuestProfileRecord(
+      String viewerId, Map<String, Object?> record) async {
+    final guests = _guests();
+    final g = guests.where((g) => g.id == viewerId).firstOrNull;
+    if (g == null) return;
+    final next = ViewerProfile.fromJson({
+      ...g.profile.toJson(),
+      if (record['name'] is String && (record['name'] as String).isNotEmpty)
+        'name': record['name'],
+      if (record['colorIndex'] is int) 'colorIndex': record['colorIndex'],
+      if (record['isRestricted'] is bool)
+        'isRestricted': record['isRestricted'],
+      if (record['isLocked'] is bool) 'isLocked': record['isLocked'],
+    });
+    if (jsonEncode(next.toJson()) == jsonEncode(g.profile.toJson())) return;
+    await _setGuests([
+      for (final o in guests)
+        o.id == viewerId ? (id: o.id, profile: next, link: o.link) : o,
+    ]);
+  }
+
+  /// A shared profile leaves this TV: its entry, its settings and its
+  /// playlists.
+  Future<void> removeGuestProfile(String viewerId) async {
+    final guests = _guests();
+    if (!guests.any((g) => g.id == viewerId)) return;
+    // Its data first: see [setViewerProfiles].
+    await setProfilePlaylists(viewerId, null);
+    await deleteViewerData(viewerId);
+    await _setGuests([
+      for (final g in guests)
+        if (g.id != viewerId) g,
+    ]);
+  }
+
+  /// The ids of this device's playlists that belong to no profile shared
+  /// here (a shared-in profile's settings for them stay on this TV).
+  Set<String> householdPlaylistIds() {
+    final guests = getGuestProfileIds();
+    return {
+      for (final p in getPlaylists())
+        if (p.owner == null || !guests.contains(p.owner)) p.id,
+    };
+  }
+
+  /// A shared-in profile's setting ([getGuestProfileIds]): never in a
+  /// Transfer or a backup, and a restore keeps it.
+  bool _isGuestKey(String key) {
+    final at = key.lastIndexOf(AppConstants.viewerKeySuffix);
+    if (at < 0) return false;
+    final id = key.substring(at + AppConstants.viewerKeySuffix.length);
+    return id.isNotEmpty && getGuestProfileIds().contains(id);
+  }
+
+  /// [out]'s playlist list without the shared-in profiles' playlists.
+  void _dropGuestPlaylists(Map<String, Object> out) {
+    final guests = getGuestProfileIds();
+    final tagged = out[AppConstants.keyPlaylists];
+    if (guests.isEmpty || tagged is! Map || tagged['v'] is! String) return;
+    try {
+      final list = jsonDecode(tagged['v'] as String);
+      if (list is! List || !list.any((e) => _ownedBy(e, guests))) return;
+      out[AppConstants.keyPlaylists] = {
+        't': 's',
+        'v': jsonEncode([
+          for (final e in list)
+            if (!_ownedBy(e, guests)) e,
+        ]),
+      };
+    } on FormatException {
+      return;
+    }
+  }
+
+  /// The shared-in profiles' playlists, put back after a restore replaced
+  /// the playlist list (left out, their own sync would read them as removed
+  /// and delete them in their home).
+  Future<void> _keepGuestPlaylists(Future<void> Function() restore) async {
+    final guests = getGuestProfileIds();
+    if (guests.isEmpty) return restore();
+    final kept = <Object?>[];
+    try {
+      final list =
+          jsonDecode(_prefs.getString(AppConstants.keyPlaylists) ?? '[]');
+      if (list is List) {
+        kept.addAll(list.where((e) => _ownedBy(e, guests)));
+      }
+    } on FormatException {
+      // Unreadable: nothing to keep.
+    }
+    await restore();
+    if (kept.isEmpty) return;
+    List<Object?> now = const [];
+    try {
+      final list =
+          jsonDecode(_prefs.getString(AppConstants.keyPlaylists) ?? '[]');
+      if (list is List) now = list;
+    } on FormatException {
+      now = const [];
+    }
+    final ids = {
+      for (final e in kept)
+        if (e is Map) e['id'],
+    };
+    await _prefs.setString(
+        AppConstants.keyPlaylists,
+        jsonEncode([
+          for (final e in now)
+            if (!(e is Map && ids.contains(e['id']))) e,
+          ...kept,
+        ]));
+  }
+
+  /// The profiles whose settings and playlists stay out of this device's
+  /// household sync: the ones with their own sync, and the ones shared here
+  /// from another home.
+  Set<String> profilesOutOfHousehold() =>
+      {...getProfileSyncs().keys, ...getGuestProfileIds()};
+
+  /// [viewerId]'s own PIN (a Kids profile's, AppConstants.keyProfilePin);
+  /// null = none (the household's PIN applies).
+  Map<String, dynamic>? getProfilePin(String viewerId) {
+    final raw =
+        _prefs.getString(localProfileKey(AppConstants.keyProfilePin, viewerId));
+    if (raw == null) return null;
+    try {
+      return jsonDecode(raw) as Map<String, dynamic>;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> setProfilePin(String viewerId, Map<String, dynamic>? record) {
+    final key = localProfileKey(AppConstants.keyProfilePin, viewerId);
+    return record == null
+        ? _prefs.remove(key)
+        : _prefs.setString(key, jsonEncode(record));
+  }
+
+  /// [viewerId]'s guardians (AppConstants.keyProfileGuardians): each a
+  /// profile's own sync id with the name it had.
+  List<({String id, String name})> getProfileGuardians(String viewerId) {
+    final raw = _prefs
+        .getString(localProfileKey(AppConstants.keyProfileGuardians, viewerId));
+    if (raw == null) return const [];
+    try {
+      final list = jsonDecode(raw);
+      if (list is! List) return const [];
+      return [
+        for (final e in list)
+          if (e is Map && e['id'] is String)
+            (
+              id: e['id'] as String,
+              name: e['name'] is String ? e['name'] as String : ''
+            ),
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> setProfileGuardians(
+      String viewerId, List<({String id, String name})> guardians) {
+    final key = localProfileKey(AppConstants.keyProfileGuardians, viewerId);
+    return guardians.isEmpty
+        ? _prefs.remove(key)
+        : _prefs.setString(
+            key,
+            jsonEncode([
+              for (final g in guardians) {'id': g.id, 'name': g.name},
+            ]));
+  }
 
   /// `{v, salt, hash}` — see `ParentalPin` for how this is produced/checked.
   /// Null means no PIN has ever been set (no restricted profile exists yet).
@@ -3987,4 +4855,9 @@ class StorageService {
       await _prefs.remove(key);
     }
   }
+}
+
+extension _Let<T> on T {
+  /// Runs [f] on this (a cascade: `map..let(f)`).
+  void let(void Function(T) f) => f(this);
 }

@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>VesperTV</title>
+<style>
+  :root { --bg:#08080a; --card:#141418; --line:#2a2a31; --text:#f1efe9; --dim:#9a978f;
+          --gold:#d8b25a; --blue:#5aa9e6; --red:#e0605a; --green:#5fc48a; --amber:#e8a33d; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  header { padding:14px 16px 6px; }
+  h1 { margin:0; font-size:18px; color:var(--gold); }
+  .sub { color:var(--dim); font-size:13px; margin-top:2px; }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; padding:6px 16px; align-items:center; }
+  button, select { background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:16px;
+           padding:6px 12px; font-size:14px; }
+  button.on { border-color:var(--gold); color:var(--gold); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; padding:6px 16px; }
+  .tile { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 12px; }
+  .tile .k { color:var(--dim); font-size:12px; }
+  .tile .v { font-size:20px; font-weight:600; margin-top:2px; }
+  .warn { color:var(--amber); } .bad { color:var(--red); } .good { color:var(--green); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; margin:8px 16px; padding:10px 12px; }
+  .card h2 { margin:0 0 6px; font-size:14px; color:var(--dim); font-weight:600; }
+  canvas { width:100%; height:160px; display:block; }
+  .legend { display:flex; gap:14px; font-size:12px; color:var(--dim); margin-top:4px; flex-wrap:wrap; }
+  .dot { display:inline-block; width:10px; height:3px; vertical-align:middle; margin-right:4px; }
+  ul { list-style:none; margin:0; padding:0; }
+  li { padding:6px 0; border-top:1px solid var(--line); font-size:14px; }
+  li:first-child { border-top:0; }
+  li .t { color:var(--dim); font-variant-numeric:tabular-nums; margin-right:8px; }
+  .msg { padding:24px 16px; color:var(--dim); }
+  dl { display:grid; grid-template-columns:auto 1fr; gap:2px 12px; margin:0; font-size:14px; }
+  dt { color:var(--dim); }
+  dd { margin:0; }
+  .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:4px; }
+  .stats .k { color:var(--dim); font-size:11px; }
+  .stats .v { font-size:16px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .small { color:var(--dim); font-size:12px; margin:2px 0 6px; }
+  .tabs { display:flex; gap:8px; padding:4px 16px 0; }
+  .src { border-top:1px solid var(--line); padding:8px 0; }
+  .src:first-of-type { border-top:0; }
+  .src .name { font-weight:600; }
+  .src .tag { color:var(--bg); background:var(--gold); border-radius:8px; padding:0 6px; font-size:11px; margin-left:6px; }
+  .src .meter { height:6px; background:var(--line); border-radius:3px; margin:6px 0; }
+  .src .meter i { display:block; height:6px; background:var(--gold); border-radius:3px; }
+  .src dl { font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title"></h1>
+  <div class="sub" id="sub"></div>
+</header>
+<div class="bar">
+  <select id="player" hidden></select>
+  <span id="ranges"></span>
+</div>
+<div class="tabs" id="tabs"></div>
+<div id="msg" class="msg"></div>
+<div id="cmp" hidden></div>
+<div id="main" hidden>
+  <div class="grid">
+    <div class="tile"><div class="k" id="kDl"></div><div class="v" id="vDl">–</div></div>
+    <div class="tile"><div class="k" id="kNd"></div><div class="v" id="vNd">–</div></div>
+    <div class="tile"><div class="k" id="kRatio"></div><div class="v" id="vRatio">–</div></div>
+    <div class="tile"><div class="k" id="kBf"></div><div class="v" id="vBf">–</div></div>
+    <div class="tile"><div class="k" id="kWait"></div><div class="v" id="vWait">–</div></div>
+    <div class="tile"><div class="k" id="kRb"></div><div class="v" id="vRb">–</div></div>
+    <div class="tile"><div class="k" id="kRc"></div><div class="v" id="vRc">–</div></div>
+    <div class="tile"><div class="k" id="kDr"></div><div class="v" id="vDr">–</div></div>
+    <div class="tile" id="connTile" hidden><div class="k" id="kCn"></div><div class="v" id="vCn">–</div></div>
+  </div>
+  <div class="card"><h2 id="hSpeed"></h2><canvas id="cSpeed"></canvas>
+    <div class="legend"><span><i class="dot" style="background:var(--blue)"></i><span id="lDl"></span></span>
+      <span><i class="dot" style="background:var(--gold)"></i><span id="lNd"></span></span></div></div>
+  <div class="card"><h2 id="hBr"></h2>
+    <div class="stats">
+      <div><div class="k" id="kBrNow"></div><div class="v" id="vBrNow">–</div></div>
+      <div><div class="k" id="kBrAvg"></div><div class="v" id="vBrAvg">–</div></div>
+      <div><div class="k" id="kBrMin"></div><div class="v" id="vBrMin">–</div></div>
+      <div><div class="k" id="kBrMax"></div><div class="v" id="vBrMax">–</div></div>
+    </div>
+    <div class="small" id="brSrc"></div>
+    <dl id="brBpp" hidden><dt id="kBpp"></dt><dd id="vBpp"></dd></dl>
+    <div class="small" id="bppHint"></div>
+    <canvas id="cBr"></canvas>
+    <div class="legend"><span><i class="dot" style="background:var(--gold)"></i><span id="lBr"></span></span>
+      <span id="lDcWrap" hidden><i class="dot" style="background:var(--dim)"></i><span id="lDc"></span></span></div></div>
+  <div class="card"><h2 id="hBuf"></h2><canvas id="cBuf"></canvas></div>
+  <div class="card"><h2 id="hPic"></h2><dl id="pic"></dl></div>
+  <div class="card"><h2 id="hEv"></h2><ul id="ev"></ul></div>
+</div>
+<script>
+'use strict';
+const W = /*DASH_WORDS*/{};
+const LANG = /*DASH_LANG*/'en';
+const token = decodeURIComponent(location.hash.slice(1));
+const $ = (id) => document.getElementById(id);
+const w = (k) => W[k] || k;
+let tab = 'live', compare = [];
+let player = 'main', range = 15, samples = [], events = [], since = 0, info = null, failures = 0, stopped = false;
+
+$('title').textContent = w('title');
+for (const [id, k] of [['kDl','download'],['kNd','needs'],['kRatio','delivery'],['kBf','buffer'],['kWait','wait'],
+    ['kRb','rebuffers'],['kRc','reconnects'],['kDr','dropped'],['kCn','connections'],['hSpeed','download'],
+    ['hBuf','buffer'],['hPic','picture'],['hEv','events'],['lDl','download'],['lNd','needs'],
+    ['hBr','bitrate'],['kBrNow','now'],['kBrAvg','average'],['kBrMin','lowest'],['kBrMax','highest'],['lBr','bitrate'],
+    ['lDc','declared'],['kBpp','bpp'],['bppHint','bppHint']]) $(id).textContent = w(k);
+$('msg').textContent = w('waiting');
+for (const m of [5, 15, 60]) {
+  const b = document.createElement('button');
+  b.textContent = w('minutes').replace('{n}', m);
+  b.onclick = () => { range = m; draw(); paintRanges(); };
+  b.dataset.m = m;
+  $('ranges').appendChild(b);
+}
+for (const t of ['live', 'compare']) {
+  const b = document.createElement('button');
+  b.textContent = w('tab.' + t); b.dataset.t = t;
+  b.onclick = () => { tab = t; paintTabs(); draw(); };
+  $('tabs').appendChild(b);
+}
+function paintTabs() {
+  for (const b of $('tabs').children) b.classList.toggle('on', b.dataset.t === tab);
+  $('ranges').hidden = tab !== 'live';
+}
+paintTabs();
+function paintRanges() { for (const b of $('ranges').children) b.classList.toggle('on', +b.dataset.m === range); }
+paintRanges();
+$('player').onchange = (e) => { player = e.target.value; samples = []; events = []; since = 0; poll(); };
+
+const mbps = (bps) => bps == null ? '–' : (bps / 1e6).toFixed(bps >= 1e8 ? 0 : 1) + ' Mbps';
+const secs = (ms) => ms == null ? '–' : (ms / 1000).toFixed(1) + ' s';
+const clock = (t) => new Date(t).toLocaleTimeString(LANG, {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+const markColor = {rebuffer:'#e0605a', reconnect:'#e8a33d', freeze:'#e0605a', restart:'#e0605a',
+  splice:'#b48be0', jump:'#b48be0', source:'#5fc48a', channel:'#d8b25a', picture:'#5aa9e6'};
+
+async function poll() {
+  if (stopped) return;
+  try {
+    const r = await fetch('/api/state?player=' + encodeURIComponent(player) + '&since=' + since,
+      {headers: {'x-dash-token': token}, cache: 'no-store'});
+    if (r.status === 401 || r.status === 404) { stop(w('gone')); return; }
+    if (!r.ok) throw new Error(r.status);
+    failures = 0;
+    const s = await r.json();
+    take(s);
+  } catch (e) {
+    if (++failures >= 10) { stop(w('gone')); return; }
+  }
+  setTimeout(poll, 1000);
+}
+function stop(text) { stopped = true; $('main').hidden = true; $('cmp').hidden = true; $('msg').hidden = false; $('msg').textContent = text; }
+
+function take(s) {
+  const sel = $('player');
+  const keys = s.players.map((p) => p.key).join('|');
+  if (sel.dataset.keys !== keys) {
+    sel.dataset.keys = keys;
+    sel.innerHTML = '';
+    for (const p of s.players) {
+      const o = document.createElement('option');
+      o.value = p.key; o.textContent = (p.key === 'main' ? w('main') : w('player')) + ': ' + p.label;
+      sel.appendChild(o);
+    }
+    sel.hidden = s.players.length < 2;
+    if (!s.players.some((p) => p.key === player) && s.players.length) {
+      player = s.players[0].key; samples = []; events = []; since = 0;
+    }
+    sel.value = player;
+  }
+  if (!s.player) { $('main').hidden = true; $('cmp').hidden = true; $('msg').hidden = false; $('msg').textContent = w('nothing'); return; }
+  info = s.player;
+  compare = s.compare || [];
+  for (const x of s.samples) samples.push(x);
+  for (const x of s.events) events.push(x);
+  if (s.samples.length) since = s.samples[s.samples.length - 1].t;
+  const keepFrom = s.now - 3600 * 1000;
+  samples = samples.filter((x) => x.t >= keepFrom);
+  events = events.filter((x) => x.t >= keepFrom);
+  $('msg').hidden = true;
+  draw();
+}
+
+function window30() { const t = samples.length ? samples[samples.length - 1].t - 30000 : 0; return samples.filter((x) => x.t >= t); }
+function delivery30() {
+  const win = window30();
+  const av = last('av');
+  const nds = win.map((x) => x.nd).filter((v) => v != null && v > 0);
+  if (av == null || !nds.length) return null;
+  return av / (nds.reduce((a, b) => a + b, 0) / nds.length);
+}
+// Falling = more than 1 s less buffered than 30 s ago.
+function bufferFalling() {
+  const bfs = window30().map((x) => x.bf).filter((v) => v != null);
+  return bfs.length >= 2 && bfs[bfs.length - 1] < bfs[0] - 1000;
+}
+function waitClass(wait, bf) {
+  if (wait >= 10000 || (wait >= 1000 && bf != null && wait >= bf - 2000)) return 'bad';
+  return wait >= 5000 ? 'warn' : '';
+}
+function last(k) { for (let i = samples.length - 1; i >= 0; i--) if (samples[i][k] != null) return samples[i][k]; return null; }
+
+function draw() {
+  if (!info) return;
+  $('main').hidden = tab !== 'live';
+  $('cmp').hidden = tab !== 'compare';
+  if (tab === 'compare') { $('sub').textContent = info.channel + (info.playlist ? ' · ' + info.playlist : ''); drawCompare(); return; }
+  $('sub').textContent = info.channel + (info.playlist ? ' · ' + info.playlist : '');
+  const dl = last('dl'), nd = last('nd');
+  $('vDl').textContent = mbps(dl); $('vNd').textContent = mbps(nd);
+  // Delivery: the last 30 s downloaded over the bitrate of the same 30 s
+  // (live TS comes in bursts). Red only while the buffer also falls.
+  const ratio = delivery30();
+  const rv = $('vRatio');
+  rv.textContent = ratio == null ? '–' : (ratio * 100).toFixed(0) + ' %';
+  rv.className = 'v ' + (ratio == null ? '' : ratio >= 1 ? 'good' : ratio < 0.9 && bufferFalling() ? 'bad' : '');
+  const bf = last('bf');
+  $('vBf').textContent = secs(bf);
+  // The longest wait matters next to what was buffered.
+  const wait = info.waitMs || 0;
+  $('vWait').textContent = secs(wait);
+  $('vWait').className = 'v ' + waitClass(wait, bf);
+  const rb = last('rb'), rbm = last('rbm');
+  $('vRb').textContent = rb == null ? '–' : rb + (rbm ? ' · ' + secs(rbm) : '');
+  $('vRc').textContent = last('rc') ?? '–';
+  $('vDr').textContent = last('dr') ?? '–';
+  const cn = info.connections;
+  $('connTile').hidden = !cn;
+  if (cn) $('vCn').textContent = cn.active + (cn.max ? ' / ' + cn.max : '');
+  const from = Date.now() - range * 60000;
+  const shown = samples.filter((x) => x.t >= from);
+  const marks = events.filter((x) => x.t >= from);
+  chart($('cSpeed'), shown, marks, [['dl', '#5aa9e6'], ['nd', '#d8b25a']], (v) => (v / 1e6).toFixed(0), from);
+  drawBitrate(shown, marks, from);
+  chart($('cBuf'), shown, marks, [['bf', '#5fc48a']], (v) => (v / 1000).toFixed(0) + 's', from);
+  const pic = $('pic'); pic.innerHTML = '';
+  const p = info.picture || {};
+  const rows = [[w('picture'), [p.size, p.fps && p.fps + ' fps', p.codec].filter(Boolean).join(' · ')],
+    ['HDR', p.hdr], [w('dropped'), p.dropped != null ? p.dropped + (p.rendered ? ' / ' + p.rendered : '') : null],
+    [w('audio'), info.audio && info.audio.text]];
+  for (const [k, v] of rows) {
+    if (!v) continue;
+    const dt = document.createElement('dt'); dt.textContent = k;
+    const dd = document.createElement('dd'); dd.textContent = v;
+    pic.append(dt, dd);
+  }
+  const ul = $('ev'); ul.innerHTML = '';
+  const list = events.slice(-60).reverse();
+  if (!list.length) { const li = document.createElement('li'); li.textContent = w('none'); ul.appendChild(li); }
+  for (const e of list) {
+    const li = document.createElement('li');
+    const t = document.createElement('span'); t.className = 't'; t.textContent = clock(e.t);
+    const k = document.createElement('b'); k.style.color = markColor[e.k] || '#ccc'; k.textContent = w('k.' + e.k);
+    li.append(t, k, document.createTextNode(e.x ? ' · ' + e.x : ''));
+    ul.appendChild(li);
+  }
+}
+
+const bpText = (bp) => bp.toFixed(bp >= 0.1 ? 2 : 3);
+const dur = (ms) => { const m = Math.floor(ms / 60000), s = Math.floor(ms / 1000) % 60; return m ? m + ' min ' + s + ' s' : s + ' s'; };
+
+// Compare: each source played on a channel, highest average bitrate first,
+// a bar against the highest one. No verdicts.
+function drawCompare() {
+  const box = $('cmp'); box.innerHTML = '';
+  const any = compare.some((c) => c.sources.length > 1);
+  if (!any) { const d = document.createElement('div'); d.className = 'msg'; d.textContent = w('compareEmpty'); box.appendChild(d); }
+  else { const d = document.createElement('div'); d.className = 'small'; d.style.padding = '0 16px'; d.textContent = w('bppHint'); box.appendChild(d); }
+  for (const c of compare) {
+    const card = document.createElement('div'); card.className = 'card';
+    const h = document.createElement('h2'); h.textContent = c.channel; card.appendChild(h);
+    const top = Math.max(1, ...c.sources.map((x) => x.brAvg || 0));
+    for (const x of c.sources) {
+      const row = document.createElement('div'); row.className = 'src';
+      const name = document.createElement('div'); name.className = 'name';
+      name.textContent = x.label + (x.playlist ? ' · ' + x.playlist : '');
+      if (x.playing) { const t = document.createElement('span'); t.className = 'tag'; t.textContent = w('playing'); name.appendChild(t); }
+      row.appendChild(name);
+      // What tells copies of one name apart: group, the Stream sources row, else its place.
+      const apart = document.createElement('div'); apart.className = 'small';
+      apart.textContent = [x.group, x.picked || w('copy').replace('{n}', x.copy)].filter(Boolean).join(' · ');
+      row.appendChild(apart);
+      const sm = document.createElement('div'); sm.className = 'small';
+      sm.textContent = clock(x.first).slice(0, 5) + '–' + clock(x.last).slice(0, 5) + ' · ' + w('playedFor').replace('{time}', dur(x.playedMs));
+      row.appendChild(sm);
+      const meter = document.createElement('div'); meter.className = 'meter';
+      const bar = document.createElement('i'); bar.style.width = ((x.brAvg || 0) / top * 100).toFixed(0) + '%';
+      meter.appendChild(bar); row.appendChild(meter);
+      const p = x.picture || {};
+      const dl = document.createElement('dl');
+      const rows = [
+        [w('bitrate'), x.brAvg == null ? null : w('average') + ' ' + mbps(x.brAvg) + ' · ' + w('lowest') + ' ' + mbps(x.brMin) + ' · ' + w('highest') + ' ' + mbps(x.brMax)],
+        [w('bpp'), x.bp == null ? null : bpText(x.bp)],
+        [w('picture'), [p.size, p.fps && p.fps + ' fps', p.codec, p.hdr].filter(Boolean).join(' · ')],
+        [w('audio'), x.audio],
+        [w('delivery'), x.delivery == null ? null : (x.delivery * 100).toFixed(0) + ' %'],
+        [w('rebuffers'), x.rebuffers + (x.rebufferMs ? ' · ' + secs(x.rebufferMs) : '')],
+        [w('reconnects'), String(x.reconnects)],
+        [w('waitAny'), secs(x.waitMs)],
+        [w('dropped'), String(x.dropped)],
+      ];
+      for (const [k, v] of rows) {
+        if (!v) continue;
+        const dt = document.createElement('dt'); dt.textContent = k;
+        const dd = document.createElement('dd'); dd.textContent = v;
+        dl.append(dt, dd);
+      }
+      row.appendChild(dl);
+      card.appendChild(row);
+    }
+    box.appendChild(card);
+  }
+}
+
+// The stream's bitrate: numbers for the channel playing now only (a channel
+// change starts them again), a light line where the channel changed.
+function drawBitrate(shown, marks, from) {
+  let segStart = 0;
+  for (const e of events) if (e.k === 'channel' && e.t > segStart) segStart = e.t;
+  const seg = shown.filter((x) => x.t >= segStart && x.nd != null);
+  const vals = seg.map((x) => x.nd);
+  const nowRow = seg.length ? seg[seg.length - 1] : null;
+  $('vBrNow').textContent = mbps(nowRow && nowRow.nd);
+  $('vBrAvg').textContent = vals.length ? mbps(vals.reduce((a, b) => a + b, 0) / vals.length) : '–';
+  $('vBrMin').textContent = vals.length ? mbps(Math.min(...vals)) : '–';
+  $('vBrMax').textContent = vals.length ? mbps(Math.max(...vals)) : '–';
+  const parts = [];
+  if (nowRow && nowRow.ns) parts.push(w('src.' + nowRow.ns).replace(/^\(|\)$/g, ''));
+  const dc = last('dc');
+  if (dc != null && !(nowRow && nowRow.ns === 'd')) parts.push(w('declared') + ': ' + mbps(dc));
+  $('brSrc').textContent = parts.join(' · ');
+  const bp = nowRow && nowRow.bp;
+  $('brBpp').hidden = bp == null;
+  if (bp != null) $('vBpp').textContent = bpText(bp);
+  $('lDcWrap').hidden = !shown.some((x) => x.dc != null);
+  chart($('cBr'), shown, marks.filter((m) => m.k === 'channel'),
+    [['nd', '#d8b25a'], ['dc', '#9a978f', true]], (v) => (v / 1e6).toFixed(0), from, true);
+}
+
+function chart(c, rows, marks, series, label, from, lightMarks) {
+  const dpr = window.devicePixelRatio || 1;
+  const cw = c.clientWidth, ch = c.clientHeight;
+  c.width = cw * dpr; c.height = ch * dpr;
+  const g = c.getContext('2d'); g.scale(dpr, dpr);
+  g.clearRect(0, 0, cw, ch);
+  const left = 34, right = cw - 6, top = 6, bottom = ch - 18;
+  const to = Date.now();
+  const x = (t) => left + (right - left) * (t - from) / Math.max(1, to - from);
+  let maxV = 0;
+  for (const r of rows) for (const [k] of series) if (r[k] != null && r[k] > maxV) maxV = r[k];
+  maxV = maxV > 0 ? maxV * 1.1 : 1;
+  const y = (v) => bottom - (bottom - top) * v / maxV;
+  g.strokeStyle = '#2a2a31'; g.fillStyle = '#9a978f'; g.font = '11px system-ui'; g.lineWidth = 1;
+  for (let i = 0; i <= 3; i++) {
+    const v = maxV * i / 3, yy = y(v);
+    g.beginPath(); g.moveTo(left, yy); g.lineTo(right, yy); g.stroke();
+    g.fillText(label(v), 2, yy + 4);
+  }
+  g.fillText(clock(from).slice(0, 5), left, ch - 4);
+  const tx = clock(to).slice(0, 5); g.fillText(tx, right - g.measureText(tx).width, ch - 4);
+  for (const m of marks) {
+    g.strokeStyle = lightMarks ? '#ffffff' : (markColor[m.k] || '#888'); g.globalAlpha = lightMarks ? 0.25 : 0.7;
+    g.beginPath(); g.moveTo(x(m.t), top); g.lineTo(x(m.t), bottom); g.stroke();
+  }
+  g.globalAlpha = 1;
+  for (const [k, color, dashed] of series) {
+    g.strokeStyle = color; g.lineWidth = dashed ? 1.5 : 2; g.setLineDash(dashed ? [5, 4] : []); g.beginPath();
+    let pen = false, prevT = 0;
+    for (const r of rows) {
+      const v = r[k];
+      if (v == null || r.t - prevT > 5000) pen = false;
+      prevT = r.t;
+      if (v == null) continue;
+      if (!pen) { g.moveTo(x(r.t), y(v)); pen = true; } else g.lineTo(x(r.t), y(v));
+    }
+    g.stroke();
+  }
+  g.setLineDash([]);
+}
+
+window.addEventListener('resize', draw);
+if (!token) stop(w('gone')); else poll();
+</script>
+</body>
+</html>

@@ -643,3 +643,27 @@ Multiview / Cancel) are explicit (`_onHeaderChipKey`, only with 2+ chips); Left 
 Not while picking Multiview screens. Cards layout only (Guide has its own league lines). Saved per viewer
 (`vesper_sports_by_league`, kinds live / pre / day / post: the next days share `day`). The Sports Mode feed is unchanged
 (`_feedSections` by kind). Tests: test/sports_by_league_test.dart (5).
+
+## A followed team on its own row (Claude, 2026-12-16, branch `claude/team-rows`)
+dvilla116 (Discord): a club plays its league, cups and the Champions League; he wants only that club's games, not
+every game of those competitions. Hold OK on a followed team (My Teams, Standings) > **Show on its own row**
+(`SportsFollows.hasRow` / `setRow`, per viewer key `vesper_sports_team_rows`, in `ProfileCopy.sports`, synced with My
+Teams; off by default; unfollowing removes it). Sports Trak's Today page (Cards, Guide, Sports Mode; not on another day,
+not while another league is picked) gets one row per such team after My Teams' row and before Live now: logo + name,
+`sportsTeamRowGames` = live, then games of the next 7 days, then one that started in the last 8 h and ended, from
+`SportsService.teamSeason(forRow: true)` (soccer: `soccer/all` + `fixture=true`, so cups come along with their own
+league from `_eventLeague`; other sports their league schedule; TheSportsDB / CFL their own team schedule). That cache
+is 3 h, 50 s while a game is on or due within 5 min (`teamScheduleActive`); the 30 s poll asks it, nothing else.
+A game in a team row leaves the other rows (`_teamRowIds`, `sportsTeamRowId` = event id + start minute, one card and
+focus node per game); the day rows' copy of it is used when there is one (fresher scores). Games no day row has
+(`_teamOnlyKeys`: another competition, a later day) are matched apart: today's at once, the other days one at a time
+1.5 s apart, and a day at once when the remote reaches one of its cards (`_matchTeamDay`, via `_focusGame`); kept 5 min
+in `_teamMatches` and merged into each `_rematch`. A card still waiting says Looking…. Sports Mode's feed shows a team
+row's live game. No AI tool (none handles My Teams yet). test/sports_team_rows_test.dart.
+Owner's box photo (1336, Canadiens row): (1) cards said only a time over three days: a team row card says its day
+(`sportsCardDay`: nothing today, Tomorrow, else `DateFormat.MMMEd` in the app's language; the plain card "Sat, Dec 19 ·
+19:00", a colour card under the time, uppercase like FINAL; same height). (2) The third card was plain: a game only the
+team schedule has names the opponent without colours (`TeamCardColors.of` needs both); `SportsService.teamLooks` (ESPN
+`/{league}/teams`, one request per competition, kept a day, an hour after a failure) fills missing colours / code / logo
+(`sportsGameWithLooks`); games the day rows have keep their scoreboard copy. (3) The card's top-left says the game's own
+competition by name with its logo (`_GameCard.teamRow`; `_eventLeague` = the event's own competition for soccer).

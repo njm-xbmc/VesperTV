@@ -199,6 +199,7 @@ class MusicServerService : Service() {
             )
         }
         val open = packageManager.getLaunchIntentForPackage(packageName)?.let {
+            it.putExtra(AppFront.EXTRA, "music_server_notification")
             PendingIntent.getActivity(
                 this, 0, it,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE

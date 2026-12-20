@@ -120,10 +120,15 @@ final class StreamDrm {
   DrmSessionManagerProvider sessionManagers(@NonNull DataSource.Factory http) {
     final byte[] license = clearKeyLicense;
     if (license != null) {
+      // Whatever schemes the manifest names (ClearKeyAnyScheme).
+      final java.util.UUID[] keyIds = ClearKeyAnyScheme.keyIdsOf(license);
       return item ->
-          new DefaultDrmSessionManager.Builder()
-              .setUuidAndExoMediaDrmProvider(C.CLEARKEY_UUID, FrameworkMediaDrm.DEFAULT_PROVIDER)
-              .build(new LocalMediaDrmCallback(license));
+          new ClearKeyAnyScheme(
+              new DefaultDrmSessionManager.Builder()
+                  .setUuidAndExoMediaDrmProvider(
+                      C.CLEARKEY_UUID, FrameworkMediaDrm.DEFAULT_PROVIDER)
+                  .build(new LocalMediaDrmCallback(license)),
+              keyIds);
     }
     DefaultDrmSessionManagerProvider provider = new DefaultDrmSessionManagerProvider();
     provider.setDrmHttpDataSourceFactory(http);

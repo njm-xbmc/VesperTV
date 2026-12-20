@@ -1,6 +1,7 @@
 import '../models/archive_library.dart';
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
@@ -29,6 +30,7 @@ import '../services/search_title_groups.dart';
 import '../services/user_activity.dart';
 import '../utils/catalog_year_filter.dart';
 import '../widgets/glass_filter_chip.dart';
+import '../widgets/desktop_row_scroller.dart';
 import '../widgets/glass_menu.dart';
 import '../widgets/hold_to_activate.dart';
 import '../widgets/tv_dialog_option.dart';
@@ -38,6 +40,7 @@ import '../utils/tv_theme.dart';
 import '../utils/title_search.dart';
 import '../utils/typing_pause.dart';
 import '../widgets/title_hold_menu.dart';
+import '../widgets/vod_group_pick.dart';
 import '../utils/poster_look.dart';
 import '../widgets/poster_card.dart';
 import '../widgets/search_list_tiles.dart';
@@ -54,6 +57,7 @@ import '../l10n/l10n.dart';
 import '../services/vesper_ai/vesper_ai.dart';
 import '../utils/desktop_platform.dart';
 import '../utils/hub_title_order.dart';
+import '../services/channel_name_events.dart';
 
 /// Full-screen search — a search bar plus every matching result grouped
 /// into its own horizontally-scrolling poster row (Live TV, Movies, TV
@@ -166,21 +170,29 @@ class _SearchScreenState extends State<SearchScreen> {
   double get _cardWidth => PosterCard.width * _scale;
   double get _posterHeight => PosterCard.posterHeight * _scale;
 
-  /// The grids' cards: 16:9 with Settings > Wide cards (not on a portrait
-  /// phone), as on the TV home rows and Expand catalog. Set each build.
+  /// The grids' cards: 16:9 with Settings > Wide cards, as on the TV home
+  /// rows and Expand catalog. Set each build.
   bool _wideGrid = false;
+
+  /// A portrait phone's wide grid (since 2026-12-18; it kept posters): at
+  /// least two cards a line, drawn at [_gridFit] of their size (one whole
+  /// 16:9 card filled its 390 px). 1 / 1 everywhere else. Set each build.
+  double _gridFit = 1;
+  int _gridMinColumns = 1;
   double _pageWidth = 0;
   double get _gridCardWidth =>
-      _wideGrid ? PosterCard.wideStyleWidth * _scale : _cardWidth;
-  double get _gridPosterHeight =>
-      _wideGrid ? PosterCard.wideStylePosterHeight * _scale : _posterHeight;
+      _wideGrid ? PosterCard.wideStyleWidth * _scale * _gridFit : _cardWidth;
+  double get _gridPosterHeight => _wideGrid
+      ? PosterCard.wideStylePosterHeight * _scale * _gridFit
+      : _posterHeight;
 
   /// Cards a grid line holds (a card is its width + its padding, the
   /// poster look's gap; the lines have 10 on each side).
-  int get _gridColumns => ((_pageWidth - 20) / (_gridCardWidth + PosterCard.gap))
-      .floor()
-      .clamp(1, 1000)
-      .toInt();
+  int get _gridColumns =>
+      ((_pageWidth - 20) / (_gridCardWidth + PosterCard.gap))
+          .floor()
+          .clamp(_gridMinColumns, 1000)
+          .toInt();
 
   final _controller = TextEditingController();
   final _searchFieldFocus = FocusNode();
@@ -617,16 +629,22 @@ class _SearchScreenState extends State<SearchScreen> {
   /// visible list keeps the same channels. The name is kept beside it (an
   /// editor rename shows a new one). Gone with the page: 350k channels'
   /// names would be ~35 MB kept for nothing.
-  final _foldedNames = Expando<(String, FoldedTitle)>('search names');
+  final _foldedNames =
+      Expando<(String, FoldedTitle, bool)>('search names');
 
-  FoldedTitle _foldedName(Channel c) {
+  (String, FoldedTitle, bool) _named(Channel c) {
     final name = c.name;
     final hit = _foldedNames[c];
-    if (hit != null && identical(hit.$1, name)) return hit.$2;
-    final folded = TitleSearch.prepare(name);
-    _foldedNames[c] = (name, folded);
-    return folded;
+    if (hit != null && identical(hit.$1, name)) return hit;
+    // A live event slot (TSN+ 05, ESPN+ 123: …) goes after the real
+    // networks ([isEventSlotName]); read once with the fold.
+    final named =
+        (name, TitleSearch.prepare(name), c.isLive && isEventSlotName(name));
+    _foldedNames[c] = named;
+    return named;
   }
+
+  FoldedTitle _foldedName(Channel c) => _named(c).$2;
 
   /// Local matches of the last query per category, reused while neither the
   /// query nor the channel list changed (Media Hub replies rebuild the page).
@@ -635,10 +653,17 @@ class _SearchScreenState extends State<SearchScreen> {
     PlaylistManager playlist,
     String category,
     TitleSearch search,
+    String query,
   ) {
-    final all = playlist.visibleChannels(category: category);
+    // Live TV: hidden groups too with Search in hidden groups on.
+    final all = category == 'tv'
+        ? playlist.searchChannels()
+        : playlist.visibleChannels(category: category);
+    // Folding drops the '+': "tsn" and "tsn+" fold the same.
+    final slotsLast = !queryNamesEventSlot(query);
     final signature = (
       search.folded,
+      slotsLast,
       all.length,
       all.isEmpty ? 0 : identityHashCode(all.first),
       all.isEmpty ? 0 : identityHashCode(all.last),
@@ -648,11 +673,12 @@ class _SearchScreenState extends State<SearchScreen> {
     // Best matches first, playlist order within each: "TSN" lists the TSN
     // channels before "Sportsnet", which only holds the letters (Vesper
     // voice search report, 2026-11-06).
-    final ranked = <(int, int, Channel)>[
-      for (final (i, c) in all.indexed)
-        if (search.rankFolded(_foldedName(c)) case final r?) (r, i, c),
-    ]..sort((a, b) => a.$1 != b.$1 ? a.$1 - b.$1 : a.$2 - b.$2);
-    final found = [for (final r in ranked) r.$3];
+    // Event slots (TSN+ 01..45, ESPN+ 123: …) after every real channel the
+    // query matches, in their own order, unless the query names a slot
+    // ("TSN+ 05"): "TSN" lists TSN 1-5 first, not 300 slots (owner,
+    // 2026-12-16). The list cap then keeps the real ones.
+    final found = rankSearchChannels(all, search,
+        slotsLast: slotsLast, named: (c) => (_named(c).$2, _named(c).$3));
     _localMatches[category] = (signature, found);
     return found;
   }
@@ -722,7 +748,7 @@ class _SearchScreenState extends State<SearchScreen> {
   /// the rest itself ([_foldedName]). 68k names: ~150 ms on a PC.
   Future<void> _foldLiveNames(PlaylistManager playlist) async {
     if (!mounted) return;
-    final all = playlist.visibleChannels(category: 'tv');
+    final all = playlist.searchChannels();
     for (var i = 0; i < all.length; i++) {
       _foldedName(all[i]);
       if (i % 2000 == 1999) {
@@ -1030,7 +1056,7 @@ class _SearchScreenState extends State<SearchScreen> {
     final found = await epg.searchProgrammes(query);
     if (!mounted || _query.trim() != query) return;
     final byEpg = <String, Channel>{};
-    for (final c in playlist.visibleChannels(category: 'tv')) {
+    for (final c in playlist.searchChannels()) {
       byEpg.putIfAbsent(normalizeEpgId(c.epgId), () => c);
     }
     final out = <(EpgProgram, Channel)>[
@@ -1121,9 +1147,15 @@ class _SearchScreenState extends State<SearchScreen> {
       isFavorite: playlist.isChannelFavorited(movie.id),
       watched: context.read<StorageService>().isFullyWatched(movie.id),
       external: ExternalPlayer.instance.canOpen(movie),
+      addToGroup: true,
       playOnTv: PlayOnTvItems.channel(playlist, movie),
     );
     if (!mounted || action == null) return;
+    if (action == TitleHoldAction.addToGroup) {
+      await addTitleToVodGroup(context,
+          kind: 'vod', id: movie.id, name: movie.name);
+      return;
+    }
     if (action == TitleHoldAction.external) {
       await openInExternalPlayer(context, movie);
       if (mounted) setState(() {});
@@ -1147,9 +1179,15 @@ class _SearchScreenState extends State<SearchScreen> {
       context,
       title: series.name,
       isFavorite: playlist.isSeriesFavorited(series.id),
+      addToGroup: true,
       playOnTv: PlayOnTvItems.show(playlist, series),
     );
     if (!mounted || action == null) return;
+    if (action == TitleHoldAction.addToGroup) {
+      await addTitleToVodGroup(context,
+          kind: 'series', id: series.id, name: series.name);
+      return;
+    }
     if (action == TitleHoldAction.favorite) {
       _toggleSeriesFavorite(series);
       return;
@@ -1405,8 +1443,15 @@ class _SearchScreenState extends State<SearchScreen> {
     _pageWidth = size.width;
     // Poster look (size, corners, spacing, titles): PosterCard's sizes.
     context.select<AppPreferences, PosterLook>((p) => p.posterLook);
-    _wideGrid = context.select<AppPreferences, bool>((p) => p.wideCards) &&
-        !(size.width < 600 && size.height > size.width);
+    _wideGrid = context.select<AppPreferences, bool>((p) => p.wideCards);
+    final portraitPhone = size.width < 600 && size.height > size.width;
+    _gridMinColumns = _wideGrid && portraitPhone ? 2 : 1;
+    _gridFit = _gridMinColumns < 2
+        ? 1
+        : math.min(
+            1.0,
+            ((_pageWidth - 20) / 2 - PosterCard.gap) /
+                (PosterCard.wideStyleWidth * _scale));
     final scheme = Theme.of(context).colorScheme;
     final q = _shown.toLowerCase();
     final rows = q.isEmpty ? const <_ResultRow>[] : _buildRows(playlist, q);
@@ -1603,26 +1648,33 @@ class _SearchScreenState extends State<SearchScreen> {
           ),
           const SizedBox(height: 4),
           SizedBox(
-            height: 40,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: _recentSearches.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
-              itemBuilder: (context, i) {
-                final term = _recentSearches[i];
-                return ActionChip(
-                  focusNode: i == 0 ? _recentFirstFocus : null,
-                  avatar: const Icon(Icons.history, size: 16),
-                  label: Text(term),
-                  onPressed: () {
-                    _resultsHolder.requestFocus();
-                    // Up from here goes back to the field (zone -1).
-                    _focusedZone = 0;
-                    _focusResultsWhenReady = true;
-                    _runSearch(term);
-                  },
-                );
-              },
+            // Computers: room for the row arrows (44 px) around the chips.
+            height: isDesktopTarget ? 44 : 40,
+            child: _SideRow(
+              builder: (controller) => ListView.separated(
+                controller: controller,
+                padding: isDesktopTarget
+                    ? const EdgeInsets.symmetric(vertical: 2)
+                    : null,
+                scrollDirection: Axis.horizontal,
+                itemCount: _recentSearches.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                itemBuilder: (context, i) {
+                  final term = _recentSearches[i];
+                  return ActionChip(
+                    focusNode: i == 0 ? _recentFirstFocus : null,
+                    avatar: const Icon(Icons.history, size: 16),
+                    label: Text(term),
+                    onPressed: () {
+                      _resultsHolder.requestFocus();
+                      // Up from here goes back to the field (zone -1).
+                      _focusedZone = 0;
+                      _focusResultsWhenReady = true;
+                      _runSearch(term);
+                    },
+                  );
+                },
+              ),
             ),
           ),
         ],
@@ -1646,7 +1698,7 @@ class _SearchScreenState extends State<SearchScreen> {
     // hidden-group/hidden-channel filtering entirely, which would otherwise
     // let a restricted viewer search their way straight to a hidden
     // channel without ever un-hiding its group.
-    final channelMatches = _matching(playlist, 'tv', search);
+    final channelMatches = _matching(playlist, 'tv', search, q);
     if (channelMatches.isNotEmpty) {
       rows.add(_buildChannelRow(rows.length, tr('Live TV'), channelMatches));
     }
@@ -1659,7 +1711,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
     final vodFound = playlist.hasCatalogDb
         ? _dbVodResults
-        : _matching(playlist, 'vod', search);
+        : _matching(playlist, 'vod', search, q);
     final vodMatches = vodFound == null
         ? null
         : _refine('movies', vodFound,
@@ -1703,7 +1755,7 @@ class _SearchScreenState extends State<SearchScreen> {
       }
     } else {
       final seriesMatches = _refine(
-          'shows', _matching(playlist, 'series', search),
+          'shows', _matching(playlist, 'series', search, q),
           name: (c) => c.name,
           year: (c) => _yearOfName(c.name, c.knownYear),
           added: (c) => c.addedAt);
@@ -1844,6 +1896,18 @@ class _SearchScreenState extends State<SearchScreen> {
   /// whatever `ListView.builder` happened to lay out most recently (which
   /// doesn't reliably match the focused widget's actual row once lazy
   /// building and scrolling are involved).
+  /// A live result's source line: its playlist (2+ playlists), and "Hidden"
+  /// in front when Search in hidden groups found it in a group the viewer
+  /// hid (the TV tab doesn't list it).
+  String? _liveSource(Channel c) {
+    final name = _sourceNames?[c.playlistId];
+    final playlist = context.read<PlaylistManager>();
+    if (!playlist.searchesHiddenGroups || !playlist.isInHiddenGroup(c)) {
+      return name;
+    }
+    return name == null ? tr('Hidden') : '${tr('Hidden')} · $name';
+  }
+
   /// Live channels: every match its own card (copies of a channel stay
   /// apart here; movies and shows group, [_buildTitleRow]).
   _ResultRow _buildChannelRow(int rowIndex, String label, List<Channel> items) {
@@ -1864,7 +1928,7 @@ class _SearchScreenState extends State<SearchScreen> {
               channel: shown[i],
               focusNode: nodes[i],
               scale: _scale,
-              source: _sourceNames?[shown[i].playlistId],
+              source: _liveSource(shown[i]),
               starred: playlist.isChannelFavorited(shown[i].id),
               onTap: () => _openChannel(shown[i]),
               onHold: () => _toggleChannelFavorite(shown[i]),
@@ -1890,7 +1954,7 @@ class _SearchScreenState extends State<SearchScreen> {
           key: ValueKey('${label}_${items[i].id}'),
           focusNode: i == 0 ? firstFocusNode : null,
           title: items[i].name,
-          sourceLabel: _sourceNames?[items[i].playlistId],
+          sourceLabel: _liveSource(items[i]),
           imageUrl: items[i].logoUrl,
           // Logos: as wide as a poster (so the name gets the same size),
           // a short box.
@@ -2369,7 +2433,7 @@ class _SearchScreenState extends State<SearchScreen> {
     final count = row.children.length;
     final height = row.posterHeight +
         PosterCard.titleHeight *
-            (_wideGrid ? PosterCard.wideStyleScale : 1) *
+            (_wideGrid ? PosterCard.wideStyleScale * _gridFit : 1) *
             _scale +
         (12 + PosterCard.extraGap).clamp(4.0, 40.0) +
         (_sourceNames == null && !row.hasSource
@@ -2487,12 +2551,17 @@ class _SearchScreenState extends State<SearchScreen> {
                 event,
                 atStart: () => row.switchNode.requestFocus(),
               ),
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                // The next card is always built, so [_keepInRow] sees it.
-                scrollCacheExtent: ScrollCacheExtent.pixels(_cardWidth * 2),
-                children: row.children,
+              child: _SideRow(
+                // The arrows centre on the pictures, not the names.
+                arrowHeight: row.posterHeight,
+                builder: (controller) => ListView(
+                  controller: controller,
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  // The next card is always built, so [_keepInRow] sees it.
+                  scrollCacheExtent: ScrollCacheExtent.pixels(_cardWidth * 2),
+                  children: row.children,
+                ),
               ),
             ),
           ),
@@ -2504,6 +2573,41 @@ class _SearchScreenState extends State<SearchScreen> {
       scrollCacheExtent: const ScrollCacheExtent.pixels(600),
       itemCount: entries.length,
       itemBuilder: (context, i) => entries[i],
+    );
+  }
+}
+
+/// A sideways row of the page. Computers: drag it with the mouse, with
+/// arrows at both ends while the pointer is over it, as the Media Hub's rows
+/// ([DesktopRowScroller]). TV and phones: the list alone.
+class _SideRow extends StatefulWidget {
+  const _SideRow({required this.builder, this.arrowHeight});
+
+  /// The list, with [controller] on computers (null elsewhere).
+  final Widget Function(ScrollController? controller) builder;
+  final double? arrowHeight;
+
+  @override
+  State<_SideRow> createState() => _SideRowState();
+}
+
+class _SideRowState extends State<_SideRow> {
+  ScrollController? _controller;
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!isDesktopTarget) return widget.builder(null);
+    final controller = _controller ??= ScrollController();
+    return DesktopRowScroller(
+      controller: controller,
+      arrowHeight: widget.arrowHeight,
+      child: widget.builder(controller),
     );
   }
 }
@@ -2547,4 +2651,24 @@ class _WarmupLine extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Search's channel order: best match first, the list's order within one;
+/// with [slotsLast], event slots ([named]'s flag) after every other match,
+/// in their own order.
+@visibleForTesting
+List<Channel> rankSearchChannels(List<Channel> all, TitleSearch search,
+    {required bool slotsLast,
+    required (FoldedTitle, bool) Function(Channel) named}) {
+  final ranked = <(int, int, int, Channel)>[
+    for (final (i, c) in all.indexed)
+      if (named(c) case (final f, final slot))
+        if (search.rankFolded(f) case final r?)
+          (slotsLast && slot ? 1 : 0, r, i, c),
+  ]..sort((a, b) => a.$1 != b.$1
+      ? a.$1 - b.$1
+      : a.$2 != b.$2
+          ? a.$2 - b.$2
+          : a.$3 - b.$3);
+  return [for (final r in ranked) r.$4];
 }

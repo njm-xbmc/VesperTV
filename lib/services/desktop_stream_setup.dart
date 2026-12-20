@@ -28,6 +28,7 @@ import 'playlist_dns_relay.dart';
 import 'playlist_user_agent.dart';
 import 'rebuffer_count.dart';
 import 'vod_buffering.dart';
+import 'app_purchase.dart';
 import 'connection_check.dart';
 import 'music/music_player.dart';
 
@@ -817,6 +818,19 @@ Future<void> openDesktopStream(Player player, Channel channel,
         '(not opened: Android only)');
     await player.stop();
     forgetDesktopStream(player);
+    return;
+  }
+  // App Store builds (iPhone / iPad / Apple TV): a video needs the free
+  // trial, the subscription or Lifetime (AppPurchase). Trailers stay open;
+  // V-Musik over a server never comes here and stays open on purpose (owner,
+  // 2026-12-15).
+  if (AppPurchase.required &&
+      channel.playlistId != 'trailer' &&
+      !await AppPurchase.instance.allowsPlayback()) {
+    debugPrint('Purchase: ${channel.name} not opened (no subscription)');
+    await player.stop();
+    forgetDesktopStream(player);
+    AppPurchase.instance.askToSubscribe();
     return;
   }
   if (!Channel.isArchiveId(channel.rawId) &&

@@ -12,6 +12,7 @@ import '../models/channel.dart';
 import '../models/playlist_profile.dart';
 import '../utils/desktop_platform.dart' show isAppleTv;
 import 'storage_service.dart';
+import 'tuliprox_session_id.dart';
 
 part 'tuliprox_player_extras.dart';
 
@@ -584,6 +585,28 @@ TuliproxChannelRef? tuliproxChannelRef(String base, String url) {
       segs = segs.sublist(0, 3);
     }
   }
+  // Catch-up (uzumaki: its stream is released like live's): Xtream's
+  // `/timeshift/{user}/{pass}/{minutes}/{start}/{id}.ts` and
+  // `/streaming/timeshift.php?username=&password=&stream=`.
+  if (segs.length == 6 && segs[0] == 'timeshift') {
+    final id = int.tryParse(segs[5].split('.').first);
+    if (id == null) return null;
+    return TuliproxChannelRef(
+        username: Uri.decodeComponent(segs[1]),
+        password: Uri.decodeComponent(segs[2]),
+        id: id,
+        base: base);
+  }
+  if (segs.length == 2 &&
+      segs[0] == 'streaming' &&
+      segs[1] == 'timeshift.php') {
+    final q = u.queryParameters;
+    final id = int.tryParse(q['stream'] ?? '');
+    final user = q['username'];
+    if (id == null || user == null || user.isEmpty) return null;
+    return TuliproxChannelRef(
+        username: user, password: q['password'] ?? '', id: id, base: base);
+  }
   List<String>? rest;
   if (segs.length == 4 && segs[0] == 'live') rest = segs.sublist(1);
   if (segs.length == 3) rest = segs;
@@ -623,6 +646,8 @@ class TuliproxApi {
         'Content-Type': 'application/json',
         'User-Agent': 'VesperTV',
         if (bearer != null) 'Authorization': 'Bearer $bearer',
+        // Every Player API / admin request is to Tuliprox itself.
+        TuliproxSession.header: TuliproxSession.id,
       };
 
   dynamic _decode(http.Response r, {bool empty = false}) {
@@ -1038,6 +1063,8 @@ class Tuliprox {
       // Nothing found yet.
     }
     login.value = TuliproxLogin.parse(storage.getTuliprox());
+    // X-TP-Session-Id goes only to the hosts known here (TuliproxSession).
+    TuliproxSession.isTuliproxHost = knowsHost;
     final l = login.value;
     if (l != null) {
       debugPrint('Tuliprox: Settings > Tuliprox admin login saved for '
@@ -1141,6 +1168,14 @@ class Tuliprox {
     final host = Uri.tryParse(channel.url)?.host.toLowerCase() ?? '';
     final base = _found[host];
     return base == null ? null : tuliproxChannelRef(base, channel.url);
+  }
+
+  /// [host] (lower case) is a Tuliprox server VesperTV knows: Settings >
+  /// Tuliprox's, or one a playlist found ([noteServer]).
+  bool knowsHost(String host) {
+    if (_found.containsKey(host)) return true;
+    final l = login.value;
+    return l != null && Uri.tryParse(l.base)?.host.toLowerCase() == host;
   }
 
   /// Player API addresses found through playlists ([noteServer]), by host.
@@ -1357,7 +1392,12 @@ class Tuliprox {
     }
     final l = await playerLogin(
         TuliproxChannelRef(username: user, id: 0, password: pass, base: base));
-    return l == null ? const {} : {'Authorization': 'Bearer ${l.token}'};
+    return l == null
+        ? const {}
+        : {
+            'Authorization': 'Bearer ${l.token}',
+            TuliproxSession.header: TuliproxSession.id,
+          };
   }
 
   /// [ref]'s own open stream: the one found after the start ([noteStarted]),

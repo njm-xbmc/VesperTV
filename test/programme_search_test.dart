@@ -121,7 +121,7 @@ void main() {
             startMs: at(start),
             stopMs: at(start + length),
             title: title,
-            description: null,
+            image: null, description: null,
           );
       const hour = Duration(hours: 1), day = Duration(days: 1);
       final run = guide.startSync('g');

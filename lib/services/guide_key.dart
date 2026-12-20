@@ -23,6 +23,14 @@ abstract interface class GuideTarget {
   /// 'sports', 'search' (with [query]) or 'settings', through the home's own
   /// openers. False when that section is hidden.
   bool openSection(String section, {String? query});
+
+  /// Vesper Remote: opens main tab [id] (`AppPreferences.mainTabIds`) as
+  /// the pill does. False when it's hidden.
+  bool openMainTab(String id);
+
+  /// Vesper Remote: the main tab on screen ([isTop]: no page over the home),
+  /// '' when not known.
+  String remoteSection({required bool isTop});
 }
 
 /// The remote's Guide / EPG button opens the live guide from anywhere in the
@@ -147,6 +155,28 @@ class GuideKey {
       return true;
     }
     return null;
+  }
+
+  /// Vesper Remote: main tab [id] on the newest TV home, closing what is
+  /// above it. Null when no TV home is open.
+  static bool? openMainTab(NavigatorState navigator, String id) {
+    for (final target in _targets.reversed) {
+      final route = target.guideRoute;
+      if (route == null || !route.isActive) continue;
+      navigator.popUntil((r) => r == route);
+      return target.openMainTab(id);
+    }
+    return null;
+  }
+
+  /// Vesper Remote: what the newest TV home says is on screen.
+  static String remoteSection() {
+    for (final target in _targets.reversed) {
+      final route = target.guideRoute;
+      if (route == null || !route.isActive) continue;
+      return target.remoteSection(isTop: route.isCurrent);
+    }
+    return '';
   }
 
   static bool handle(KeyEvent event, {required NavigatorState? navigator}) {

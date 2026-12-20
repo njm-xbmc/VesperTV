@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+<!-- Copyright (C) 2026 VesperTV contributors
+     SPDX-License-Identifier: GPL-3.0-only
+
+     Vesper Remote on the web (owner, 2026-12-15): served by VesperTV on the TV
+     itself (WebRemotePage, /remote on the Play on TV port). The TV's QR code
+     opens it with the TV's key after the '#' (never sent to any server).
+     dev-notes/vesper-remote.md has the design. Icons: Material Icons paths
+     (Apache License 2.0, Google). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Vesper Remote">
+<meta name="theme-color" content="#0b0d10">
+<meta name="referrer" content="no-referrer">
+<link rel="manifest" href="/remote/manifest.json">
+<link rel="apple-touch-icon" href="/remote/icon.png">
+<link rel="icon" href="/remote/icon.png">
+<title>Vesper Remote</title>
+<style>
+:root {
+  --gold: #F0C75E;
+  --text: rgba(255,255,255,.92);
+  --dim: rgba(255,255,255,.6);
+  --faint: rgba(255,255,255,.38);
+  --rim: rgba(255,255,255,.13);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: radial-gradient(120% 70% at 50% -10%, #2a2416 0%, #12110e 45%, #0b0d10 100%) fixed;
+  color: var(--text);
+  font: 15px/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  touch-action: manipulation; overscroll-behavior: none;
+}
+#app {
+  max-width: 480px; margin: 0 auto; min-height: 100%;
+  display: flex; flex-direction: column; gap: 10px;
+  padding: calc(env(safe-area-inset-top) + 8px) 12px calc(env(safe-area-inset-bottom) + 8px);
+}
+.glass {
+  background: linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.035));
+  border: 1px solid var(--rim); border-radius: 22px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 10px 26px rgba(0,0,0,.38);
+}
+.lit { border-color: rgba(240,199,94,.65); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 0 0 1px rgba(240,199,94,.25), 0 10px 26px rgba(0,0,0,.38); }
+svg { width: 24px; height: 24px; fill: currentColor; display: block; }
+header { display: flex; align-items: center; gap: 8px; padding: 2px 4px; }
+header .name { font-weight: 700; font-size: 17px; flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: #777; flex: none; }
+.dot.on { background: #4CD964; box-shadow: 0 0 8px rgba(76,217,100,.8); }
+#now { display: flex; align-items: center; gap: 12px; padding: 12px 14px; min-height: 76px; transition: opacity .3s; }
+#now.tap { cursor: pointer; }
+#now .logo { width: 52px; height: 52px; border-radius: 12px; flex: none; display: grid; place-items: center;
+  background: rgba(0,0,0,.35); border: 1px solid var(--rim); overflow: hidden; color: var(--faint); }
+#now .logo img { width: 100%; height: 100%; object-fit: contain; }
+#now .text { flex: 1; min-width: 0; }
+#now .title { font-weight: 700; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; gap: 6px; align-items: center; }
+#now .sub { color: var(--dim); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+#now .bar { height: 3px; border-radius: 2px; background: rgba(255,255,255,.12); margin-top: 8px; overflow: hidden; }
+#now .bar i { display: block; height: 100%; background: var(--gold); }
+#now .full { color: var(--faint); flex: none; }
+.tag { font-size: 9.5px; font-weight: 800; padding: 1px 5px; border-radius: 4px; color: #fff; background: #E53935; flex: none; }
+.tag.cu { background: #4FC3F7; }
+.label { font-size: 12.5px; color: var(--dim); font-weight: 600; letter-spacing: .4px; padding: 0 4px; }
+#tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
+/* Compact (owner on 1337): nine sections are two rows of five, >= 44 px. */
+.tile { padding: 7px 2px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  font-size: 10.5px; color: var(--dim); transition: transform .12s; min-height: 44px; box-sizing: border-box; }
+.tile svg { width: 22px; height: 22px; color: var(--text); }
+.tile.lit { color: #fff; font-weight: 700; }
+.tile.lit svg { color: var(--gold); }
+.tile span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pill { display: flex; justify-content: space-around; align-items: center; padding: 6px; border-radius: 999px; }
+.key { flex: 1; display: grid; place-items: center; height: 46px; border-radius: 999px; color: var(--text); touch-action: none; }
+.key.big svg { width: 32px; height: 32px; }
+.key.lit { color: var(--gold); }
+.key.down, .tile.down { background: rgba(240,199,94,.18); transform: scale(.94); }
+#padwrap { flex: 1; display: grid; place-items: center; min-height: 170px; position: relative; }
+#pad { width: min(72vw, 40vh, 300px); aspect-ratio: 1; border-radius: 50%; position: relative; touch-action: none; }
+/* The touch pad (instead of the D-pad): the same size, square. */
+#touch { width: min(72vw, 40vh, 300px); aspect-ratio: 1; border-radius: 30px; position: relative; touch-action: none;
+  display: grid; place-items: center; color: var(--faint); font-size: 11.5px; text-align: center; }
+#touch .flash { position: absolute; color: var(--gold); pointer-events: none; animation: fade .32s ease-out forwards; }
+#touch .flash svg { width: 44px; height: 44px; }
+#touch .flash.ok { width: 64px; height: 64px; border-radius: 50%; background: rgba(240,199,94,.28); }
+@keyframes fade { from { opacity: 1; } to { opacity: 0; } }
+#padKind { position: absolute; top: 0; right: 4px; width: 44px; height: 44px; display: grid; place-items: center;
+  color: var(--dim); border-radius: 50%; }
+#padKind svg { width: 20px; height: 20px; }
+#pad .arrow { position: absolute; color: var(--text); pointer-events: none; }
+#pad .arrow svg { width: 34px; height: 34px; }
+#pad .up { top: 6%; left: 50%; transform: translateX(-50%); }
+#pad .down { bottom: 6%; left: 50%; transform: translateX(-50%) rotate(180deg); }
+#pad .left { left: 6%; top: 50%; transform: translateY(-50%) rotate(-90deg); }
+#pad .right { right: 6%; top: 50%; transform: translateY(-50%) rotate(90deg); }
+#pad .ok { position: absolute; inset: 29%; border-radius: 50%; display: grid; place-items: center; font-weight: 800;
+  letter-spacing: 1px; background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.05)); border: 1px solid var(--rim); pointer-events: none; }
+#pad .ripple { position: absolute; width: 60px; height: 60px; margin: -30px 0 0 -30px; border-radius: 50%;
+  background: rgba(240,199,94,.35); pointer-events: none; animation: rip .42s ease-out forwards; }
+@keyframes rip { from { transform: scale(.3); opacity: 1; } to { transform: scale(2.4); opacity: 0; } }
+#latency { text-align: center; font-size: 10.5px; color: var(--faint); min-height: 14px; font-variant-numeric: tabular-nums; }
+#hint { text-align: center; font-size: 11.5px; color: var(--dim); }
+.off { opacity: .45; }
+#textbox { position: fixed; left: 8px; right: 8px; bottom: calc(env(safe-area-inset-bottom) + 8px); max-width: 464px; margin: 0 auto;
+  padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; background: #1d1f25; z-index: 5; }
+#textbox .row { display: flex; gap: 8px; align-items: center; }
+#tbLabel { font-size: 12px; color: var(--gold); font-weight: 600; }
+#tbInput { flex: 1; min-width: 0; font-size: 17px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--rim);
+  background: rgba(0,0,0,.35); color: #fff; outline: none; -webkit-user-select: text; user-select: text; }
+#tbInput:focus { border-color: rgba(240,199,94,.65); }
+.btn { border: 0; border-radius: 14px; padding: 10px 14px; font: inherit; font-weight: 700; background: var(--gold); color: #1a1406; }
+.btn.flat { background: transparent; color: var(--dim); padding: 10px 6px; }
+#cover { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; background: rgba(8,9,11,.72); z-index: 9; }
+#cover .msg { padding: 20px; max-width: 380px; text-align: center; font-size: 15.5px; line-height: 1.45; }
+.hidden { display: none !important; }
+/* The slim volume row: Mute, -, whose volume + level, + (owner on 1337). */
+#vol { height: 48px; padding: 2px 6px; justify-content: flex-start; }
+#vol .key { flex: none; width: 48px; height: 44px; }
+#vol .key svg { width: 22px; height: 22px; }
+#volText { flex: 1; min-width: 0; text-align: center; font-size: 12px; color: rgba(255,255,255,0.7);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+#volText.muted { color: var(--gold); }
+/* A phone held upright: the page is the visible height, no scroll, and the
+   pad takes what the rest leaves. (On its side it scrolls, as before.) */
+@media (orientation: portrait) {
+  /* The D-pad's size comes first (owner): 64 % of the width at least, up to
+     76 %, from the room the rest leaves; below that the page scrolls. */
+  #app { min-height: 100vh; min-height: 100dvh; }
+  #app > * { flex-shrink: 0; }
+  #padwrap { min-height: calc(min(64vw, 300px) + 12px); container-type: size; }
+  #pad, #touch { width: min(72vw, 40vh, 300px);
+    width: clamp(min(64vw, 300px), calc(100cqh - 12px), min(76vw, 320px)); }
+}
+/* Five tiles to a row, so nine are two rows. */
+@media (orientation: portrait) and (max-width: 480px) and (max-height: 900px) {
+  #tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .tile { padding-left: 1px; padding-right: 1px; font-size: 10.5px; }
+}
+/* Less height (browser bars, a small phone): tighter. */
+@media (orientation: portrait) and (max-height: 760px) {
+  #app { gap: 6px; padding-top: calc(env(safe-area-inset-top) + 6px); padding-bottom: calc(env(safe-area-inset-bottom) + 6px); }
+  header { padding: 0 4px; }
+  #now { min-height: 62px; padding: 7px 12px; }
+  #now .logo { width: 44px; height: 44px; }
+  #now .bar { margin-top: 5px; }
+  #tiles { margin-top: 3px; }
+  .tile { padding-top: 7px; padding-bottom: 6px; gap: 3px; border-radius: 16px; }
+  .tile svg { width: 23px; height: 23px; }
+  .pill { padding: 4px; }
+  .key { height: 44px; }
+  #latency { font-size: 10px; min-height: 12px; line-height: 12px; }
+  #hint { font-size: 11px; }
+}
+/* Very short (iPhone SE or mini with Safari's bars): the sections are one
+   row that scrolls sideways (the sixth tile peeks in at the edge) and the
+   Home screen hint goes, so the pad keeps its size. */
+@media (orientation: portrait) and (max-height: 620px) {
+  #sectionsLabel, #hint { display: none; }
+  .tile { font-size: 10px; padding-left: 0; padding-right: 0; }
+  #tiles { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: calc((100% - 30px) / 5.25);
+    gap: 6px; margin-top: 0; padding: 2px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  #tiles::-webkit-scrollbar { display: none; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><span class="dot" id="dot"></span><span class="name" id="tvName">Vesper Remote</span></header>
+  <div id="now" class="glass"></div>
+  <div id="sections" class="hidden"><div class="label" id="sectionsLabel"></div><div id="tiles"></div></div>
+  <div class="pill glass" id="keys"></div>
+  <div id="padwrap"><div id="pad" class="glass"></div><div id="touch" class="glass hidden"></div>
+    <div id="padKind" role="button"></div></div>
+  <div class="pill glass" id="play"></div>
+  <div class="pill glass hidden" id="vol"></div>
+  <div id="latency"></div>
+  <div id="hint" class="hidden"></div>
+</div>
+<div id="textbox" class="glass hidden">
+  <div class="row"><span id="tbLabel"></span></div>
+  <div class="row"><input id="tbInput" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn" id="tbSend"></button><button class="btn flat" id="tbClose">&#10005;</button></div>
+</div>
+<div id="cover" class="hidden"><div class="msg glass" id="coverText"></div></div>
+<script>
+'use strict';
+
+// The TV fills this in with its language's words (WebRemotePage).
+const STRINGS = /*VTV_STRINGS*/{};
+
+// VTV_CORE_START: shared with the setup page (setup.html gets this part
+// where it says VTV_CORE; WebRemotePage.setupPageIn).
+function t(en, args) {
+  let s = Object.prototype.hasOwnProperty.call(STRINGS, en) ? STRINGS[en] : en;
+  for (const k in (args || {})) s = s.split('{' + k + '}').join(String(args[k]));
+  return s;
+}
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+}
+
+// ------------------------------------------------------------------ bytes
+
+const utf8 = s => new TextEncoder().encode(s);
+const fromUtf8 = b => new TextDecoder().decode(b);
+
+function b64u(bytes) {
+  let bin = '';
+  for (const x of bytes) bin += String.fromCharCode(x);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function unb64u(text) {
+  if (typeof text !== 'string' || !/^[A-Za-z0-9_-]*$/.test(text)) return null;
+  try {
+    const s = text.replace(/-/g, '+').replace(/_/g, '/');
+    const bin = atob(s + '='.repeat((4 - s.length % 4) % 4));
+    return Uint8Array.from(bin, c => c.charCodeAt(0));
+  } catch (_) {
+    return null;
+  }
+}
+
+function concat(...parts) {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.length; }
+  return out;
+}
+
+// --------------------------------------------------------------- SHA-256
+// An http page on the Wi-Fi is no secure context: no WebCrypto. These are
+// the standard algorithms in plain JavaScript (FIPS 180-4, RFC 2104, RFC 5869,
+// RFC 8439), checked against node's own in web_remote.test.mjs.
+
+const K256 = new Uint32Array([
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2]);
+
+const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+
+function sha256(data) {
+  const len = data.length;
+  const total = ((len + 9 + 63) >> 6) << 6;
+  const m = new Uint8Array(total);
+  m.set(data);
+  m[len] = 0x80;
+  const dv = new DataView(m.buffer);
+  dv.setUint32(total - 8, Math.floor(len / 0x20000000));
+  dv.setUint32(total - 4, (len << 3) >>> 0);
+  const h = new Uint32Array([0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+    0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]);
+  const w = new Uint32Array(64);
+  for (let off = 0; off < total; off += 64) {
+    for (let i = 0; i < 16; i++) w[i] = dv.getUint32(off + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const a = w[i - 15], b = w[i - 2];
+      w[i] = w[i - 16] + (rotr(a, 7) ^ rotr(a, 18) ^ (a >>> 3)) + w[i - 7] +
+        (rotr(b, 17) ^ rotr(b, 19) ^ (b >>> 10));
+    }
+    let a = h[0], b = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], k = h[7];
+    for (let i = 0; i < 64; i++) {
+      const t1 = (k + (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) + ((e & f) ^ (~e & g)) + K256[i] + w[i]) >>> 0;
+      const t2 = ((rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+      k = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    h[0] += a; h[1] += b; h[2] += c; h[3] += d; h[4] += e; h[5] += f; h[6] += g; h[7] += k;
+  }
+  const out = new Uint8Array(32);
+  const ov = new DataView(out.buffer);
+  for (let i = 0; i < 8; i++) ov.setUint32(i * 4, h[i]);
+  return out;
+}
+
+function hmacSha256(key, msg) {
+  if (key.length > 64) key = sha256(key);
+  const k = new Uint8Array(64);
+  k.set(key);
+  const inner = k.map(x => x ^ 0x36), outer = k.map(x => x ^ 0x5c);
+  return sha256(concat(outer, sha256(concat(inner, msg))));
+}
+
+function hkdf(ikm, salt, info, length) {
+  const prk = hmacSha256(salt.length ? salt : new Uint8Array(32), ikm);
+  const out = new Uint8Array(length);
+  let prev = new Uint8Array(0);
+  for (let i = 1, at = 0; at < length; i++) {
+    prev = hmacSha256(prk, concat(prev, info, Uint8Array.of(i)));
+    out.set(prev.subarray(0, Math.min(32, length - at)), at);
+    at += 32;
+  }
+  return out;
+}
+
+// ----------------------------------------------------- ChaCha20-Poly1305
+
+const rotl = (v, n) => (v << n) | (v >>> (32 - n));
+
+function quarter(x, a, b, c, d) {
+  x[a] += x[b]; x[d] = rotl(x[d] ^ x[a], 16);
+  x[c] += x[d]; x[b] = rotl(x[b] ^ x[c], 12);
+  x[a] += x[b]; x[d] = rotl(x[d] ^ x[a], 8);
+  x[c] += x[d]; x[b] = rotl(x[b] ^ x[c], 7);
+}
+
+function chachaBlock(key, counter, nonce) {
+  const s = new Uint32Array(16);
+  s[0] = 0x61707865; s[1] = 0x3320646e; s[2] = 0x79622d32; s[3] = 0x6b206574;
+  const kv = new DataView(key.buffer, key.byteOffset, 32);
+  for (let i = 0; i < 8; i++) s[4 + i] = kv.getUint32(i * 4, true);
+  s[12] = counter;
+  const nv = new DataView(nonce.buffer, nonce.byteOffset, 12);
+  for (let i = 0; i < 3; i++) s[13 + i] = nv.getUint32(i * 4, true);
+  const x = s.slice();
+  for (let i = 0; i < 10; i++) {
+    quarter(x, 0, 4, 8, 12); quarter(x, 1, 5, 9, 13); quarter(x, 2, 6, 10, 14); quarter(x, 3, 7, 11, 15);
+    quarter(x, 0, 5, 10, 15); quarter(x, 1, 6, 11, 12); quarter(x, 2, 7, 8, 13); quarter(x, 3, 4, 9, 14);
+  }
+  const out = new Uint8Array(64);
+  const ov = new DataView(out.buffer);
+  for (let i = 0; i < 16; i++) ov.setUint32(i * 4, (x[i] + s[i]) >>> 0, true);
+  return out;
+}
+
+function chacha20(key, counter, nonce, data) {
+  const out = new Uint8Array(data.length);
+  for (let at = 0, block = counter; at < data.length; at += 64, block++) {
+    const ks = chachaBlock(key, block, nonce);
+    for (let i = 0; i < 64 && at + i < data.length; i++) out[at + i] = data[at + i] ^ ks[i];
+  }
+  return out;
+}
+
+function leNumber(bytes) {
+  let n = 0n;
+  for (let i = bytes.length - 1; i >= 0; i--) n = (n << 8n) | BigInt(bytes[i]);
+  return n;
+}
+
+const P1305 = (1n << 130n) - 5n;
+
+function poly1305(key, msg) {
+  const r = leNumber(key.subarray(0, 16)) & 0x0ffffffc0ffffffc0ffffffc0fffffffn;
+  const s = leNumber(key.subarray(16, 32));
+  let acc = 0n;
+  for (let at = 0; at < msg.length; at += 16) {
+    const chunk = msg.subarray(at, at + 16);
+    acc = ((acc + leNumber(chunk) + (1n << BigInt(8 * chunk.length))) * r) % P1305;
+  }
+  acc = (acc + s) & ((1n << 128n) - 1n);
+  const out = new Uint8Array(16);
+  for (let i = 0; i < 16; i++) { out[i] = Number(acc & 0xffn); acc >>= 8n; }
+  return out;
+}
+
+function macInput(aad, ct) {
+  const pad = n => (16 - n % 16) % 16;
+  const out = new Uint8Array(aad.length + pad(aad.length) + ct.length + pad(ct.length) + 16);
+  out.set(aad, 0);
+  out.set(ct, aad.length + pad(aad.length));
+  const dv = new DataView(out.buffer);
+  dv.setUint32(out.length - 16, aad.length, true);
+  dv.setUint32(out.length - 8, ct.length, true);
+  return out;
+}
+
+/** RFC 8439: ciphertext + 16-byte tag. */
+function aeadSeal(key, nonce, plain, aad) {
+  const ct = chacha20(key, 1, nonce, plain);
+  return concat(ct, poly1305(chachaBlock(key, 0, nonce).subarray(0, 32), macInput(aad, ct)));
+}
+
+/** The plaintext, or null when the tag doesn't match. */
+function aeadOpen(key, nonce, box, aad) {
+  if (box.length < 16) return null;
+  const ct = box.subarray(0, box.length - 16), tag = box.subarray(box.length - 16);
+  const want = poly1305(chachaBlock(key, 0, nonce).subarray(0, 32), macInput(aad, ct));
+  let diff = 0;
+  for (let i = 0; i < 16; i++) diff |= want[i] ^ tag[i];
+  return diff === 0 ? chacha20(key, 1, nonce, ct) : null;
+}
+
+// --------------------------------------------------------------- protocol
+// The app's Vesper Remote protocol (lib/services/vesper_remote/remote_protocol.dart),
+// mode 'web': the QR's key, ChaCha20-Poly1305 frames.
+
+const TO_TV = 1, TO_PHONE = 2;
+const FRAME_AAD = utf8('vtv-remote/1');
+const KEYS = {up: 19, down: 20, left: 21, right: 22, ok: 23, back: 4, playPause: 85,
+  rewind: 89, fastForward: 90, channelUp: 166, channelDown: 167};
+
+/** `<tvId>.<keyId>.<key>` (the QR's '#'): {tv, kid, key} or null. */
+function parseKey(fragment) {
+  const parts = String(fragment || '').replace(/^#/, '').split('.');
+  if (parts.length !== 3 || parts.some(p => !p)) return null;
+  const key = unb64u(parts[2]);
+  if (!key || key.length !== 32 || !/^[A-Za-z0-9_-]+$/.test(parts[0] + parts[1])) return null;
+  return {tv: parts[0], kid: parts[1], key: parts[2]};
+}
+
+function frameNonce(dir, seq) {
+  const n = new Uint8Array(12);
+  n[0] = dir;
+  const dv = new DataView(n.buffer);
+  dv.setUint32(4, Math.floor(seq / 0x100000000));
+  dv.setUint32(8, seq >>> 0);
+  return n;
+}
+
+/** Sequence numbers seen (the app's RemoteReplayWindow: 64 wide). */
+class ReplayWindow {
+  constructor() { this.top = 0; this.seen = new Set(); }
+  check(seq) {
+    if (!(seq > 0)) return false;
+    if (seq > this.top) return true;
+    return this.top - seq < 64 && !this.seen.has(seq);
+  }
+  accept(seq) {
+    if (!this.check(seq)) return false;
+    this.seen.add(seq);
+    if (seq > this.top) {
+      this.top = seq;
+      for (const s of this.seen) if (this.top - s >= 64) this.seen.delete(s);
+    }
+    return true;
+  }
+}
+
+class Cipher {
+  constructor(key) { this.key = key; this.next = 1; this.window = new ReplayWindow(); }
+  seal(json) {
+    const seq = this.next++;
+    const head = new Uint8Array(8);
+    const dv = new DataView(head.buffer);
+    dv.setUint32(0, Math.floor(seq / 0x100000000));
+    dv.setUint32(4, seq >>> 0);
+    return {seq, frame: concat(head, aeadSeal(this.key, frameNonce(TO_TV, seq), utf8(JSON.stringify(json)), FRAME_AAD))};
+  }
+  open(frame) {
+    const bytes = new Uint8Array(frame);
+    if (bytes.length < 8 + 16 + 2) return null;
+    const dv = new DataView(bytes.buffer, bytes.byteOffset);
+    const seq = dv.getUint32(0) * 0x100000000 + dv.getUint32(4);
+    if (!this.window.check(seq)) return null;
+    const clear = aeadOpen(this.key, frameNonce(TO_PHONE, seq), bytes.subarray(8), FRAME_AAD);
+    if (!clear || !this.window.accept(seq)) return null;
+    try {
+      const m = JSON.parse(fromUtf8(clear));
+      return m && typeof m === 'object' ? {seq, json: m} : null;
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+function sessionKey(key, challenge, nonce) {
+  return hkdf(key, utf8(challenge + '|' + nonce), utf8('vesper-remote-v1/session'), 32);
+}
+
+/** The join's sealed who: `[2][nonce 12][ct][tag]`, base64url. */
+function sealJoin(key, json, aad, nonce) {
+  return b64u(concat(Uint8Array.of(2), nonce, aeadSeal(key, nonce, utf8(JSON.stringify(json)), utf8(aad))));
+}
+
+/** What the phone is, for the TV's "Remote: …" (never sent anywhere else). */
+function deviceName(ua) {
+  if (/iPad/.test(ua)) return 'iPad';
+  if (/iPhone|iPod/.test(ua)) return 'iPhone';
+  if (/Android/.test(ua)) return /Mobile/.test(ua) ? 'Android phone' : 'Android tablet';
+  return 'Browser';
+}
+
+/** Press -> TV key and the round trip (the app's RemoteLatency). */
+class Latency {
+  constructor(keep = 200) { this.keep = keep; this.press = []; this.rtt = []; }
+  static pressToKey(rtt, tv) { const k = Math.min(Math.max(tv, 0), rtt); return Math.floor((rtt - k) / 2) + k; }
+  add(rtt, tv, press) {
+    if (rtt < 0) return;
+    this.rtt.push(rtt);
+    if (this.rtt.length > this.keep) this.rtt.shift();
+    if (press) {
+      this.press.push(Latency.pressToKey(rtt, tv));
+      if (this.press.length > this.keep) this.press.shift();
+    }
+  }
+  static pct(list, p) {
+    if (!list.length) return null;
+    const s = [...list].sort((a, b) => a - b);
+    return s[Math.round((s.length - 1) * p)];
+  }
+  static ms(us) { return us == null ? '-' : (us / 1000).toFixed(1); }
+  line() {
+    const ms = Latency.ms;
+    if (!this.press.length) return this.rtt.length ? t('Round trip') + ' ' + ms(Latency.pct(this.rtt, .5)) + ' ms' : '';
+    return t('Press to TV') + ' ' + ms(this.press[this.press.length - 1]) + ' ms · p50 ' +
+      ms(Latency.pct(this.press, .5)) + ' · p90 ' + ms(Latency.pct(this.press, .9)) + ' · ' +
+      t('Round trip') + ' ' + ms(Latency.pct(this.rtt, .5)) + ' ms';
+  }
+}
+
+/**
+ * One remote session with the TV that served this page, reconnecting by
+ * itself. Statuses: connecting, connected, lost, unreachable, refused,
+ * othertv, busy, notready, off.
+ */
+class Link {
+  constructor(o) {
+    this.cred = o.cred;
+    this.url = o.url;
+    this.name = o.name || 'Browser';
+    this.WS = o.WS;
+    this.now = o.now;
+    this.random = o.random;
+    this.timers = o.timers;
+    this.onChange = o.onChange || (() => {});
+    this.onMessage = o.onMessage || null;
+    this.status = 'idle';
+    this.tvName = '';
+    this.state = null;
+    this.latency = new Latency();
+    this.failures = 0;
+    this.gen = 0;
+    this.pending = new Map();
+  }
+
+  start() {
+    // Already on (a second visibilitychange, a load that fires one): one
+    // socket only.
+    if (this.wanted && this.ws) return;
+    this.wanted = true;
+    this.open();
+  }
+
+  set(status) {
+    this.status = status;
+    this.onChange();
+  }
+
+  open() {
+    const gen = ++this.gen;
+    // Never two sockets: the TV would keep the old one's session until its
+    // 10 s quiet limit.
+    const old = this.ws;
+    this.ws = null;
+    if (old) { try { old.close(); } catch (_) {} }
+    this.cipher = null;
+    // A retry keeps saying what went wrong until the TV answers.
+    if (!this.failures) this.set('connecting');
+    let ws;
+    try {
+      ws = new this.WS(this.url);
+    } catch (_) {
+      return this.retry(gen, false);
+    }
+    ws.binaryType = 'arraybuffer';
+    this.ws = ws;
+    let hello = false;
+    ws.onmessage = e => {
+      if (gen !== this.gen) return;
+      if (typeof e.data === 'string') {
+        hello = true;
+        this.onText(ws, e.data);
+      } else {
+        this.frame(e.data);
+      }
+    };
+    ws.onclose = () => {
+      if (gen !== this.gen) return;
+      this.timers.clearInterval(this.ping);
+      this.cipher = null;
+      this.retry(gen, hello);
+    };
+    ws.onerror = () => {};
+  }
+
+  retry(gen, reached) {
+    if (!this.wanted || gen !== this.gen) return;
+    if (['refused', 'othertv', 'off'].includes(this.status)) return;
+    this.failures++;
+    // Never reached the TV three times in a row: it moved or is off.
+    if (!reached && this.failures >= 3) this.set('unreachable');
+    else if (!['busy', 'notready'].includes(this.status)) this.set('lost');
+    const wait = Math.min(this.failures, 3) * 1000;
+    this.timers.clearTimeout(this.again);
+    this.again = this.timers.setTimeout(() => { if (this.wanted && gen === this.gen) this.open(); }, wait);
+  }
+
+  onText(ws, data) {
+    let m;
+    try { m = JSON.parse(data); } catch (_) { return; }
+    if (!m || typeof m !== 'object') return;
+    if (m.vtv === 'remote') return this.join(ws, m);
+    switch (m.j) {
+      case 'ok':
+        this.cipher = new Cipher(this.session);
+        this.failures = 0;
+        this.pending.clear();
+        this.set('connected');
+        this.timers.clearInterval(this.ping);
+        this.ping = this.timers.setInterval(() => this.sendPing(), 2000);
+        this.sendPing();
+        return;
+      case 'asking': return;
+      case 'busy': case 'notready': this.set(m.j); return;
+      case 'off': this.wanted = false; this.set('off'); return;
+      default: this.wanted = false; this.set('refused');
+    }
+  }
+
+  join(ws, hello) {
+    if (typeof hello.id !== 'string' || typeof hello.c !== 'string') return;
+    this.tvName = typeof hello.n === 'string' ? hello.n : '';
+    if (hello.id !== this.cred.tv) {
+      this.wanted = false;
+      this.set('othertv');
+      try { ws.close(); } catch (_) {}
+      return;
+    }
+    const key = unb64u(this.cred.key);
+    const nonce = b64u(this.random(18));
+    const aad = 'vtv-remote/join/web/' + hello.id + '/' + hello.c;
+    const sealed = sealJoin(key, {n: this.name, k: 'web', t: Date.now()}, aad, this.random(12));
+    this.session = sessionKey(key, hello.c, nonce);
+    this.onChange();
+    try {
+      ws.send(JSON.stringify({m: 'web', n: nonce, kid: this.cred.kid, b: sealed}));
+    } catch (_) {}
+  }
+
+  frame(data) {
+    const opened = this.cipher && this.cipher.open(data);
+    if (!opened) return;
+    const m = opened.json, now = this.now();
+    if (m.y === 'ack') {
+      const sent = this.pending.get(m.q);
+      if (sent) {
+        this.pending.delete(m.q);
+        this.latency.add(now - sent.at, typeof m.d === 'number' ? m.d : 0, sent.press);
+        if (sent.press) this.onChange();
+      }
+    } else if (m.y === 'po') {
+      this.latency.add(now - (m.t || 0), m.d || 0, false);
+    } else if (m.y === 's') {
+      this.state = m;
+      this.onChange();
+    } else if (this.onMessage) {
+      this.onMessage(m);
+    }
+    if (this.pending.size > 64) {
+      for (const [q, s] of this.pending) if (now - s.at > 10000000) this.pending.delete(q);
+    }
+  }
+
+  send(json, press = false, track = true) {
+    const cipher = this.cipher, ws = this.ws;
+    if (!cipher || !ws) return false;
+    const at = this.now();
+    const sealed = cipher.seal(json);
+    if (track) this.pending.set(sealed.seq, {at, press});
+    try { ws.send(sealed.frame); } catch (_) {}
+    return true;
+  }
+
+  sendPing() { this.send({y: 'p', t: Math.round(this.now())}, false, false); }
+  key(code, action) { return this.send({y: 'k', c: code, a: action}, action !== 'u'); }
+  action(id) { return this.send({y: 'a', i: id}, true); }
+  openTab(tab) { return this.send({y: 'o', i: tab}, true); }
+  text(field, value, submit) {
+    const m = {y: 't', f: field, v: value};
+    if (submit) m.s = true;
+    return this.send(m);
+  }
+
+  /** The page goes away (hidden): a bye, then the socket. */
+  stop() {
+    this.wanted = false;
+    this.gen++;
+    this.timers.clearTimeout(this.again);
+    this.timers.clearInterval(this.ping);
+    if (this.cipher && this.ws) {
+      try { this.ws.send(this.cipher.seal({y: 'x'}).frame); } catch (_) {}
+    }
+    try { this.ws && this.ws.close(); } catch (_) {}
+    this.ws = null;
+    this.cipher = null;
+    this.status = 'idle';
+  }
+}
+
+// VTV_CORE_END
+
+// --------------------------------------------------------------------- UI
+
+const ICONS = {
+  back: 'M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z',
+  home: 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z',
+  guide: 'M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z',
+  info: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z',
+  options: 'M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z',
+  recall: 'M13 3c-4.97 0-9 4.03-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42C8.27 19.99 10.51 21 13 21c4.97 0 9-4.03 9-9s-4.03-9-9-9zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z',
+  rewind: 'M11 18V6l-8.5 6 8.5 6zm.5-6l8.5 6V6l-8.5 6z',
+  forward: 'M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z',
+  chDown: 'M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z',
+  chUp: 'M7.41 15.41L12 10.83l4.59 4.58L18 14l-6-6-6 6z',
+  play: 'M8 5v14l11-7z',
+  pause: 'M6 19h4V5H6v14zm8-14v14h4V5h-4z',
+  sound: 'M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z',
+  volDown: 'M18.5 12c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM5 9v6h4l5 5V4L9 9H5z',
+  volUp: 'M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z',
+  muted: 'M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z',
+  arrow: 'M7.41 15.41L12 10.83l4.59 4.58L18 14l-6-6-6 6z',
+  search: 'M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z',
+  grid: 'M3 3v8h8V3H3zm6 6H5V5h4v4zm-6 4v8h8v-8H3zm6 6H5v-4h4v4zm4-16v8h8V3h-8zm6 6h-4V5h4v4zm-6 4v8h8v-8h-8zm6 6h-4v-4h4v4z',
+  sports: 'M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94.63 1.5 1.98 2.63 3.61 2.96V19H7v2h10v-2h-4v-3.1c1.63-.33 2.98-1.46 3.61-2.96C19.08 12.63 21 10.55 21 8V7c0-1.1-.9-2-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2v1z',
+  tv: 'M21 6h-7.59l3.29-3.29L16 2l-4 4-4-4-.71.71L10.59 6H3c-1.1 0-2 .89-2 2v12c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.11-.9-2-2-2zm0 14H3V8h18v12zM9 10v8l7-4z',
+  ondemand: 'M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-8 12.5v-9l6 4.5-6 4.5z',
+  movie: 'M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4h-4z',
+  music: 'M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z',
+  news: 'M22 3l-1.67 1.67L18.67 3 17 4.67 15.33 3l-1.66 1.67L12 3l-1.67 1.67L8.67 3 7 4.67 5.33 3 3.67 4.67 2 3v16c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V3zM11 19H4v-6h7v6zm9 0h-7v-2h7v2zm0-4h-7v-2h7v2zm0-4H4V8h16v3z',
+  record: 'M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zm0-5C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8z',
+  settings: 'M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z',
+  full: 'M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z',
+  touch: 'M9 11.24V7.5C9 6.12 10.12 5 11.5 5S14 6.12 14 7.5v3.74c1.21-.81 2-2.18 2-3.74C16 5.01 13.99 3 11.5 3S7 5.01 7 7.5c0 1.56.79 2.93 2 3.74zm9.84 4.63l-4.54-2.26c-.17-.07-.35-.11-.54-.11H13v-6c0-.83-.67-1.5-1.5-1.5S10 6.67 10 7.5v10.74l-3.43-.72c-.08-.01-.15-.03-.24-.03-.31 0-.59.13-.79.33l-.79.8 4.94 4.94c.27.27.65.44 1.06.44h6.79c.75 0 1.33-.55 1.44-1.28l.75-5.27c.01-.07.02-.14.02-.2 0-.62-.38-1.16-.91-1.38z',
+  gamepad: 'M15 7.5V2H9v5.5l3 3 3-3zM7.5 9H2v6h5.5l3-3-3-3zM9 16.5V22h6v-5.5l-3-3-3 3zM16.5 9l-3 3 3 3H22V9h-5.5z',
+  apps: 'M4 8h4V4H4v4zm6 12h4v-4h-4v4zm-6 0h4v-4H4v4zm0-6h4v-4H4v4zm6 0h4v-4h-4v4zm6-10v4h4V4h-4zm-6 4h4V4h-4v4zm6 6h4v-4h-4v4zm0 6h4v-4h-4v4z',
+};
+
+const svg = name => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICONS[name] + '"/></svg>';
+
+const TAB_ICONS = {Home: 'home', search: 'search', multiview: 'grid', sports: 'sports', TV: 'tv',
+  ondemand: 'ondemand', hub: 'movie', music: 'music', news: 'news', recordings: 'record', settings: 'settings'};
+
+/** The TV pill's tabs (not More's), then Settings, always (the app's tiles). */
+function tilesFor(state) {
+  const tabs = state && Array.isArray(state.tabs) ? state.tabs : [];
+  return [
+    ...tabs.filter(tab => tab && typeof tab.i === 'string' && !tab.m && tab.i !== 'settings')
+      .map(tab => ({id: tab.i, label: tab.i === 'sports' ? 'Sports Trak' : tab.i === 'music' ? 'V-Musik'
+        : tab.i === 'news' ? t('News') : t(tab.l || tab.i)})),
+    {id: 'settings', label: t('Settings'), settings: true},
+  ];
+}
+
+/** A tap on the card goes full screen: a channel, a movie, an episode. */
+function canFullScreen(now) {
+  return !!now && ['live', 'catchup', 'movie'].includes(now.k);
+}
+
+function clock(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+  const ss = String(s % 60).padStart(2, '0');
+  return h ? h + ':' + String(m).padStart(2, '0') + ':' + ss : m + ':' + ss;
+}
+
+/** How far along: a live programme by the clock, a file by its place. */
+function progressOf(now, at) {
+  if (now.a && now.b && now.b > now.a) return Math.min(1, Math.max(0, (at - now.a) / (now.b - now.a)));
+  if (now.d) return Math.min(1, Math.max(0, (now.p || 0) / now.d));
+  return null;
+}
+
+function nowHtml(now, opts) {
+  if (!now) {
+    return '<div class="logo">' + svg('tv') + '</div><div class="text"><div class="title">' +
+      esc(opts.tvName || 'Vesper Remote') + '</div><div class="sub">' +
+      esc(opts.status || t('Nothing is playing on the TV')) + '</div></div>';
+  }
+  const live = now.k === 'live' || now.k === 'catchup';
+  const logo = typeof now.l === 'string' && /^https?:\/\//.test(now.l)
+    ? '<img src="' + esc(now.l) + '" alt="" referrerpolicy="no-referrer">'
+    : svg(now.k === 'music' ? 'music' : now.k === 'movie' ? 'movie' : 'tv');
+  const tag = live ? (now.k === 'catchup' ? '<span class="tag cu">' + esc(t('Catch-up')) + '</span>' : '<span class="tag">LIVE</span>') : '';
+  const p = progressOf(now, opts.at);
+  const right = !live && now.d ? '<div class="sub">' + clock(now.p || 0) + ' / ' + clock(now.d) + '</div>' : '';
+  return '<div class="logo">' + logo + '</div><div class="text"><div class="title">' + tag +
+    (now.z ? svg('pause') : '') + '<span>' + esc(now.t || '') + '</span></div>' +
+    (now.u ? '<div class="sub">' + esc(now.u) + '</div>' : '') + right +
+    (p == null ? '' : '<div class="bar"><i style="width:' + (p * 100).toFixed(1) + '%"></i></div>') +
+    (opts.status ? '<div class="sub" style="color:var(--gold)">' + esc(opts.status) + '</div>' : '') +
+    '</div>' + (canFullScreen(now) ? '<div class="full">' + svg('full') + '</div>' : '');
+}
+
+/** The line for a status (null = connected, nothing to say). */
+function statusText(status, tv) {
+  tv = tv || 'TV';
+  switch (status) {
+    case 'connected': return null;
+    case 'idle': case 'connecting': return t('Connecting to {tv}…', {tv});
+    case 'lost': return t('Reconnecting...');
+    case 'busy': return t('{tv} is asking about another phone. Try again.', {tv});
+    case 'notready': return t('Pick a profile on {tv} first', {tv});
+    case 'off': return t('Turn on Play on TV on {tv}', {tv});
+    default: return null;
+  }
+}
+
+/** A message over the whole page (no way on from here but a new scan). */
+function coverText(status) {
+  switch (status) {
+    case 'nokey': return t('Scan the QR code on your TV: Settings > Backup & devices > Vesper Remote.');
+    case 'refused': return t('This TV no longer knows this phone. Scan the QR code on the TV again.');
+    case 'othertv': return t('This is another TV. Scan the QR code on the TV you want to use.');
+    case 'unreachable': return t("Can't reach the TV. Is VesperTV open on it? If its address changed, scan its QR code again.");
+    default: return null;
+  }
+}
+
+/** The touch pad's gestures (the app's TouchPadGestures): a swiped step is
+ *  decided, not sent: at the lift or the next `step` it goes out as one
+ *  complete press (down + up, a D-pad tap); only a finger kept still
+ *  `holdMs` on a step sends that arrow DOWN, held until the lift. A key is
+ *  never left down during an ordinary swipe (the TV's repeats fired the
+ *  player's Right behind the options row, owner on 1339). A tap = OK, a
+ *  long press = OK held. `onKey(zone, down)` sends keys as the D-pad does. */
+function touchPadGestures(onKey, onArrow, onHold) {
+  const slop = 12, step = 40, longPressMs = 450, holdMs = 300;
+  const opposite = {up: 'down', down: 'up', left: 'right', right: 'left'};
+  let start = null, anchor = null, downMs = 0, moved = false, holdingOk = false,
+    pending = null, stillMs = 0, stillAt = null, held = null;
+  const tap = zone => { onKey(zone, true); onKey(zone, false); if (onArrow) onArrow(zone); };
+  return {
+    get active() { return start !== null; },
+    down(x, y, ms) {
+      start = {x, y}; anchor = {x, y}; stillAt = {x, y}; downMs = ms;
+      moved = false; holdingOk = false; pending = null; held = null;
+    },
+    move(x, y, ms) {
+      if (!start || holdingOk) return;
+      if (!moved && Math.hypot(x - start.x, y - start.y) > slop) moved = true;
+      if (!moved) return;
+      if (Math.hypot(x - stillAt.x, y - stillAt.y) > slop) { stillAt = {x, y}; stillMs = ms; }
+      const dx = x - anchor.x, dy = y - anchor.y, horizontal = Math.abs(dx) >= Math.abs(dy);
+      const a = horizontal ? dx : dy;
+      const zone = horizontal ? (a > 0 ? 'right' : 'left') : (a > 0 ? 'down' : 'up');
+      if (held !== null) {
+        if (zone === held) { anchor = {x, y}; return; }
+        if (zone !== opposite[held] || Math.abs(a) < step) return;
+        const h = held; held = null; onKey(h, false);
+      } else if (Math.abs(a) < (pending === null ? slop * 2 : step)) {
+        return;
+      } else if (pending !== null) {
+        tap(pending);
+      }
+      pending = zone; stillAt = {x, y}; stillMs = ms; anchor = {x, y};
+    },
+    tick(ms) {
+      if (!start) return;
+      if (!moved && !holdingOk && ms - downMs >= longPressMs) {
+        holdingOk = true; onKey('ok', true); if (onArrow) onArrow('ok'); if (onHold) onHold('ok'); return;
+      }
+      if (pending !== null && ms - stillMs >= holdMs) {
+        held = pending; pending = null; onKey(held, true);
+        if (onArrow) onArrow(held); if (onHold) onHold(held);
+      }
+    },
+    up() {
+      if (!start) return;
+      if (holdingOk) onKey('ok', false);
+      else if (held !== null) onKey(held, false);
+      else if (pending !== null) tap(pending);
+      else if (!moved) tap('ok');
+      pending = null; held = null; start = null;
+    },
+    cancel() {
+      if (start) { if (holdingOk) onKey('ok', false); if (held !== null) onKey(held, false); }
+      pending = null; held = null; start = null;
+    },
+  };
+}
+
+/** Where a finger on the pad lands (the app's RemoteDpad.zoneAt). */
+function zoneAt(x, y, size) {
+  const dx = x - size / 2, dy = y - size / 2, r = Math.hypot(dx, dy);
+  if (r > size / 2) return null;
+  if (r < size * 0.21) return 'ok';
+  const a = Math.atan2(dy, dx);
+  if (a >= -Math.PI / 4 && a < Math.PI / 4) return 'right';
+  if (a >= Math.PI / 4 && a < 3 * Math.PI / 4) return 'down';
+  if (a >= -3 * Math.PI / 4 && a < -Math.PI / 4) return 'up';
+  return 'left';
+}
+
+/** The page's own key, from the '#' (kept) or from before. */
+function credentials(hash, storage) {
+  const fresh = parseKey(hash);
+  try {
+    if (fresh) {
+      storage.setItem('vesper_remote_web', JSON.stringify(fresh));
+      return fresh;
+    }
+    const kept = JSON.parse(storage.getItem('vesper_remote_web') || 'null');
+    return kept && parseKey(kept.tv + '.' + kept.kid + '.' + kept.key) ? kept : null;
+  } catch (_) {
+    return fresh;
+  }
+}
+
+function buzz() {
+  try { if (navigator.vibrate) navigator.vibrate(8); } catch (_) {}
+}
+
+function start() {
+  const $ = id => document.getElementById(id);
+  const cred = credentials(location.hash, window.localStorage);
+  const link = cred && new Link({
+    cred,
+    url: 'ws://' + location.host + '/vtv-play/remote',
+    name: deviceName(navigator.userAgent || ''),
+    WS: WebSocket,
+    now: () => performance.now() * 1000,
+    random: n => crypto.getRandomValues(new Uint8Array(n)),
+    timers: {setTimeout: setTimeout.bind(window), clearTimeout: clearTimeout.bind(window),
+      setInterval: setInterval.bind(window), clearInterval: clearInterval.bind(window)},
+    onChange: () => render(),
+  });
+
+  // The rows of keys.
+  const keyHtml = (k) => '<div class="key' + (k.big ? ' big' : '') + '" data-' + (k.code ? 'code="' + k.code : 'action="' + k.action) +
+    '" id="' + k.id + '" role="button" aria-label="' + esc(k.label) + '">' + svg(k.icon) + '</div>';
+  $('keys').innerHTML = [
+    {id: 'kBack', icon: 'back', label: t('Back'), code: KEYS.back},
+    {id: 'kHome', icon: 'home', label: t('Home'), action: 'home'},
+    {id: 'kGuide', icon: 'guide', label: t('Guide'), action: 'guide'},
+    {id: 'kInfo', icon: 'info', label: t('Info'), action: 'info'},
+    {id: 'kOptions', icon: 'options', label: t('Options'), action: 'options'},
+    {id: 'kRecall', icon: 'recall', label: t('Recall'), action: 'opt:recall'},
+  ].map(keyHtml).join('');
+  $('play').innerHTML = [
+    {id: 'kRw', icon: 'rewind', label: t('Rewind'), code: KEYS.rewind},
+    {id: 'kChDown', icon: 'chDown', label: 'CH-', code: KEYS.channelDown},
+    {id: 'kPlay', icon: 'pause', label: t('Play / Pause'), code: KEYS.playPause, big: true},
+    {id: 'kChUp', icon: 'chUp', label: 'CH+', code: KEYS.channelUp},
+    {id: 'kFf', icon: 'forward', label: t('Fast forward'), code: KEYS.fastForward},
+    {id: 'kMute', icon: 'sound', label: t('Mute'), action: 'mute'},
+  ].map(keyHtml).join('');
+  // Volume - / Mute / + (a TV that offers them: state.vo); held = repeats.
+  $('vol').innerHTML =
+    keyHtml({id: 'kVolMute', icon: 'sound', label: t('Mute'), action: 'volume_mute'}) +
+    keyHtml({id: 'kVolDown', icon: 'volDown', label: t('Volume down'), action: 'volume_down'}) +
+    '<div id="volText"></div>' +
+    keyHtml({id: 'kVolUp', icon: 'volUp', label: t('Volume up'), action: 'volume_up'});
+  $('pad').innerHTML = ['up', 'down', 'left', 'right'].map(d => '<div class="arrow ' + d + '">' + svg('arrow') + '</div>').join('') +
+    '<div class="ok">OK</div>';
+  $('sectionsLabel').textContent = t('Sections');
+  $('touch').textContent = t('Swipe to move, tap for OK');
+
+  // D-pad or touch pad: this phone's choice, kept in the browser.
+  let touchOn = false;
+  try { touchOn = window.localStorage.getItem('vesper_remote_pad') === 'touch'; } catch (_) {}
+  const showPadKind = () => {
+    $('pad').classList.toggle('hidden', touchOn);
+    $('touch').classList.toggle('hidden', !touchOn);
+    $('padKind').innerHTML = svg(touchOn ? 'gamepad' : 'touch');
+    $('padKind').setAttribute('aria-label', touchOn ? t('D-pad') : t('Touch pad'));
+  };
+  showPadKind();
+  $('padKind').addEventListener('click', () => {
+    touchOn = !touchOn;
+    buzz();
+    try { window.localStorage.setItem('vesper_remote_pad', touchOn ? 'touch' : 'pad'); } catch (_) {}
+    showPadKind();
+  });
+  $('tbSend').textContent = t('Send');
+
+  // A key: down when the finger lands, up when it lifts (a hold is a hold).
+  for (const row of [$('keys'), $('play'), $('vol')]) {
+    row.addEventListener('pointerdown', e => {
+      const el = e.target.closest('.key');
+      if (!el || !link) return;
+      e.preventDefault();
+      buzz();
+      el.classList.add('down');
+      const a = el.dataset.action;
+      if (a === 'volume_up' || a === 'volume_down') {
+        // Held: again after 400 ms, then every 150 ms, until the finger lifts.
+        link.action(a);
+        let repeat = setTimeout(function again() {
+          link.action(a);
+          repeat = setTimeout(again, 150);
+        }, 400);
+        try { el.setPointerCapture(e.pointerId); } catch (_) {}
+        const stop = () => {
+          clearTimeout(repeat);
+          el.removeEventListener('pointerup', stop);
+          el.removeEventListener('pointercancel', stop);
+          el.removeEventListener('lostpointercapture', stop);
+          el.classList.remove('down');
+        };
+        el.addEventListener('pointerup', stop);
+        el.addEventListener('pointercancel', stop);
+        el.addEventListener('lostpointercapture', stop);
+        return;
+      }
+      if (el.dataset.action) {
+        link.action(el.dataset.action);
+        setTimeout(() => el.classList.remove('down'), 120);
+        return;
+      }
+      const code = Number(el.dataset.code);
+      link.key(code, 'd');
+      try { el.setPointerCapture(e.pointerId); } catch (_) {}
+      const up = () => {
+        el.removeEventListener('pointerup', up);
+        el.removeEventListener('pointercancel', up);
+        el.removeEventListener('lostpointercapture', up);
+        el.classList.remove('down');
+        link.key(code, 'u');
+      };
+      el.addEventListener('pointerup', up);
+      el.addEventListener('pointercancel', up);
+      el.addEventListener('lostpointercapture', up);
+    });
+  }
+
+  // The pad: one key per finger.
+  const pad = $('pad'), fingers = new Map();
+  pad.addEventListener('pointerdown', e => {
+    if (!link) return;
+    const box = pad.getBoundingClientRect();
+    const zone = zoneAt(e.clientX - box.left, e.clientY - box.top, box.width);
+    if (!zone) return;
+    e.preventDefault();
+    buzz();
+    try { pad.setPointerCapture(e.pointerId); } catch (_) {}
+    fingers.set(e.pointerId, zone);
+    link.key(KEYS[zone], 'd');
+    const ripple = document.createElement('div');
+    ripple.className = 'ripple';
+    ripple.style.left = (e.clientX - box.left) + 'px';
+    ripple.style.top = (e.clientY - box.top) + 'px';
+    pad.appendChild(ripple);
+    setTimeout(() => ripple.remove(), 450);
+  });
+  const padUp = e => {
+    const zone = fingers.get(e.pointerId);
+    if (!zone) return;
+    fingers.delete(e.pointerId);
+    link.key(KEYS[zone], 'u');
+  };
+  pad.addEventListener('pointerup', padUp);
+  pad.addEventListener('pointercancel', padUp);
+  pad.addEventListener('lostpointercapture', padUp);
+
+  // The touch pad: one finger at a time, keys as the D-pad's.
+  const touch = $('touch');
+  let touchFinger = null, touchTimer = null;
+  const flash = zone => {
+    buzz();
+    const el = document.createElement('div');
+    el.className = 'flash' + (zone === 'ok' ? ' ok' : '');
+    if (zone !== 'ok') {
+      el.innerHTML = svg('arrow');
+      const at = {up: 'top:8%;left:50%;transform:translateX(-50%)',
+        down: 'bottom:8%;left:50%;transform:translateX(-50%) rotate(180deg)',
+        left: 'left:8%;top:50%;transform:translateY(-50%) rotate(-90deg)',
+        right: 'right:8%;top:50%;transform:translateY(-50%) rotate(90deg)'}[zone];
+      el.setAttribute('style', at);
+    }
+    touch.appendChild(el);
+    setTimeout(() => el.remove(), 340);
+  };
+  const gestures = touchPadGestures((zone, down) => { if (link) link.key(KEYS[zone], down ? 'd' : 'u'); }, flash, buzz);
+  const touchEnd = (e, cancelled) => {
+    if (e.pointerId !== touchFinger) return;
+    cancelled ? gestures.cancel() : gestures.up();
+    clearInterval(touchTimer);
+    touchFinger = null;
+  };
+  touch.addEventListener('pointerdown', e => {
+    if (!link) return;
+    e.preventDefault();
+    if (touchFinger !== null) { gestures.cancel(); clearInterval(touchTimer); touchFinger = null; return; }
+    touchFinger = e.pointerId;
+    try { touch.setPointerCapture(e.pointerId); } catch (_) {}
+    gestures.down(e.clientX, e.clientY, performance.now());
+    touchTimer = setInterval(() => gestures.tick(performance.now()), 30);
+  });
+  touch.addEventListener('pointermove', e => {
+    if (e.pointerId === touchFinger) gestures.move(e.clientX, e.clientY, performance.now());
+  });
+  touch.addEventListener('pointerup', e => touchEnd(e, false));
+  touch.addEventListener('pointercancel', e => touchEnd(e, true));
+
+  // The tiles and the card: a tap.
+  $('tiles').addEventListener('click', e => {
+    const el = e.target.closest('.tile');
+    if (!el || !link) return;
+    buzz();
+    el.classList.add('down');
+    setTimeout(() => el.classList.remove('down'), 140);
+    if (el.dataset.settings) link.action('settings');
+    else link.openTab(el.dataset.tab);
+  });
+  $('now').addEventListener('click', () => {
+    if (!link || link.status !== 'connected' || !canFullScreen(link.state && link.state.now)) return;
+    buzz();
+    link.action('full_screen');
+  });
+
+  // Typing into the TV's field: every change goes over whole, the action
+  // key presses the TV's.
+  let fieldId = null, closedFor = null;
+  const input = $('tbInput');
+  input.addEventListener('input', () => { if (fieldId) link.text(fieldId, input.value, false); });
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && fieldId) {
+      e.preventDefault();
+      link.text(fieldId, input.value, true);
+    }
+  });
+  $('tbSend').addEventListener('click', () => { if (fieldId) link.text(fieldId, input.value, true); });
+  $('tbClose').addEventListener('click', () => { closedFor = fieldId; input.blur(); render(); });
+
+  let lastTiles = '';
+  function render() {
+    const status = link ? link.status : 'nokey';
+    const state = link && link.status === 'connected' ? link.state : null;
+    const tv = (link && link.tvName) || 'TV';
+    $('tvName').textContent = link && link.tvName ? link.tvName : 'Vesper Remote';
+    $('dot').className = 'dot' + (status === 'connected' ? ' on' : '');
+    const cover = coverText(status);
+    $('cover').classList.toggle('hidden', !cover);
+    if (cover) $('coverText').textContent = cover;
+    const now = state ? state.now : null;
+    $('now').classList.toggle('tap', canFullScreen(now));
+    $('now').innerHTML = nowHtml(now, {tvName: link && link.tvName, status: statusText(status, tv), at: Date.now()});
+    for (const id of ['keys', 'padwrap', 'play']) $(id).classList.toggle('off', status !== 'connected');
+    // Tiles only change with the TV's tabs or the lit one.
+    const tiles = state ? tilesFor(state) : [];
+    const html = tiles.map(tile => '<div class="tile glass' + (state.sec === tile.id ? ' lit' : '') + '" role="button" ' +
+      (tile.settings ? 'data-settings="1"' : 'data-tab="' + esc(tile.id) + '"') + '>' +
+      svg(TAB_ICONS[tile.id] || 'apps') + '<span>' + esc(tile.label) + '</span></div>').join('');
+    if (html !== lastTiles) { $('tiles').innerHTML = html; lastTiles = html; }
+    $('sections').classList.toggle('hidden', !state);
+    // A TV with Volume keys has its Mute there.
+    const vol = state && (state.vo === 'system' || state.vo === 'player') ? state.vo : '';
+    $('vol').classList.toggle('hidden', !vol);
+    $('kMute').classList.toggle('hidden', !!vol);
+    if (vol) {
+      const vm = !!state.vm;
+      const vk = $('kVolMute');
+      vk.innerHTML = svg(vm ? 'muted' : 'sound');
+      vk.classList.toggle('lit', vm);
+      vk.setAttribute('aria-label', vm ? t('Sound on') : t('Mute'));
+      const whose = vol === 'player' ? t('VesperTV volume') : t('Box volume');
+      $('volText').textContent = vm ? whose + ' · ' + t('Muted')
+        : typeof state.vl === 'number' ? whose + ' ' + state.vl + ' %' : whose;
+      $('volText').classList.toggle('muted', vm);
+      $('vol').classList.toggle('off', status !== 'connected');
+    }
+    const muted = !!(state && state.mu);
+    const mute = $('kMute');
+    mute.innerHTML = svg(muted ? 'muted' : 'sound');
+    mute.classList.toggle('lit', muted);
+    mute.setAttribute('aria-label', muted ? t('Sound on') : t('Mute'));
+    $('kPlay').innerHTML = svg(now && now.z ? 'play' : 'pause');
+    $('latency').textContent = link ? link.latency.line() : '';
+    // The text box follows the TV's focused field.
+    const field = state && state.fld && typeof state.fld.id === 'string' ? state.fld : null;
+    const show = !!field && closedFor !== field.id;
+    $('textbox').classList.toggle('hidden', !show);
+    if (field && field.id !== fieldId) {
+      fieldId = field.id;
+      input.type = field.k === 'password' ? 'password' : field.k === 'email' ? 'email' : field.k === 'url' ? 'url' : 'text';
+      input.inputMode = field.k === 'number' ? 'numeric' : '';
+      input.setAttribute('enterkeyhint', field.a || 'done');
+      input.value = field.k === 'password' ? '' : (field.v || '');
+      $('tbLabel').textContent = field.l || t('Type for the TV');
+    } else if (!field) {
+      fieldId = null;
+    }
+  }
+
+  // Add to Home Screen: says how, until it's done.
+  const standalone = window.navigator.standalone || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  if (!standalone && link) {
+    $('hint').textContent = t('Add this page to your Home screen to keep the remote one tap away.');
+    $('hint').classList.remove('hidden');
+  }
+
+  // A new code scanned with this page already open: only the part after
+  // the '#' changes, the browser keeps the page (and its old key). Start
+  // again with the new one (after "scan again", a forgotten phone).
+  window.addEventListener('hashchange', () => {
+    const fresh = parseKey(location.hash);
+    if (!fresh || (cred && fresh.kid === cred.kid && fresh.key === cred.key)) return;
+    if (link) link.stop();
+    location.reload();
+  });
+
+  // Away = the TV lets go at once (a bye); back = connect again.
+  document.addEventListener('visibilitychange', () => {
+    if (!link) return;
+    if (document.hidden) { link.stop(); render(); } else { link.start(); }
+  });
+  render();
+  if (link) link.start();
+  setInterval(() => { if (link && link.status === 'connected') render(); }, 1000);
+}
+
+if (typeof document !== 'undefined' && document.getElementById('app')) start();
+</script>
+</body>
+</html>

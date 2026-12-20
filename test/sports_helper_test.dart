@@ -106,7 +106,8 @@ void main() {
       helperReply = (_) => http.Response('Access Denied', 403);
       final service = SportsService.forTesting(client, backoff: EspnBackoff());
       await service.gamesForDay([nhl], day);
-      expect(service.lastError, contains('Sports helper too'));
+      expect(service.lastError, contains('VPN helper too'));
+      expect(service.lastRefused, isTrue);
     });
 
     test('Android without the helper: offer it', () async {
@@ -114,7 +115,8 @@ void main() {
       directReply = (_) => http.Response('Access Denied', 403);
       final service = SportsService.forTesting(client, backoff: EspnBackoff());
       await service.gamesForDay([nhl], day);
-      expect(service.lastError, contains('add the Sports helper'));
+      expect(service.lastError, contains('add the VPN helper'));
+      expect(service.lastRefused, isTrue);
     });
 
     test('elsewhere: another server or no VPN', () async {
@@ -123,7 +125,17 @@ void main() {
       final service = SportsService.forTesting(client, backoff: EspnBackoff());
       await service.gamesForDay([nhl], day);
       expect(service.lastError, contains('turn the VPN off.'));
-      expect(service.lastError, isNot(contains('Sports helper')));
+      expect(service.lastError, isNot(contains('VPN helper')));
     });
+  });
+
+  test('a 429 (slow down) is not a refusal; a good answer clears it',
+      () async {
+    final nhl = sportsLeagueById('nhl')!;
+    directReply = (_) => http.Response('', 429, headers: {'retry-after': '5'});
+    SportsHelper.debugInstalled = false;
+    final service = SportsService.forTesting(client, backoff: EspnBackoff());
+    await service.gamesForDay([nhl], DateTime(2026, 12, 3));
+    expect(service.lastRefused, isFalse);
   });
 }

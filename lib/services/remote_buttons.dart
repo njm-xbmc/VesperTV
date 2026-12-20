@@ -227,6 +227,9 @@ abstract interface class RemotePlayerTarget {
   /// [step] 1 = fast forward, -1 = rewind (the remote's FF / RW keys).
   void skip(int step);
   void showInfo();
+
+  /// The options row (the remote's Down twice; Vesper Remote's Options).
+  void showOptions();
   void cycleFit();
   void openMultiview();
   void close();

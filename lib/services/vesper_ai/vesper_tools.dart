@@ -1,11 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show SocketException;
 
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import 'package:media_kit/media_kit.dart' as mk;
 import 'package:video_player_hdr/video_player_hdr.dart';
 
+import '../content_update_time.dart';
+import '../content_updates.dart';
 import '../live_group_styles.dart';
 import '../live_style_scene.dart';
 import '../my_live_styles.dart';
@@ -14,6 +18,7 @@ import '../../models/archive_models.dart';
 import '../../models/channel.dart';
 import '../../models/epg_program.dart';
 import '../../models/hub_collection.dart';
+import '../../models/m3u_group.dart';
 import '../../models/playlist_profile.dart';
 import '../../models/sports.dart';
 import '../../models/viewer_profile.dart';
@@ -22,6 +27,7 @@ import '../../utils/group_colors.dart';
 import '../../utils/poster_look.dart';
 import '../../utils/subtitle_style.dart';
 import '../../utils/title_search.dart';
+import '../addon_import.dart';
 import '../addon_service.dart';
 import '../app_preferences.dart';
 import '../archive_playback_preferences.dart';
@@ -39,6 +45,12 @@ import '../device_memory_service.dart';
 import '../dispatcharr.dart';
 import '../episode_alerts.dart';
 import '../live_sources.dart';
+import '../media_server_api.dart';
+import '../plex_api.dart';
+import '../silo_api.dart';
+import '../xtream_api_service.dart';
+import '../xtream_switch.dart';
+import '../../utils/xtream.dart';
 import '../music/music_library.dart';
 import '../music/music_lyrics.dart' show cleanSongTitle;
 import '../music/music_models.dart';
@@ -66,7 +78,14 @@ import '../tracker_sync.dart';
 import '../storage_service.dart';
 import '../stream_languages.dart';
 import '../subtitle_tracks.dart';
+import '../title_link.dart';
 import '../user_groups.dart';
+import '../user_vod_groups.dart';
+import '../streaming_sort_job.dart';
+import '../watch_providers.dart';
+import '../catalog_database.dart' show CatalogBrief;
+import '../tmdb_enrichment_service.dart' show TmdbEnrichmentService;
+import '../../utils/display_title.dart';
 import '../vod_buffering.dart';
 import 'watch_list.dart';
 import '../../utils/adult_groups.dart';
@@ -80,6 +99,7 @@ import '../../widgets/data_pool_card.dart';
 import '../../widgets/desktop_data_pool_card.dart';
 import '../../widgets/desktop_subtitles.dart';
 
+part 'add_source_tool.dart';
 part 'desktop_player_tools.dart';
 part 'epg_matching_tool.dart';
 part 'collections_tool.dart';
@@ -88,6 +108,7 @@ part 'hub_rows_tool.dart';
 part 'media_hub_tool.dart';
 part 'music_tool.dart';
 part 'my_groups_tool.dart';
+part 'my_vod_groups_tool.dart';
 part 'network_folder_tool.dart';
 part 'player_tracks.dart';
 part 'playlist_editor_tool.dart';
@@ -125,7 +146,13 @@ abstract interface class VesperHost {
 /// (the app's is in vesper_host.dart). The PIN is only ever typed on the
 /// TV's own pad: nothing here takes or returns its digits.
 abstract interface class VesperProfileControl {
+  /// Every profile (the 12-profile cap counts them all).
   List<ViewerProfile> get profiles;
+
+  /// Not offered on this device (Settings > Profiles > Profiles on this
+  /// device): never listed or switched to, other actions refused.
+  bool isHiddenHere(String id);
+
   ViewerProfile get active;
   bool get pinSet;
 
@@ -185,7 +212,15 @@ class VesperToolbox {
     this.hub,
     this.archive,
     this.episodeAlerts,
+    this.watchProviders,
+    this.sortJob,
   });
+
+  /// TMDB's watch providers for my_groups' streaming facts (null = none).
+  final WatchProviders? watchProviders;
+
+  /// The streaming-service sort (null = none here).
+  final StreamingSortJob? sortJob;
 
   /// "Notify me" shows, for the Continue Watching rows (null = none).
   final EpisodeAlerts? episodeAlerts;
@@ -263,6 +298,44 @@ class VesperToolbox {
 
   Object? lookup(String ref) => _refs[ref.trim().toLowerCase()];
 
+  /// Catalog titles an AI lists a page at a time (my_groups titles): a
+  /// short ref ("v12" a movie, "w12" a show) for an id only, so 60,000 of
+  /// them fit (a whole section sorted by hand). Kept for the app's lifetime.
+  final Map<String, String> _titleRefs = {};
+  final Map<String, String> _titleRefOf = {};
+  int _nextTitleRef = 1;
+  static const _maxTitleRefs = 60000;
+
+  String titleRef(String kind, String id) {
+    final key = '$kind|$id';
+    final existing = _titleRefOf[key];
+    if (existing != null) return existing;
+    final ref = '${kind == 'series' ? 'w' : 'v'}${_nextTitleRef++}';
+    _titleRefs[ref] = id;
+    _titleRefOf[key] = ref;
+    if (_titleRefs.length > _maxTitleRefs) {
+      final oldest = _titleRefs.keys.first;
+      final id = _titleRefs.remove(oldest);
+      _titleRefOf.remove('${oldest.startsWith('w') ? 'series' : 'vod'}|$id');
+    }
+    return ref;
+  }
+
+  /// The catalog id of [ref] for [kind]: a titles ref, or a movie / show
+  /// ref from search.
+  String? titleIdOf(String kind, String ref) {
+    final r = ref.trim().toLowerCase();
+    if (r.startsWith(kind == 'series' ? 'w' : 'v')) {
+      final id = _titleRefs[r];
+      if (id != null) return id;
+    }
+    final item = lookup(r);
+    if (kind == 'series') return item is XtreamSeries ? item.id : null;
+    return item is Channel && !item.isLive && !item.rawId.startsWith('xt_ep_')
+        ? item.id
+        : null;
+  }
+
   List<VesperTool> get tools => vesperTools;
 
   VesperTool? tool(String name) {
@@ -306,13 +379,21 @@ class VesperToolbox {
 
   bool get _manyPlaylists => playlist.shownProfiles.length > 1;
 
-  Map<String, Object?> describeChannel(Channel c, {bool withNow = true}) {
+  /// [hiddenTag]: say `hidden_group` when [c]'s group is one the viewer hid
+  /// (search with hidden groups).
+  Map<String, Object?> describeChannel(Channel c,
+      {bool withNow = true, bool hiddenTag = false}) {
     final now = c.isLive && withNow ? epg.getCurrentProgram(c.epgId) : null;
     return {
       'ref': refFor(c),
       'title': c.name,
       'kind': c.isLive ? 'live' : 'movie',
       if (c.group.isNotEmpty) 'group': c.group,
+      if (hiddenTag &&
+          (c.isLive
+              ? playlist.isInHiddenGroup(c)
+              : playlist.isSavedHiddenGroup(c.playlistId, c.group, 'vod')))
+        'hidden_group': true,
       if (_manyPlaylists) 'playlist': _playlistName(c.playlistId),
       if (now != null) 'on_now': now.title,
       if (c.hasCatchup) 'catch_up_days': c.catchupDays,
@@ -320,23 +401,40 @@ class VesperToolbox {
     };
   }
 
-  Map<String, Object?> describeSeries(XtreamSeries s) => {
+  Map<String, Object?> describeSeries(XtreamSeries s,
+          {bool hiddenTag = false}) =>
+      {
         'ref': refFor(s),
         'title': s.name,
         'kind': 'series',
+        if (hiddenTag &&
+            playlist.isSavedHiddenGroup(s.playlistId, s.categoryId, 'series'))
+          'hidden_group': true,
         if (_manyPlaylists) 'playlist': _playlistName(s.playlistId),
       };
 
   /// Live channels whose name matches [query], best first: exact name,
   /// then names starting with it, then the rest.
-  Future<List<Channel>> findLive(String query, {int limit = 20}) async {
+  /// [hiddenGroups]: also the groups the viewer hid (the search tool, when
+  /// the viewer asks; never a kids profile or a PIN-locked group).
+  Future<List<Channel>> findLive(String query,
+      {int limit = 20, bool hiddenGroups = false}) async {
     await playlist.ensureLiveChannelsLoaded();
+    // Event slots (TSN+ 05, ESPN+ 123: …) after the real networks, unless
+    // the query names a slot (Search does the same).
+    final slotsLast = !queryNamesEventSlot(query);
     return rankByName(
-        playlist.visibleChannels(category: 'tv'), query, (c) => c.name,
-        limit: limit);
+        hiddenGroups
+            ? playlist.searchChannels(hiddenGroups: true)
+            : playlist.visibleChannels(category: 'tv'),
+        query,
+        (c) => c.name,
+        limit: limit,
+        last: slotsLast ? (c) => isEventSlotName(c.name) : null);
   }
 
-  Future<List<Channel>> findMovies(String query, {int limit = 20}) async {
+  Future<List<Channel>> findMovies(String query,
+      {int limit = 20, bool hiddenGroups = false}) async {
     if (prefs.hideMoviesShows) return const [];
     final ids = playlist.shownProfiles
         .where((p) => p.isXtream)
@@ -346,7 +444,8 @@ class VesperToolbox {
     final out = <Channel>[];
     if (ids.isNotEmpty) {
       for (final c
-          in await playlist.searchVisibleVod(query, ids, limit: limit * 2)) {
+          in await playlist.searchVisibleVod(query, ids,
+              limit: limit * 2, hiddenGroups: hiddenGroups)) {
         if (seen.add(c.id)) out.add(c);
       }
     }
@@ -359,15 +458,16 @@ class VesperToolbox {
   }
 
   /// Xtream shows; M3U shows are channels ([findM3uShows]).
-  Future<List<XtreamSeries>> findSeries(String query, {int limit = 20}) async {
+  Future<List<XtreamSeries>> findSeries(String query,
+      {int limit = 20, bool hiddenGroups = false}) async {
     if (prefs.hideMoviesShows) return const [];
     final ids = playlist.shownProfiles
         .where((p) => p.isXtream)
         .map((p) => p.id)
         .toList();
     if (ids.isEmpty) return const [];
-    final found =
-        await playlist.searchVisibleSeries(query, ids, limit: limit * 2);
+    final found = await playlist.searchVisibleSeries(query, ids,
+        limit: limit * 2, hiddenGroups: hiddenGroups);
     return rankByName(found, query, (s) => s.name, limit: limit);
   }
 
@@ -447,7 +547,7 @@ const _groupSynonyms = {
 /// holds "tsn"). Within a tier, shorter names first. Matches on a piece
 /// of a word only are dropped when anything matches better.
 List<T> rankByName<T>(Iterable<T> items, String query, String Function(T) name,
-    {int limit = 20}) {
+    {int limit = 20, bool Function(T)? last}) {
   final q = spokenTokens(query);
   if (q.isEmpty) return const [];
   // A cheap pass first (cached folds): the longest real word must be in
@@ -458,20 +558,29 @@ List<T> rankByName<T>(Iterable<T> items, String query, String Function(T) name,
   final loose = TitleSearch(query);
   final spoken = TitleSearch(q.join(' '));
   final scored = <(int, int, T)>[];
+  final lastOnes = <(int, int, T)>[];
   for (final item in items) {
     final n = name(item);
     if (gate != null && !gate.matches(n)) continue;
     final score = _spokenScore(q, spokenTokens(n.replaceFirst(_tag, ''))) ??
         (loose.matches(n) || spoken.matches(n) ? 5 : null);
     if (score == null) continue;
-    scored.add((score, n.length, item));
+    (last != null && last(item) ? lastOnes : scored)
+        .add((score, n.length, item));
   }
-  if (scored.any((s) => s.$1 < 5)) scored.removeWhere((s) => s.$1 == 5);
-  scored.sort((a, b) {
+  if (scored.any((s) => s.$1 < 5) || lastOnes.any((s) => s.$1 < 5)) {
+    scored.removeWhere((s) => s.$1 == 5);
+    lastOnes.removeWhere((s) => s.$1 == 5);
+  }
+  int byScore((int, int, T) a, (int, int, T) b) {
     final s = a.$1.compareTo(b.$1);
     return s != 0 ? s : a.$2.compareTo(b.$2);
-  });
-  return [for (final s in scored.take(limit)) s.$3];
+  }
+
+  scored.sort(byScore);
+  lastOnes.sort(byScore);
+  // [last] ones after every other match ([findLive]: event slots).
+  return [for (final s in [...scored, ...lastOnes].take(limit)) s.$3];
 }
 
 /// How well [name] matches [query] as [rankByName] scores it (0 best, 5 a
@@ -839,7 +948,9 @@ final List<VesperTool> vesperTools = [
         'Search the viewer\'s own playlists for live TV channels, movies and '
         'TV shows by name. Returns refs to use with play, guide or '
         'favorites. Search with short distinctive words (a channel name '
-        'like "TSN 1", a title like "Dune").',
+        'like "TSN 1", a title like "Dune"). Groups the viewer hid are left '
+        'out unless hidden_groups is true (or their Search in hidden groups '
+        'setting is on); results from a hidden group say hidden_group.',
     schema: {
       'type': 'object',
       'properties': {
@@ -850,6 +961,13 @@ final List<VesperTool> vesperTools = [
           'description': 'What to search (default all).',
         },
         'limit': {'type': 'integer', 'description': 'Per kind, 1-30.'},
+        'hidden_groups': {
+          'type': 'boolean',
+          'description': 'Also search the groups the viewer hid. Only when '
+              'the viewer asks for it ("search hidden groups", "even the '
+              'hidden ones"). Never on a kids profile; PIN-locked groups and '
+              'channels hidden one by one stay out.',
+        },
       },
       'required': ['query'],
     },
@@ -858,23 +976,29 @@ final List<VesperTool> vesperTools = [
       if (query.isEmpty) throw VesperToolError('Say what to search for.');
       final kind = _str(args, 'kind').isEmpty ? 'all' : _str(args, 'kind');
       final limit = _int(args, 'limit', 8, max: 30);
+      // The viewer's Search in hidden groups setting, or asked this time.
+      final hidden = args['hidden_groups'] == true ||
+          box.playlist.searchesHiddenGroups;
       final out = <String, Object?>{};
       if (kind == 'all' || kind == 'live') {
         out['live'] = [
-          for (final c in await box.findLive(query, limit: limit))
-            box.describeChannel(c)
+          for (final c in await box.findLive(query,
+              limit: limit, hiddenGroups: hidden))
+            box.describeChannel(c, hiddenTag: hidden)
         ];
       }
       if (kind == 'all' || kind == 'movie') {
         out['movies'] = [
-          for (final c in await box.findMovies(query, limit: limit))
-            box.describeChannel(c)
+          for (final c in await box.findMovies(query,
+              limit: limit, hiddenGroups: hidden))
+            box.describeChannel(c, hiddenTag: hidden)
         ];
       }
       if (kind == 'all' || kind == 'series') {
         out['series'] = [
-          for (final s in await box.findSeries(query, limit: limit))
-            box.describeSeries(s),
+          for (final s in await box.findSeries(query,
+              limit: limit, hiddenGroups: hidden))
+            box.describeSeries(s, hiddenTag: hidden),
           for (final c in box.findM3uShows(query, limit: limit))
             {...box.describeChannel(c), 'kind': 'series'},
         ];
@@ -1665,6 +1789,8 @@ final List<VesperTool> vesperTools = [
         'of one group with their guide now / next (action channels, e.g. '
         'every "NBA League Pass" channel), hide / show the groups whose '
         'name contains some words (e.g. hide every group with "Turkish"), '
+        'or keep only some countries (hide keep_prefixes ["US", "CA"]: every '
+        'other group of the playlist is hidden; dry_run first), '
         'or colour TV groups (action colour: the row wears it in the TV '
         'groups column; one group by its exact name, or every group whose '
         'name contains some words; the viewer\'s own groups and the '
@@ -1685,6 +1811,31 @@ final List<VesperTool> vesperTools = [
         'action': {
           'type': 'string',
           'enum': ['list', 'channels', 'hide', 'show', 'colour', 'move'],
+        },
+        'keep_prefixes': {
+          'type': 'array',
+          'items': {'type': 'string'},
+          'description': 'For hide: hide every group of a playlist that does '
+              'NOT start with one of these country tags (["US", "CA"]: keeps '
+              '"US| ESPN" and "|CA| News", hides "UK| BBC" and "USA '
+              'Network"\'s neighbours tagged otherwise; the prefix rule of '
+              'move). Give playlist; dry_run first.',
+        },
+        'no_tag': {
+          'type': 'string',
+          'enum': ['keep', 'hide'],
+          'description': 'With keep_prefixes: groups with no country tag at '
+              'all (default keep).',
+        },
+        'playlist': {
+          'type': 'string',
+          'description': 'With keep_prefixes: the playlist, by name (needed '
+              'with several playlists).',
+        },
+        'dry_run': {
+          'type': 'boolean',
+          'description': 'With keep_prefixes: only count, and show some of '
+              'the groups it would hide.',
         },
         'prefix': {
           'type': 'string',
@@ -1775,6 +1926,9 @@ final List<VesperTool> vesperTools = [
         throw VesperToolError('This profile cannot change groups.');
       }
       if (action == 'move') return _moveGroups(box, args, tab);
+      if (action == 'hide' && args['keep_prefixes'] != null) {
+        return _keepOnlyPrefixes(box, args, caller, tab, groups);
+      }
       final words = _str(args, 'contains');
       if (words.isEmpty) throw VesperToolError('Say which groups.');
       final search = TitleSearch(words);
@@ -1822,6 +1976,7 @@ final List<VesperTool> vesperTools = [
   _epgMatchingTool,
   _settingsTool,
   _networkFolderTool,
+  _addSourceTool,
   _sourcesTool,
   _profilesTool,
   _parentalTool,
@@ -2301,6 +2456,107 @@ Future<Map<String, Object?>> _moveGroups(
     if (box._manyPlaylists)
       'playlists': [for (final id in moved.keys) box._playlistName(id)],
   };
+}
+
+/// The groups tool's hide with `keep_prefixes`: every group of one
+/// playlist whose name doesn't start with one of the tags is hidden (the
+/// [groupHasPrefix] rule); `no_tag` keep (default) / hide decides the ones
+/// with no country tag at all ([groupCountryTag]). One TV question, one
+/// save per playlist; show undoes it.
+Future<Map<String, Object?>> _keepOnlyPrefixes(
+    VesperToolbox box,
+    Map<String, Object?> args,
+    VesperCaller caller,
+    String tab,
+    List<M3uGroup> groups) async {
+  final raw = args['keep_prefixes'];
+  final keep = [
+    for (final p in raw is List ? raw : [raw])
+      if ('$p'.trim().isNotEmpty) '$p'.trim()
+  ];
+  if (keep.isEmpty) throw VesperToolError('keep_prefixes: e.g. ["US", "CA"].');
+  final hideUntagged = _str(args, 'no_tag') == 'hide';
+  final type = switch (tab) {
+    'movies' => 'vod',
+    'series' => 'series',
+    _ => 'tv',
+  };
+  final wanted = _str(args, 'playlist');
+  final ids = {for (final g in groups) g.playlistId};
+  String? found;
+  if (wanted.isNotEmpty) {
+    final folded = TitleSearch.fold(wanted);
+    found = ids
+        .where((i) => TitleSearch.fold(box._playlistName(i)) == folded)
+        .firstOrNull;
+    found ??= ids
+        .where((i) => TitleSearch.fold(box._playlistName(i)).contains(folded))
+        .firstOrNull;
+    if (found == null) {
+      throw VesperToolError('No playlist named "$wanted". Playlists: '
+          '${ids.map(box._playlistName).join(', ')}.');
+    }
+  } else if (ids.length == 1) {
+    found = ids.single;
+  } else {
+    throw VesperToolError('Say which playlist (playlist): '
+        '${ids.map(box._playlistName).join(', ')}.');
+  }
+  final id = found;
+  final mine = [for (final g in groups) if (g.playlistId == id) g.title];
+  final hide = <String>[];
+  var keptTagged = 0, keptUntagged = 0;
+  for (final title in mine) {
+    if (keep.any((p) => groupHasPrefix(title, p))) {
+      keptTagged++;
+    } else if (groupCountryTag(title) == null && !hideUntagged) {
+      keptUntagged++;
+    } else {
+      hide.add(title);
+    }
+  }
+  final name = box._playlistName(id);
+  final summary = {
+    'playlist': name,
+    'keep_prefixes': keep,
+    'hide_count': hide.length,
+    'kept_tagged': keptTagged,
+    'kept_untagged': keptUntagged,
+    'examples': hide.take(20).toList(),
+  };
+  if (args['dry_run'] == true) {
+    return {
+      'dry_run': true,
+      ...summary,
+      'note': 'Nothing changed. Call again without dry_run to hide them.',
+    };
+  }
+  if (hide.isEmpty) {
+    return {...summary, 'note': 'Nothing to hide.'};
+  }
+  await _confirmRemote(
+      box,
+      caller,
+      'An AI app wants to hide {count} groups of {playlist}.',
+      {'count': hide.length, 'playlist': name});
+  await box.playlist.setGroupsHidden(id, hide.toSet(), true, type: type);
+  return {
+    'done': 'hide',
+    ...summary,
+    'note': 'Hidden. To undo: groups show with the same words, or Settings > '
+        'Playlists & sources > Playlist Manager > Groups.',
+  };
+}
+
+/// The country tag a group's name starts with ("US| ESPN", "|UK| News",
+/// "[FR] Canal", "CA: Sports", "DE - Kino" -> US, UK, FR, CA, DE); null =
+/// none (a tag needs a separator after its 2-3 letters, so "NBA League
+/// Pass" and "USA Network" have none).
+@visibleForTesting
+String? groupCountryTag(String title) {
+  final m = RegExp(r'^[\s|\[\](){}#*•·:\-_.]*([A-Za-z]{2,3})\s*[|:\]\)\-•·]')
+      .firstMatch(title);
+  return m?.group(1)?.toUpperCase();
 }
 
 /// Whether the group [title] starts with [prefix] as a tag or word: "US"

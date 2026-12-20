@@ -44,6 +44,11 @@ class LauncherChannels(activity: Activity) {
 
         /** vespertv://play?...: plays one live channel (lib/services/play_link.dart). */
         private const val PLAY_HOST = "play"
+        // vespertv://title?type=&imdb=&tmdb= (Vesper Home; lib/services/title_link.dart).
+        private const val TITLE_HOST = "title"
+
+        /** A card link's title ids, in their order on the link ([cardLink]). */
+        private val LINK_IDS = listOf("type", "tmdb", "imdb", "season", "episode")
     }
 
     private val context: Context = activity.applicationContext
@@ -79,7 +84,7 @@ class LauncherChannels(activity: Activity) {
             return
         }
         val data = intent?.data ?: return
-        if (data.scheme != scheme || (data.host != HOST && data.host != PLAY_HOST)) return
+        if (data.scheme != scheme || (data.host != HOST && data.host != PLAY_HOST && data.host != TITLE_HOST)) return
         pendingLink = data.toString()
         // Once: recreating the activity must not open the card again.
         intent.data = null
@@ -252,7 +257,7 @@ class LauncherChannels(activity: Activity) {
         int(m["duration"])?.let { b.setDurationMillis(it) }
         b.setLive(m["live"] == true)
         b.setInternalProviderId(key)
-        b.setIntentUri(cardLink(key, m["v"] as? String))
+        b.setIntentUri(cardLink(key, m["v"] as? String, m["link"] as? Map<*, *>))
     }
 
     private fun syncChannels(specs: List<Map<String, Any?>>): String {
@@ -374,11 +379,23 @@ class LauncherChannels(activity: Activity) {
     /**
      * [version] (a live card's picture hash) changes the link when the score does: Projectivy
      * tells cards apart by their link and wouldn't redraw one that kept it. Dart reads only `k`.
+     *
+     * [ids] (LauncherCard.linkIds): the title's ids for other launchers (Vesper Home matches
+     * its artwork with them, GitHub KC900/vesper-home#9), in the vespertv://title link's words:
+     * `type` (movie / series), `tmdb`, `imdb` (the show's for an episode), `season`, `episode`.
+     * Always in this order: the channel's map has none, and a link that changed would rewrite
+     * the card on every send.
      */
-    private fun cardLink(key: String, version: String?): Uri {
+    private fun cardLink(key: String, version: String?, ids: Map<*, *>?): Uri {
         val builder = Uri.Builder().scheme(scheme).authority(HOST).path("open")
             .appendQueryParameter("k", key)
         if (version != null) builder.appendQueryParameter("v", version)
+        if (ids != null) {
+            for (name in LINK_IDS) {
+                val value = ids[name] as? String ?: continue
+                builder.appendQueryParameter(name, value)
+            }
+        }
         val data = builder.build()
         val intent = Intent(Intent.ACTION_VIEW, data)
             .setComponent(ComponentName(context, MainActivity::class.java))

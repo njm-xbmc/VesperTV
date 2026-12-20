@@ -288,7 +288,7 @@ void main() {
           .map((t) => t.data)
           .toList();
       expect(labels.indexOf('Download speed'),
-          lessThan(labels.indexOf('Stream needs')));
+          lessThan(labels.indexOf('Bitrate')));
       expect(labels.indexOf('Data used'), lessThan(labels.indexOf('Buffered')));
     });
 

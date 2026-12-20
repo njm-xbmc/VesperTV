@@ -23,6 +23,7 @@ import 'xmltv_parser.dart';
 import 'storage_service.dart';
 import '../l10n/l10n.dart';
 import '../utils/title_search.dart';
+import 'tuliprox_session_id.dart';
 
 /// One playlist's EPG URL plus the channel ids it's allowed to populate
 /// programmes for — see [EpgService.refresh]'s doc comment.
@@ -104,6 +105,24 @@ class EpgService extends ChangeNotifier {
 
   /// The guide database's queue wait ([PerfDiagnostics]).
   Future<void> pingDatabase() => _db.ping();
+
+  /// The guide's file (Settings > Backup & devices > Storage).
+  EpgDatabase get database => _db;
+
+  /// Storage > Shorter TV guide turned on or off: the catch-up channels'
+  /// past goes at once (off: it comes back with the next guide update, as
+  /// far back as the guide still sends).
+  Future<void> shortGuideChanged() async {
+    _readCatchupDays();
+    _full.clear();
+    if (_storage.getStorageShortGuide()) {
+      final now = DateTime.now();
+      await _db.deleteEndedBefore(
+          now.subtract(AppConstants.epgPastRetention).millisecondsSinceEpoch);
+      unawaited(_db.afterUpdate());
+    }
+    guideRowsLoaded.value++;
+  }
 
   /// The guide's read connection ([EpgDatabase.pingReader]).
   Future<bool> pingReadConnection() => _db.pingReader();
@@ -259,7 +278,11 @@ class EpgService extends ChangeNotifier {
   /// Re-reads the catch-up list; true when it changed.
   bool _readCatchupDays() {
     try {
-      final next = catchupDaysProvider?.call() ?? const <String, int>{};
+      // Storage > Shorter TV guide: no channel keeps more past than the
+      // usual 2 hours (catch-up channels show no past programmes).
+      final next = _storage.getStorageShortGuide()
+          ? const <String, int>{}
+          : catchupDaysProvider?.call() ?? const <String, int>{};
       _catchupDaysReadAt = DateTime.now();
       if (mapEquals(next, _catchupDays)) return false;
       _catchupDays = next;
@@ -1015,6 +1038,9 @@ class EpgService extends ChangeNotifier {
         // Search's title list, on the update's own connection (a guide
         // without the title index gets both from buildSearchIndexWhenIdle).
         if (await _db.hasTitleIndex()) await _db.rebuildTitleList();
+        // The update's write-ahead log, into the file and emptied (on the
+        // database's thread; never waits for a guide read).
+        unawaited(_db.afterUpdate());
         await _measureRunsOut();
         _scheduleRunsOut();
       }
@@ -1088,6 +1114,8 @@ class EpgService extends ChangeNotifier {
       // server) asks with the playlist's User-Agent; other guides as before.
       final agent = PlaylistUserAgent.instance.forUrl(url);
       if (agent != null) request.headers['User-Agent'] = agent;
+      // A Tuliprox server's own guide: this launch's X-TP-Session-Id.
+      request.headers.addAll(TuliproxSession.headersFor(url));
       final streamedResponse =
           await client.send(request).timeout(const Duration(seconds: 30));
       if (streamedResponse.statusCode != 200) {
@@ -1304,6 +1332,26 @@ class EpgService extends ChangeNotifier {
     }
     return null;
   }
+
+  /// The guide's own picture for [channelId]'s programme starting at
+  /// [start] (its `<icon>` / `<image>`, a web link), or null. Asked one
+  /// programme at a time where a picture shows; the last answers are kept
+  /// until the guide updates.
+  Future<String?> programmeImage(String channelId, DateTime start) {
+    final key = '${normalizeEpgId(channelId)}\u0000'
+        '${start.millisecondsSinceEpoch}\u0000${lastUpdated?.millisecondsSinceEpoch}';
+    final known = _images.remove(key);
+    if (known != null) return _images[key] = known;
+    final asked = _db.imageAt(
+        normalizeEpgId(channelId), start.millisecondsSinceEpoch);
+    _images[key] = asked;
+    while (_images.length > 200) {
+      _images.remove(_images.keys.first);
+    }
+    return asked;
+  }
+
+  final Map<String, Future<String?>> _images = {};
 
   EpgProgram? getNextProgram(String channelId) {
     final list = _cached(normalizeEpgId(channelId));

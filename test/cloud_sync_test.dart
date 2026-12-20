@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:convert';
+import 'dart:ui' show AppLifecycleState;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -352,6 +354,58 @@ void main() {
     expect(a.values['fav'], l(['ch1', 'ch2', 'ch9']));
   });
 
+  test('a held list emptied here keeps what other devices added', () async {
+    if (relay == null) return markTestSkipped('python not found');
+    final a = _Device({
+      'fav': l(['ch1'])
+    });
+    final b = _Device({});
+    final secret = newSyncSecret();
+    await a.engine.start(secret);
+    await a.engine.sync();
+    await b.engine.start(secret);
+    await b.engine.sync();
+    bool none(String k) => false;
+    a.values['fav'] = l(['ch1', 'ch2', 'ch3']);
+    await a.engine.sync();
+    await b.engine.sync(applyNow: none); // held on B: still ['ch1']
+    // B's viewer removes its only star: an empty list is no key.
+    b.values.remove('fav');
+    await b.engine.sync(applyNow: none);
+    await a.engine.sync();
+    // Only ch1 was B's to remove: ch2 and ch3 were never on B.
+    expect(a.values['fav'], l(['ch2', 'ch3']));
+    await b.engine.sync();
+    expect(b.values['fav'], l(['ch2', 'ch3']));
+  });
+
+  test('a held list the other device emptied keeps only the edit here',
+      () async {
+    if (relay == null) return markTestSkipped('python not found');
+    final a = _Device({
+      'fav': l(['ch1', 'ch2'])
+    });
+    final b = _Device({});
+    final secret = newSyncSecret();
+    await a.engine.start(secret);
+    await a.engine.sync();
+    await b.engine.start(secret);
+    await b.engine.sync();
+    bool none(String k) => false;
+    // A empties it (no key); B holds that and adds ch9 meanwhile.
+    a.values.remove('fav');
+    await a.engine.sync();
+    await b.engine.sync(applyNow: none);
+    expect(b.values['fav'], l(['ch1', 'ch2']));
+    b.values['fav'] = l(['ch1', 'ch2', 'ch9']);
+    await b.engine.sync(applyNow: none);
+    await a.engine.sync();
+    // Not the whole older list back (LOG-3C4VEC's shape): ch9 only.
+    expect(a.values['fav'], l(['ch9']));
+    await b.engine.sync();
+    expect(b.values['fav'], l(['ch9']));
+  });
+
   test('file store: saved state reads back, also in a new store', () async {
     final dir = await Directory.systemTemp.createTemp('sync_store_');
     addTearDown(() => dir.delete(recursive: true));
@@ -479,6 +533,104 @@ void main() {
     await relaunched.syncBeforeLoad();
     expect(playlistsJson(), contains('Home renamed'));
     relaunched.dispose();
+  });
+
+  test('app service: leaving during a sync sends what it missed, once',
+      () async {
+    if (relay == null) return markTestSkipped('python not found');
+    SharedPreferences.setMockInitialValues({
+      'nox_favorites': ['p1::ch1'],
+    });
+    final storage = StorageService();
+    await storage.init();
+
+    // The relay behind a proxy that can hold an upload in the air.
+    final real = Uri.parse(cloudTransferBase);
+    final proxy = await HttpServer.bind('127.0.0.1', 0);
+    final forward = HttpClient();
+    var uploads = 0;
+    Completer<void>? hold;
+    final held = Completer<void>();
+    proxy.listen((request) async {
+      final body = await request.fold<List<int>>([], (a, b) => a..addAll(b));
+      if (request.method == 'PUT') {
+        uploads++;
+        if (hold != null) {
+          if (!held.isCompleted) held.complete();
+          await hold.future;
+        }
+      }
+      final out = await forward.openUrl(
+          request.method,
+          request.uri
+              .replace(scheme: 'http', host: real.host, port: real.port));
+      request.headers.forEach((name, values) {
+        if (name != 'host' && name != 'content-length') {
+          for (final v in values) {
+            out.headers.add(name, v);
+          }
+        }
+      });
+      out.contentLength = body.length;
+      out.add(body);
+      final reply = await out.close();
+      request.response.statusCode = reply.statusCode;
+      reply.headers.forEach((name, values) {
+        if (name != 'content-length' && name != 'transfer-encoding') {
+          for (final v in values) {
+            request.response.headers.add(name, v);
+          }
+        }
+      });
+      await reply.pipe(request.response);
+    });
+    cloudTransferBase = 'http://127.0.0.1:${proxy.port}';
+    final service = CloudSyncService(storage, store: _MemoryStore());
+    addTearDown(() async {
+      cloudTransferBase = real.toString();
+      service.dispose();
+      forward.close(force: true);
+      await proxy.close(force: true);
+    });
+    await service.init();
+    await service.setUp();
+    service.startAutomatic();
+    final binding = TestWidgetsFlutterBinding.instance;
+    void state(AppLifecycleState s) =>
+        binding.handleAppLifecycleStateChanged(s);
+    state(AppLifecycleState.resumed);
+
+    // A sync is uploading one star when a second one is added and the app
+    // leaves the screen.
+    await storage.setFavorites({'p1::ch1', 'p1::ch2'});
+    hold = Completer<void>();
+    uploads = 0;
+    final running = service.syncNow();
+    await held.future;
+    await storage.setFavorites({'p1::ch1', 'p1::ch2', 'p1::ch3'});
+    state(AppLifecycleState.inactive);
+    state(AppLifecycleState.hidden);
+    hold.complete();
+    hold = null;
+    await running;
+    for (var n = 0; n < 100 && (uploads < 2 || service.syncing); n++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    expect(uploads, 2);
+
+    // The server has the third star.
+    final other = _Device({});
+    await other.engine
+        .start(parseSyncRecoveryCode((await service.recoveryCode())!)!);
+    await other.engine.sync();
+    expect(other.values['nox_favorites'], l(['p1::ch1', 'p1::ch2', 'p1::ch3']));
+
+    // Once: a later sync with nothing new uploads nothing.
+    uploads = 0;
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(uploads, 0);
+    state(AppLifecycleState.inactive);
+    state(AppLifecycleState.resumed);
   });
 
   test('Continue Watching: new titles lead, a wiped cache never deletes it',

@@ -1,6 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import '../widgets/programme_art_view.dart';
-import '../services/programme_art.dart';
+import '../widgets/game_poster.dart';
+import '../services/epg_service.dart' show normalizeEpgId;
 import '../widgets/glass_menu.dart';
 import 'dart:async';
 
@@ -910,6 +910,7 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
       add((focus) => _RecordingCard(
             entry: _dispatcharrEntry(at, r, now),
             artTitle: r.title.isEmpty ? null : r.title,
+            artChannel: _playlistChannelFor(r.tvgId, at.channelNames[r.channelId]),
             autofocus: focus,
             status: _dispatcharrStatus(r, now),
             onTap: () => _dispatcharrOpen(at, r),
@@ -938,6 +939,35 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
       e.title.isEmpty || e.title == e.channelName ? null : e.title;
 
   /// A Dispatcharr recording drawn like a channel recording.
+  /// The playlist channel a Dispatcharr recording is on: the one with its
+  /// programme's guide id, else the one named like the server's channel
+  /// (first copy). Null when none, or the playlists aren't loaded.
+  Channel? _playlistChannelFor(String tvgId, String? name) {
+    final key = '$tvgId\u0000${name ?? ''}';
+    if (_artChannels.containsKey(key)) return _artChannels[key];
+    final playlist = context.read<PlaylistManager?>();
+    if (playlist == null) return null;
+    final id = tvgId.isEmpty ? '' : normalizeEpgId(tvgId);
+    final wanted = (name ?? '').trim().toLowerCase();
+    Channel? byName;
+    Channel? found;
+    for (final c in playlist.sportsChannels()) {
+      if (id.isNotEmpty && normalizeEpgId(c.epgId) == id) {
+        found = c;
+        break;
+      }
+      if (byName == null &&
+          wanted.isNotEmpty &&
+          c.name.trim().toLowerCase() == wanted) {
+        byName = c;
+      }
+    }
+    return _artChannels[key] = found ?? byName;
+  }
+
+  /// [_playlistChannelFor]'s answers while this page is open.
+  final Map<String, Channel?> _artChannels = {};
+
   RecordingEntry _dispatcharrEntry(
       DispatcharrServerRecordings at, DispatcharrRecording r, DateTime now) {
     final channel = at.channelNames[r.channelId] ?? 'Dispatcharr';
@@ -1608,6 +1638,7 @@ class _RecordingCard extends StatefulWidget {
     required this.onHold,
     this.autofocus = false,
     this.artTitle,
+    this.artChannel,
   });
 
   final RecordingEntry entry;
@@ -1619,6 +1650,11 @@ class _RecordingCard extends StatefulWidget {
   /// The programme whose TMDB picture fills the card (Dispatcharr server
   /// cards, ProgrammeArtBuilder); null = the channel logo as before.
   final String? artTitle;
+
+  /// The playlist channel it records (a Dispatcharr recording's, found by
+  /// its guide id or name): the guide's own picture and the game poster
+  /// ([ProgrammePictureBuilder]) look there. Null = TMDB only.
+  final Channel? artChannel;
 
   // Same size as a Sports Trak game card.
   static const double width = 268;
@@ -1635,10 +1671,19 @@ class _RecordingCardState extends State<_RecordingCard> {
   Widget build(BuildContext context) {
     final title = widget.artTitle;
     if (title == null) return _card(context, null);
-    return ProgrammeArtBuilder(title: title, builder: _card);
+    final r = widget.entry;
+    return ProgrammePictureBuilder(
+        channel: widget.artChannel,
+        start: widget.artChannel == null ? null : r.startAt,
+        stop: widget.artChannel == null ? null : r.endAt,
+        title: title,
+        builder: _card);
   }
 
-  Widget _card(BuildContext context, ProgrammeArtImage? art) {
+  Widget _card(BuildContext context, ProgrammePicture? picture) {
+    final art = picture?.tmdb;
+    final image = picture?.imageUrl;
+    final game = picture?.game;
     final scheme = Theme.of(context).colorScheme;
     final r = widget.entry;
     final rec = r.state == RecState.recording;
@@ -1670,7 +1715,7 @@ class _RecordingCardState extends State<_RecordingCard> {
       ]);
     }
 
-    final body = r.isChannel && art != null
+    final body = r.isChannel && picture != null
         // The picture shows the programme: its words, the logo in a corner.
         ? Text(r.program.isEmpty ? tr('Live channel') : r.program,
             maxLines: 3,
@@ -1732,7 +1777,7 @@ class _RecordingCardState extends State<_RecordingCard> {
             child: Container(
               width: _RecordingCard.width,
               height: _RecordingCard.height,
-              clipBehavior: art == null ? Clip.none : Clip.antiAlias,
+              clipBehavior: picture == null ? Clip.none : Clip.antiAlias,
               decoration: BoxDecoration(
                 color: _focused ? null : Colors.white.withValues(alpha: 0.07),
                 gradient: _focused ? sportsFocusSheen(scheme) : null,
@@ -1753,10 +1798,37 @@ class _RecordingCardState extends State<_RecordingCard> {
                     : null),
               ),
               child: Stack(children: [
-                if (art != null) ...[
+                // A game Sports Trak knows: its drawn poster is the card,
+                // the status in a corner.
+                if (game != null) ...[
+                  Positioned.fill(child: GamePoster(game: game)),
+                  Positioned(
+                    top: 6,
+                    right: 8,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.6),
+                          borderRadius: BorderRadius.circular(4)),
+                      child: Text(widget.status,
+                          maxLines: 1,
+                          style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: rec || bad
+                                  ? Colors.redAccent
+                                  : Colors.white)),
+                    ),
+                  ),
+                ],
+                if (image != null || art != null) ...[
                   Positioned.fill(
-                    child: CachedNetworkImage(
-                      imageUrl: art.backdropUrl((_RecordingCard.width *
+                    child: image != null
+                        ? ProgrammeImageFill(
+                            url: image, fallback: const SizedBox.shrink())
+                        : CachedNetworkImage(
+                      imageUrl: art!.backdropUrl((_RecordingCard.width *
                               MediaQuery.devicePixelRatioOf(context))
                           .round()),
                       fit: BoxFit.cover,
@@ -1793,6 +1865,7 @@ class _RecordingCardState extends State<_RecordingCard> {
                           color: null),
                     ),
                 ],
+                if (game == null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 9, 12, 8),
                   child: Column(

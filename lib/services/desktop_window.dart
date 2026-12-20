@@ -127,6 +127,28 @@ class DesktopWindow {
     }
   }
 
+  /// A phone is driving this computer (Vesper Remote, Play on TV): the
+  /// window comes to the front from the taskbar, the notification area or
+  /// behind other windows.
+  static Future<void> raise() async {
+    if (!isDesktop) return;
+    try {
+      if (DesktopTray.hidden) {
+        await DesktopTray.show();
+        return;
+      }
+      if (await windowManager.isMinimized()) await windowManager.restore();
+      await windowManager.show();
+      // Windows may refuse a background program the keyboard; on top at
+      // least (the phone's keys don't need it: they are made in the app).
+      await windowManager.setAlwaysOnTop(true);
+      await windowManager.setAlwaysOnTop(false);
+      await windowManager.focus();
+    } catch (e) {
+      debugPrint('DesktopWindow: could not come to the front: $e');
+    }
+  }
+
   /// Back from the taskbar after Minimize: full screen again, unless the
   /// user chose a window.
   static void onRestore() {

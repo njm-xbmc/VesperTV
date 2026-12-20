@@ -63,6 +63,40 @@ Future<bool> pingPosterCache() async {
   return true;
 }
 
+/// The posters' cache: its entries (url, file, size, when last shown) and
+/// its folder. For [PosterCacheCare] only (orphan files, a byte budget):
+/// nothing here changes how a picture is found, decoded or kept in memory.
+class PosterCacheFiles {
+  PosterCacheFiles._();
+
+  static const folderName = 'noxplayer_posters';
+
+  /// Every entry of the posters' index.
+  static Future<List<CacheObject>> entries() async {
+    final repo = _posterCacheConfig.repo;
+    // The store opened it; one more open() only waits for that (connections
+    // are counted, and both stay open for the app's life).
+    await (_opened ??= repo.open());
+    return repo.getAllObjects();
+  }
+
+  static Future<bool>? _opened;
+
+  /// The folder holding the files (support storage).
+  static Future<Directory> folder() async {
+    final base = (await getApplicationSupportDirectory()).path;
+    return const LocalFileSystem().directory(p.join(base, folderName));
+  }
+
+  /// Takes one entry and its file out, as the cache's own clean-up does.
+  static Future<void> remove(String key) =>
+      persistentImageCacheManager.removeFile(key);
+
+  /// Every poster on disk (Storage page's Clear posters & pictures). The
+  /// pictures on screen stay (memory); the others download again.
+  static Future<void> clear() => persistentImageCacheManager.emptyCache();
+}
+
 /// A cache of its own on the same storage as the posters (its own folder
 /// and file count), e.g. V-Musik's covers: they no longer push the posters
 /// out of [persistentImageCacheManager]'s 1500 files (or the other way

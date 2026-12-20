@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Vesper Remote's shortcut background: the brand's black, a little gold
+     light from the top. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient
+        android:type="radial"
+        android:centerX="0.7"
+        android:centerY="0.2"
+        android:gradientRadius="90dp"
+        android:startColor="#FF3A2E12"
+        android:endColor="#FF0B0C10" />
+</shape>

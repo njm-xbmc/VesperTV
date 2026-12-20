@@ -139,7 +139,7 @@ object ContentUpdateWork {
             " lastCheck=${if (last == 0L) "never" else stamp(last)}" +
             " nextDue=${if (next == 0L) "now" else stamp(next)}" +
             (if (on) " jobWait=${wait?.let { WorkClock.describe(it) } ?: "none"}" else "")
-        val lines = mutableListOf(head)
+        val lines = mutableListOf(head, ContentTimeAlarm.diagnostics(context))
         WorkClock.lastRepair(context)?.let { lines += "  repaired: $it" }
         val runs = prefs.getString("runs", "") ?: ""
         if (runs.isNotBlank()) lines += runs.lines().map { "  $it" }
@@ -152,6 +152,8 @@ object ContentUpdateWork {
             when (call.method) {
                 "schedule" -> {
                     schedule(context, call.argument<Boolean>("on") == true)
+                    // Update content at a set time: from the saved time (off / Music only = none).
+                    ContentTimeAlarm.arm(context)
                     result.success(null)
                     // Every launch: a job a boot left waiting months is scheduled again.
                     Thread { WorkClock.repair(context, "launch") }.start()
@@ -194,15 +196,26 @@ class ContentUpdateWorker(context: Context, params: WorkerParameters) : Worker(c
     @Volatile private var path = "app"
     /** Last call from the headless engine's Dart side (it asks every second). */
     @Volatile private var lastHeard = 0L
+    /** Update content at a set time ([ContentTimeAlarm]): every scheduled playlist + the guide,
+     *  due or not, even with "Update while VesperTV is closed" off. */
+    private val setTime = params.inputData.getBoolean(ContentTimeAlarm.EXTRA_SET_TIME, false)
+    /** What the run answered (null = it never ran: the app's engine still starting). */
+    @Volatile private var outcome: Map<*, *>? = null
 
     override fun doWork(): Result {
         val context = applicationContext
-        if (!ContentUpdateWork.enabled(context)) {
-            ContentUpdateWork.schedule(context, false)
-            return Result.success()
+        if (setTime) {
+            if (ContentTimeAlarm.time(context) == null) return Result.success()
+        } else {
+            if (!ContentUpdateWork.enabled(context)) {
+                ContentUpdateWork.schedule(context, false)
+                return Result.success()
+            }
+            ContentUpdateWork.checked(context)
+            if (System.currentTimeMillis() < ContentUpdateWork.nextDue(context)) {
+                return Result.success()
+            }
         }
-        ContentUpdateWork.checked(context)
-        if (System.currentTimeMillis() < ContentUpdateWork.nextDue(context)) return Result.success()
         // On screen: only through the app's own engine, which decides whether the box is in use.
         val onScreen = ContentUpdateWork.gate.foreground
         if (onScreen) path = "screen"
@@ -216,9 +229,9 @@ class ContentUpdateWorker(context: Context, params: WorkerParameters) : Worker(c
                 if (now < deadline && !silent) continue
                 // A headless engine that never runs its Dart side (or stops answering) isn't
                 // kept for the whole 9 minutes.
-                ContentUpdateWork.record(context,
-                    mapOf("result" to if (silent) "error(no_answer)" else "error(timeout)"),
-                    path, startedAt)
+                val failed = mapOf("result" to if (silent) "error(no_answer)" else "error(timeout)")
+                outcome = failed
+                ContentUpdateWork.record(context, failed, path, startedAt)
                 break
             }
         } catch (_: InterruptedException) {
@@ -227,7 +240,18 @@ class ContentUpdateWorker(context: Context, params: WorkerParameters) : Worker(c
             closed.set(true)
             main.post { cleanup() }
         }
+        if (setTime && !isStopped) settleSetTime()
         return Result.success()
+    }
+
+    /** A set-time run: done, or again in a while when the box was in use. */
+    private fun settleSetTime() {
+        val result = outcome?.get("result") as? String
+        if (result == null || ContentTimeAlarm.shouldWait(result)) {
+            ContentTimeAlarm.retryLater(applicationContext)
+        } else {
+            ContentTimeAlarm.done(applicationContext, result)
+        }
     }
 
     private fun start(onScreen: Boolean) {
@@ -246,16 +270,20 @@ class ContentUpdateWorker(context: Context, params: WorkerParameters) : Worker(c
 
     private fun runInApp(app: MethodChannel, onScreen: Boolean) {
         val where = if (onScreen) "screen" else "app"
-        app.invokeMethod("runInApp", mapOf("onScreen" to onScreen), object : MethodChannel.Result {
+        val args = mapOf("onScreen" to onScreen, "setTime" to setTime)
+        app.invokeMethod("runInApp", args, object : MethodChannel.Result {
             override fun success(result: Any?) {
-                val outcome = result as? Map<*, *>
-                if (!closed.get() && ContentUpdateWork.shouldRecord(outcome)) {
-                    ContentUpdateWork.record(applicationContext, outcome, where, startedAt)
+                val answer = result as? Map<*, *>
+                outcome = answer
+                if (!closed.get() && ContentUpdateWork.shouldRecord(answer)) {
+                    ContentUpdateWork.record(applicationContext, answer,
+                        if (setTime) "$where-time" else where, startedAt)
                 }
                 finished.countDown()
             }
 
             override fun error(code: String, message: String?, details: Any?) {
+                outcome = mapOf("result" to "error(app)")
                 if (!closed.get()) {
                     ContentUpdateWork.record(applicationContext, mapOf("result" to "error(app)"),
                         where, startedAt)
@@ -302,6 +330,7 @@ class ContentUpdateWorker(context: Context, params: WorkerParameters) : Worker(c
                         })
                         "finish" -> {
                             result.success(null)
+                            outcome = call.arguments as? Map<*, *>
                             if (!closed.get()) {
                                 ContentUpdateWork.record(applicationContext,
                                     call.arguments as? Map<*, *>, "closed", startedAt)
@@ -315,7 +344,7 @@ class ContentUpdateWorker(context: Context, params: WorkerParameters) : Worker(c
                 loader.findAppBundlePath(),
                 "package:nox_iptv/services/content_updates.dart",
                 "contentUpdateBackgroundMain"
-            ))
+            ), if (setTime) listOf("setTime") else emptyList())
         } catch (e: Exception) {
             ContentUpdateWork.record(applicationContext,
                 mapOf("result" to "error(engine ${e.javaClass.simpleName})"), "closed", startedAt)

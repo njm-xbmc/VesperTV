@@ -97,6 +97,17 @@ class DeviceTypeService {
   /// startup in main.dart before anything plays).
   static bool television = false;
 
+  /// The name the user gave this device in Android's settings, null when
+  /// there is none or it can't be read (before Android 7.1, errors).
+  static Future<String?> deviceName() async {
+    try {
+      final name = await _channel.invokeMethod<String>('deviceName');
+      return name == null || name.trim().isEmpty ? null : name.trim();
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Android's API level (25 = Android 7.1 / Fire OS 6), 0 when unknown.
   static Future<int> sdkInt() async {
     try {

@@ -1616,11 +1616,67 @@ misses too: memory + `vesper_programme_art_cache` (device-only, `_transferSkipPr
 request is retried after 10 min. `widgets/programme_art_view.dart`: `ProgrammeArtBuilder` (own `select` on the switch:
 nothing on the TV tab's signature) + `ProgrammeArtPreview`. Box-sized shades only (no full-screen gradient). Images
 through `hdImageUrl` at the box's width, decoded at it.
-**Guide `<icon>` not used:** XMLTV programmes can carry an `<icon src>`, but `xmltv_parser.dart` reads icons only for
-`<channel>` and `EpgProgram` / `EpgDatabase` have no column for one. Storing it = parser + model + a schema bump + every
-read path (and the light-update row hash), so it was left for later; when added, it should win over TMDB.
+**Guide `<icon>`:** used since 2026-12-16 (next section), before TMDB.
 Apple: the preview's art only shows in `_idlePreview`, i.e. with no mini-player controller, so no `PlaneVideo` /
 native-plane hole is mounted under it; it is plain Flutter on every platform. Not checked on a device.
+
+### Game posters + the guide's own programme pictures (2026-12-16, `claude/game-posters`)
+.r.o.m.a.n. (Discord, "Posters for Sporting Events in the TV Guide", like Teamarr's); owner: we draw them ourselves,
+every platform, then "1 first, and we fill those who don't have them". Order in every picture slot
+(`ProgrammePictureBuilder`, widgets/game_poster.dart): **the guide's own picture > our drawn game poster > TMDB** (above).
+Slots: the preview box with nothing playing (`_idlePreview`) and Dispatcharr one-off recording cards (their channel found
+in the playlists by the programme's tvg id, else the server channel's name: `_playlistChannelFor`; series / weekly rule
+cards keep TMDB only). The guide's details card and the player's live info card have no picture slot: not changed.
+- **Guide pictures:** `xmltv_parser.dart` reads a programme's `<icon src>` and XMLTV 1.1 `<image type=...>` (a backdrop /
+  still first: the slots are 16:9, then the icon (Teamarr's posters), then any other image), web links only, <= 1000 chars
+  (`programmeImageUrl`). `EpgRow.image` (rows going in only; rows read back carry null). EpgDatabase schema 5: column
+  `programme.img` -> `programme_image(id, url UNIQUE)`, each address stored once (a show's picture repeats per airing; a
+  700k-row guide with pictures would otherwise keep the same link hundreds of times); written only when a row has one (the
+  insert without the column otherwise, so old-schema tests and guides without pictures are unchanged); `rowHash` adds the
+  address only when there is one (rows without keep their old value: no rewrite of every guide after the update), so a
+  changed picture rewrites its row; unused addresses dropped after each trim / clear (`_dropUnusedImages`, nothing read
+  when the table is empty). Read one programme at a time (`imageAt`, a key lookup) through `EpgService.programmeImage`
+  (last 200 answers kept per guide update). Shown whole (`BoxFit.contain`) over the same picture covering the slot, dimmed
+  by a plain fill (no blur: weak boxes), decoded at the slot's size (`ProgrammeImageFill`); one that fails is never asked
+  again this run and the slot rebuilds with the next.
+- **Game poster** (`GamePoster`): Sports Trak's colour card (`TeamMatchBackground` + `TeamCardFace`, its baked colours):
+  league logo + name (+ LIVE) on top, logos / codes, time or score (status only with Hide scores), "Chicago Bulls at Utah
+  Jazz" under it (the feed's own joiner). No team colours in the feed = the card's charcoal pair
+  (`TeamCardColors.plain`); an event without opponents (UFC, golf, F1) = the league logo, its title and time. Own layer
+  (RepaintBoundary), nothing animates.
+- **Which game** (`services/guide_games.dart`, `GuideGames`): no matcher of its own. The programme's day from Sports Trak's
+  feed (`SportsService.gamesForDay`, cached), the games starting from 30 min before the programme to its end (`during`),
+  `SportsChannelMatcher.shared` + `matchDay` (its cached guide index) + added sources, then `gameOnChannel`. Sports Trak off
+  = none (`getSportsOff`, `MultiviewSports.leagues`); more than 12 h past / 3 days ahead = none. Asked only where a picture
+  shows, after 350 ms at rest; one lookup at a time, the newest request wins; answers (misses too) kept per channel +
+  start, 64 of them; a live / upcoming game is asked again after a minute (the score), others after 15.
+Tests: test/game_posters_test.dart (14). Not checked on a device.
+**Round 2 (owner on box 1341: never a poster, TMDB's "NBA Basketball" league logo on every NBA game):**
+- Two causes, both reproduced in test/game_poster_lookup_test.dart with the real matcher. (1) `matchDay`'s default
+  `limit` 8 (Sports Trak's cards): with 8+ channels naming the game, the viewer's own team channel ("US: NBA ATLANTA HAWKS
+  FHD", guide "NBA Basketball") was cut; the lookup asks `GuideGames.matchLimit` 80. (2) `_dateInName` read "@ 16 Dec
+  08:30 PM ET" as Dec 8 (month + the HOUR), so the owner's NHL event slots failed the date check: in Sports Trak too.
+  Now the number after the month is a time when two digits follow it and then no digit (bugs-and-fixes row).
+- `during`: a game starting before the programme ends whose first 3 h reach into it (a block starting at the top of the
+  hour after the puck drop, a long block starting hours before); the pre-game show ending at the start and a post-game
+  show aren't.
+- TMDB waits: while the game lookup hasn't answered (`GuideGames.answered`), the slot keeps the place's own look, never
+  TMDB's picture (a game's guide title, "NBA Basketball", has one); a failed lookup answers "no game" (TMDB then).
+- Send log `GamePoster: <channel> <time>: found NBA Hawks at Heat` / why not (no game at that time (N that day), not
+  matched to this channel (game: N other channels), Sports Trak off, not in the days Sports Trak loads, lookup failed).
+- The full-video guide's details card (`_GuideRowDetails`, TV + phones) shows the guide's picture or the game's poster
+  (`ProgrammePictureBuilder(tmdb: false)`), 16:9 at the card's height (<= 40 % of its width) left of the words.
+- Tests set `GuideGames.debugFind` (none) and `settle` 0 in flutter_test_config.dart.
+
+### Event channels before their event (2026-12-16, same branch)
+Owner's log: NHL 02 / NHL 04 answered 404 at 18:33 for their 20:30 / 21:00 ET games (the provider sends nothing until
+the event). `eventNotStartedMessage` (channel_name_events.dart): an event channel's name with a start in the future
+(`parseChannelNameEvent`) + HTTP 404 / 410 or an empty answer = "This event starts at {time}." / "...tomorrow at
+{time}." / "...on {date} at {time}." (viewer's time, 12/24 h) instead of the error, on Android's error screen
+(player_controls.dart) and the mpv player's (`_tvErrorView`). Android's player already gives up on a 404 at once
+(`isGoneError`); mpv's `DesktopLiveRecovery._trouble` stops reconnecting once `StreamOpenCheck.statusFor` has the
+provider's 404 for such a channel (the first try may still go: the provider's answer comes after mpv's failure).
+3 strings x 8. test/event_not_started_test.dart.
 
 ## Home Continue Watching: one row or two (2026-12-08, Claude, `claude/home-continue-merge`)
 Owner (via Julius): one row is the default again (the look before 2026-12-06); two rows are a choice. Settings >
@@ -1822,6 +1878,51 @@ Update Content, Settings, | Minimize / Windowed (computers), Exit. Sort groups s
   rows, Movies row, Move saved + restart + pill untouched, pill move leaves the column, hidden row, Open on),
   server_recordings_entry_test, top_pill_test, on_demand_return_focus_test; four tests back to their 1.0.75 form.
 
+## Title links (vespertv://title, 2026-12-16)
+Vesper Home (KC900/vesper-home#9) wants to open VesperTV on a movie / show from its Details screen. Proposed there by
+the owner and accepted: `vespertv://title?type=movie|series&imdb=tt...&tmdb=...[&season=&episode=]`, ACTION_VIEW with
+`setPackage("com.nox.nox_iptv")`. Android only (intent filter host `title`, `LauncherChannels.kt` TITLE_HOST, the same
+pending-link path as `vespertv://play`: waits for the UI and a picked profile).
+- `TitleLink.parse` (lib/services/title_link.dart): type movie / film / series / show / tv; imdb = `tt` + 5-10 digits;
+  tmdb = a positive number; at least one id; season / episode only for a series (read, the show's page opens as is).
+- `openTitleLink` (lib/screens/title_link_open.dart): no IMDb id + the viewer's TMDB key = TMDB external_ids. Then the
+  Media Hub page when an add-on plays IMDb titles (`hubSourceFor`: stream-only first, then Trakt / list-only; never
+  under Other; not on a kids profile or with Media Hub hidden); its Sources list the playlists' copies too. Else the
+  playlist's movie / show with that TMDB id (`PlaylistManager.movieByTmdb` / `showByTmdb` over
+  `CatalogDatabase.idsWithTmdb`, then launcherMovie / launcherShow's viewer checks: hidden, locked, adult). Else the
+  top notice "Title not found for this link". Nothing plays by itself (`&play=1` was offered for later).
+- Send log `Launcher: open title link (movie imdb tmdb)` and `TitleLink: ... -> Media Hub page | playlist movie page |
+  not found` (no ids in the log). Test: test/title_link_test.dart.
+- Not tried with Vesper Home itself or on a box; an IPTV title only matches when its catalog row has a TMDB id (the
+  provider's own, or TMDB enrichment with the viewer's key).
+- **Media Hub or the playlists (owner, 2026-12-18, `claude/vesper-home-ids`):** both sides are looked up at once
+  (`_hubPage`: hubSourceFor + TMDB external_ids + `archive.meta`; `_playlistPage`: movieByTmdb / showByTmdb). Only one
+  has it = that one. Both = Settings > Playback > Movies & TV Shows > **Titles opened from other apps** (Android, per
+  viewer `vesper_title_link_opens`: `ask` default / `hub` / `playlists`, `TitleLinkOpens`; AI `settings` key
+  `title_link_opens`): Ask = a small glass menu (`askTitleLinkSide`: Media Hub focused, then the playlist's name or
+  "Your playlists"; Back / a tap outside = nothing opens). The page the viewer was on stays until a page opens
+  (`openLauncherCard` hands title links over before its popUntil), so Back in the question and "not found" leave it.
+  Send log `TitleLink: ... -> Media Hub page | playlist page [(both, setting)] | asked (both) | not found`, then
+  `TitleLink: chose Media Hub | chose playlist | chose nothing (Back)`. Decision: `titleLinkPage` (test/title_link_test.dart).
+- **Ids on the Watch Next cards (same branch; Vesper Home's dev: "include the TMDB or IMDb ID on your Watch Next cards
+  and let me know where to read it"):** the card's intent URI (TvContract `COLUMN_INTENT_URI`), extra query parameters
+  after `k` (and a live card's `v`) on `vespertv://launcher/open`, in the title link's words, each only when known:
+  `type=movie|series`, `tmdb=` (positive number), `imdb=` (`tt` + digits); an episode / show card carries the SHOW's
+  ids, an episode also `season=` / `episode=` (Media Hub's own numbers, an IPTV episode's from its "S2E4 — " name).
+  Live channels and games: none. E.g. `vespertv://launcher/open?k=cw:…&type=movie&tmdb=603&imdb=tt0133093`,
+  `vespertv://launcher/open?k=hub:…&type=series&tmdb=1399&imdb=tt0944947&season=2&episode=4`; the column holds it as
+  `intent://launcher/open?k=…&type=…#Intent;scheme=vespertv;launchFlags=…;component=com.nox.nox_iptv/.MainActivity;end`,
+  read with `Intent.parseUri(uri, Intent.URI_INTENT_SCHEME).data?.getQueryParameter("tmdb")` (alpha build: scheme
+  `vespertv-alpha`). Sources: `LauncherCard.tmdb` / `imdb` (Media Hub
+  `meta.imdb` + a `tmdb:` meta id = `LauncherChannels.hubIds`; IPTV movies `Channel.tmdbId`; IPTV shows
+  `XtreamSeries.tmdbId` / `FollowedShow.tmdbId`; an IPTV episode card's show id from the catalog,
+  `PlaylistManager.catalogTmdbIds` in `fillCatalogIds`, one lookup per send), checked by `realTmdb` / `realImdb`.
+  `LauncherCard.linkIds` -> map field `link` -> `LauncherChannels.kt cardLink` (fixed order type, tmdb, imdb, season,
+  episode). Dart's `launcher/open` handler reads only `k`. Existing cards update once: the payload changes (Dart's
+  `_lastSent`) and the new intent URI differs (`hasAnyUpdatedValues`). XtreamSeries has no IMDb id, so IPTV show cards
+  carry TMDB only. Apple TV's Top Shelf links are unchanged. Tests: test/launcher_channels_test.dart (title ids group).
+  Not run on a box or with Vesper Home.
+
 ## Channel links (vespertv://play)
 
 Discord "Deep Link to Play Live Channel From Remote Page" (fusioxn, 2026-12). `PlayLink`
@@ -1933,7 +2034,20 @@ issue, flutter#154924). Not reproducible on the Android TV emulator. Owner-appro
   the first one was 960 wide and the owner's Homatics 1260 said "takes up the whole screen"), keys 31 high, letters 16; its own line shows the field's text + cursor (dots for a password), so what it covers
   doesn't matter. Letters page: digits, qwerty, Backspace, Shift (once / caps lock / off), `. @`, bottom row ?123 / .com /
   http:// / https:// / space / ← / → / Done (labelled Next / Search / Go / Send / Done from the field's action). Symbols page:
-  `@ . - _ / : ? = & %`, `# ! + * $ , ; ( )`, `~ ' " [ ] { } < > |`. Latin only, no voice.
+  `@ . - _ / : ? = & %`, `# ! + * $ , ; ( )`, `~ ' " [ ] { } < > |`. Latin only.
+- **Voice typing (2026-12-14, a Fire Stick user via Evilmaggot: the remote's voice button searched Amazon):** where
+  `VoiceInput.available` (Android's speech recognizer: Google TV / Android TV with Google's app) the bottom row gets a
+  microphone key before space (`_Kind.voice`, `_letterRowsVoice` / `_symbolRowsVoice`; not for a password). OK on it =
+  `VoiceInput.listen` (the same bridge as Vesper AI, `VoiceBridge.kt`; RECORD_AUDIO asked the first time), the key turns
+  red, "Listening..." in the hint line, partial words greyed in the typed line at the cursor; the final words are typed at
+  the cursor (a space first after a word); OK on it again = stop (the words come), Back closes the keyboard and cancels.
+  Errors in the hint line with Vesper AI's own strings. **Fire TV: not possible** (Amazon's docs: Fire TV doesn't support
+  Android's speech recognizer; the remote's microphone is Alexa's, apps never get it): no key; the setting's subtitle says
+  to keep the TV keyboard for the remote's microphone (Amazon's keyboard types what's said). Apple TV: no recognizer on
+  tvOS. The offer names the microphone key where the box can listen. Send log `TextGate: VesperTV keyboard listening`,
+  `TextGate: voice typing: <code>`. Tests: vesper_keyboard_test "voice typing" (8, mocked `vespertv/voice` channels). Not
+  run against a real recognizer / remote microphone (does the remote's microphone open for an app's recognizer on Google
+  TV? Vesper AI's listening says yes).
 - **Skippy on the Homatics (1260):** the panel is drawn by Flutter in the page's frames (Gboard is its own window), so a
   page rebuilding on every letter froze it: presses queued and the highlight jumped. Settings search rebuilt every
   category's rows + all results per change, cursor-only included (1.36 s for the first letter on the box). Now
@@ -1946,7 +2060,13 @@ issue, flutter#154924). Not reproducible on the Android TV emulator. Owner-appro
 - **The offer** (`TvTextFieldGate._noteStuckKey`): setting off, typing with the TV keyboard, an arrow or OK reaching the
   field while the keyboard is up (an inset says so; else `keyboardShown`, null = nothing) twice within 10 s in one typing
   session = "The TV's keyboard isn't taking the remote." [Use VesperTV's keyboard] [Keep the TV keyboard]. Use = the setting
-  on + ours opens on that field; Keep or Back = not offered again this run. Never on Fire OS / Apple TV. Send log:
+  on + ours opens on that field. Never on Fire OS / Apple TV. **Since 2026-12-14 (Evilmaggot, onn 4K Pro: it opened during a
+  stuck Left with Gboard still up, remote dead, box unplugged; bugs-and-fixes):** only separate presses count (no repeats,
+  nothing within `burstGap` 300 ms of the same key's release, nothing in `openingGrace` 1.5 s after OK); the offer waits
+  `offerQuiet` 800 ms without a key and is dropped when one repeats; it ends typing, waits a frame, hides the keyboard again
+  until it's gone (no inset, `keyboardShown` not true; else no offer); swallows every key still down; Back closes it, it
+  closes itself after `offerTimeout` 30 s; any answer but Use and any keyboard picked in Settings is kept on the device
+  (`vesper_tv_keyboard_asked`, `AppPreferences.tvKeyboardAsked`, device-only). Send log:
   `TextGate: TV keyboard not taking the remote (N keys reached the app while it was up)`, `TextGate: offered VesperTV's
   keyboard: used|kept`, `TextGate: VesperTV keyboard opened` / `closed: Back`.
 - Tests: test/vesper_keyboard_test.dart (keys, formatters, password, holds, Back key / held Back / popRoute / root page,
@@ -2187,3 +2307,391 @@ shortcut to the global search".
   labels' text), the remote moves above and the row alignment (Normal / Large / Compact) with the pill and the left column, the field in place (no page), typing shows this tab's titles
   only, Down / Up, Back ends it onto the magnifier, TV Shows' own titles and the no-match line, a group picked ends it, a
   result's page returns to the results, not on the TV tab. Not run on a box.
+
+**Results in a grid** (2026-12-13, `claude/tab-search-grid`; owner: "Holding OK on the result show also show : show results
+in grid layout"). Hold OK / long press on a result > **Show results in a grid** / **Show results in rows**
+(`showTitleHoldMenu(searchGrid:)`, `TitleHoldAction.searchLayout`, only from the section's search). Per viewer, Movies and
+TV Shows apart: `StorageService.getTabSearchGrid(movies:)`, `vesper_tab_search_grid_movies` / `_shows`.
+- `_buildTabResultsGrid`: a lazy list of fixed-height lines, the rows' own cards (`_tabResultCard`: poster look, wide cards),
+  as many columns as fit; a phone shrinks them a little when that fits one more. No banner over it (one line was all that
+  fitted under it at 960 x 540), so a phone's tap opens a title at once there.
+- Keys are all explicit (`_onTabGridKey`): Up from the top line = the field, Left from the first column = the groups (a held
+  Left stops), Right from a line's end = the next line, CH+ / CH- = a screenful.
+- The cards share their focus nodes between both layouts (`_tabResultNode`): with another node for a row's first card, the
+  switch dropped the remote on the search field.
+- test/tab_search_test.dart, group "results in a grid". Not on a device yet.
+## Game cards in the teams' colours (2026-12-14, Claude, `claude/team-cards`)
+
+Owner's mockup of Home's Today's games ("more colorful with the teams colours", then "a premium feel"); from three
+rendered looks he picked **Glass with the ghost logos at 18 %**. Home's Today's games and every Sports Trak card (Live
+now, Later, Final, See all, the live list's grid) of a team game with both colours in the feed: the two teams' colours
+blurred behind smoky glass, each team's logo very large and faint behind the glass on its own side (ESPN's
+dark-background logo, 1.2 blur), the real logos about half the card's height with their codes, the time or the score
+in the dark middle (tabular figures, "7:00 PM" with a small PM, "97 – 101" with a light dash), the clock / FINAL small
+under it. Title, league, channel and every badge (LIVE, REC, reminder, WATCHING, odds, Hide scores, the Multiview
+check) stay where they were; Home's LIVE pill sits at the top middle (it covered the away logo).
+
+- **Colours** (`TeamCardColors`, lib/widgets/team_match_card.dart): ESPN `color` + `alternateColor` (now parsed into
+  `SportsTeam.altColor`). Two colours closer than 28 (CIE76 in Lab) read as one team: the pair that keeps the most
+  real colours (not grey / black / white) wins, then the fewest changes, the home team changing first: 76ers red
+  against Magic blue (not navy / grey), Heat red / Bulls black, Lightning white. White / light grey = silver, yellow
+  and other light colours a deep gold-like tone, black a charcoal (`tone`). No colours in the feed (fights, golf,
+  racing, TheSportsDB's leagues, CFL without them) = the old card.
+- **Highlight**: a thinner gold ring (1.5 px) with a soft outer glow, and the setup walkthrough's light
+  (`WalkthroughEdgeSweep`, now with optional width + glow) once round the edge, near-white, `TeamCardSweep.duration`
+  1600 ms (the walkthrough's is 900), 150 ms after the remote lands (a fast scroll never starts it), cut when it
+  leaves. Quiet focus style / reduced motion: no light, no glow (Quiet keeps its outline).
+- **Frame cost / memory**: the colours baked once per pair and size at a quarter size (~5 KB), the glass once per card
+  size for every card (~70-140 KB), at most 64 images (oldest go); ghosts decoded at 128 px; the focused card's light
+  repaints its own layer only, for 1.6 s; nothing repeats.
+- **Pictures**: `flutter test tool/team_cards_sheet_test.dart --dart-define=OUT=<folder> --dart-define=LOGOS=<logos>`
+  renders the real cards at 960x540. Tests: test/team_cards_test.dart (18).
+
+## News (2026-12-15, Claude, `claude/news`)
+
+Owner (with a reader app's photo): a News tab with outlet chips, topic chips, the list on the left and the story big on
+the right, "personalize it by country and even states/province/region", "out of app store for now". Android +
+computers; every call site is behind `kAppStoreBinary` (the compiler drops it on Apple: check_apple_path 0).
+
+- **Sources:** public RSS / Atom only, no keys, no scraping: the headline, summary, picture and time the feed gives
+  (`NewsFeedParser`: RSS 2.0 / RDF / Atom; picture = media:content (widest) / media:thumbnail / image enclosure /
+  itunes:image / the first `<img>` in the item's HTML, never the story's page). The feed bank is
+  `assets/news/news-feeds.json`, with `docs/news-feeds.json` (vespertv.app/news-feeds.json) fetched once a day and
+  merged over it (a country there replaces the bundled one), like device-defaults.json. Country → regions (state /
+  province...) → outlets → topic feeds; Google News is every country's extra outlet and the fallback for a region
+  with no outlet (`/rss/headlines/section/geo/<place>`). Verified 2026-12-15 (HTTP 200, 3+ items, newest item under
+  45 days, title checked): CA 72 outlets / 128 feeds (13 of 13 regions), US 129 / 201 (51 of 51), GB 21 / 62, FR
+  36 / 96, ES 27 / 78, IT 31 / 70, DE 25 / 67, PL 22 / 40, GR 16 / 23, BR 35 / 60, UA 12 / 21, PT 10 / 25. Not
+  found / blocked: AP, PBS, CNN (stale), ESPN, TSN, RDS, Le Soleil, Postmedia papers, Reach (UK locals), FAZ, BR24,
+  RTVE. Some (CalMatters, VTDigger, Halifax Examiner, Suspilne...) sit behind Cloudflare and may refuse a box.
+- **Choices** (`NewsPrefs`, per viewer `vesper_news`, synced): country (default the device's; national news), regions
+  (several, any country: `CC:RR`, an empty CC = the main country; owner: "I live in Quebec but work in Ontario"; the
+  old single `region` reads as one entry), hidden outlets, topics, Breaking news. The feed mixes every picked
+  region's outlets, newest first, no story twice; each regional story says its region (`regionNameOf`); 2+ regions =
+  a region chip row (All · Québec · Ontario) above the outlets, which then list that region's outlets
+  (`outletsOf`). Watch live and Breaking count every picked region's outlets. Settings > News (its own category) + Settings > Appearance > Tabs > News (per viewer
+  `vesper_show_news_tab`, off). Never on a Kids profile (`AppPreferences.newsTabHidden`).
+- **Tab** (`NewsScreen`, main tab id `news` after V-Musik, phone: ☰ menu): one focus node per row (header, outlets,
+  topics, stories), the stories list lazy with a fixed extent and an index (never focus on an unbuilt card);
+  pictures decoded at their box size. OK = `NewsStoryScreen` (summary, QR of the link, Watch live); hold OK = hide
+  the outlet. Refresh every 15 min only while the tab is open; feeds kept 10 min.
+- **Reader view** (owner: "a reader view for the full story, falling back to the QR"): the story page's first button
+  **Read the full story** = `NewsReaderScreen`. `NewsReader.read` fetches only the story opened (redirects, 8 s, 3 MB,
+  the news user agent, no cookies, nothing saved but pictures in the image cache), `extractArticle`
+  (news_reader_extract.dart, pure Dart on `compute`, package:html): drops script / nav / header / footer / aside /
+  forms and anything named comment, share, related, promo, cookie, consent, ad, sidebar, newsletter... (unless it holds
+  1500+ characters of paragraphs); the story = the `<article>` / articleBody / `<main>` with 600+ characters of
+  paragraphs, else the parent scoring most paragraph text; keeps paragraphs, subheads, quotes, lists, its photos
+  (data-src / srcset, no logos / icons / pixels) and captions; the publisher's scripts never run. Falls back to the
+  summary + QR ("This story can't be shown here...") on no answer / timeout / not HTML / too big / under 600
+  characters / a paywall, sign-in or cookie wall (`_wallPhrases`, 8 languages). Text follows Interface size; Up / Down
+  96 px (held 288), Page Up / Down a screen, jumpTo only; the outlet's favicon + name and a small QR at the top,
+  "Read on {outlet}" + QR at the end. Sample 2026-12-15 (`dart run tool/news_reader_sample.dart 20`, the newest story of
+  20 national outlets): 15 clean (CBC, NPR, BBC, franceinfo, ANSA, ERT, tagesschau, TVN24, Ukrainska Pravda, g1, CBS,
+  Guardian, El Mundo, Corriere, Spiegel); fallback: El País (403), CTV (wall), Le Monde + RTP (short), Kathimerini (no
+  link in its feed). Tests: test/news_reader_test.dart + test/fixtures/news/.
+- **Watch live** (`newsChannelsFor`): the viewer's visible live channels (hidden groups out): a channel whose NAME
+  names the story (event-style names like `NEWS 03: White House briefing @ 15 Dec 02:00 PM ET`, read with
+  `parseChannelNameEvent`, or 24/7 names with the programme in them) first, then a guide programme on now naming it,
+  then the outlet's own channel (`channels` aliases in the bank, else its name, whole words), then the country's
+  other news networks. Idle slots (`NO EVENT`) never. Same significant-word overlap as Breaking news.
+  Never blocks the page (owner's Homatics, box 1316: 4-5 s MainStall per story on ~8k guide channels + big playlists):
+  the story page shows first, Watch live fills in after with a spinner (`newsChannelsForAsync`); the names are folded
+  once per channel list (`NewsChannelIndex`, kept while `visibleChannels` returns the same list) and both the index
+  and the match run in slices of at most 6 ms; what's on now = `EpgService.getCurrentProgram` (the guide slice
+  already in memory, no database read); the answer is kept per story (`NewsService.watchLiveFor`, 50). Send log
+  `News: Watch live, N channel(s) of M in T ms`.
+- **Breaking news** (`BreakingNewsOverlay`, off by default, per viewer): while the app is open, every 10 min, each
+  shown outlet's top feed (Google News left out: it carries the others). Breaking = 3+ different outlets with the same
+  story (`sameStory`: folded significant words, 3 shared, 2 for short headlines, 30 % of the shorter) in their top 3,
+  all published within 30 min of each other, the newest in the last hour (`findBreaking`). Once per story
+  (`vesper_news_breaking_seen`, device-only). Top-left under the game reminders and the goal alert
+  (`GoalsAlertOverlay.occupiedHeight`, new). Focus never moves to it. Owner: "Play pause is a good idea and limit Dpad
+  navigation glitches": while it shows, Play / Pause opens it anywhere (the full-screen player too) instead of
+  pausing: an early key handler (`FocusManager.addEarlyKeyEventHandler`) registered only while it shows, the rest of
+  the press swallowed (`HeldKeySwallow`); a learned Play / Pause through `BreakingNewsOverlay.takePlayPause`
+  (RemoteButtonActions.run). A ⏯ hint on it. A tap / click opens it too. The story stays on top of the News tab
+  (All + Top stories) with a BREAKING tag for an hour (`NewsService.pinBreaking`, memory only).
+- Tests: test/news_test.dart (parser RSS / Atom / pictures, clustering, Watch live incl. an event-named channel with
+  no guide, region picker + Google fallback, the tab's focus, the bundled bank).
+
+## Update content at a set time (2026-12-17, Claude, `claude/content-time`)
+
+Android: Playlist Manager > Updates > Update content at a set time (off by default): every playlist + the guide each
+day at that time, one household setting synced to every device (each 0-10 min later), waits while the box is in use;
+Vesper AI key `content_update_time` + action `update_content`. Details: dev-notes/closed-app-updates.md (last section).
+
+## AI apps add sources + keep only some countries (2026-12-17, Claude, `claude/ai-add-source`)
+
+Owner: "add this playlist <creds> and remove all non US and CA groups". Tool `add_source`
+(vesper_ai/add_source_tool.dart): list (never a password) / add kind xtream (server + user + pass, or a get.php /
+player_api.php link), m3u (a get.php link goes through its Xtream login), jellyfin / emby, silo (profile + pin),
+plex (a plex.tv/link code, then action status), addons (manifest links; not in App Store builds). A remote app
+asks on the TV; an Xtream login is tried (`XtreamApiService.authenticate`) before anything is saved, then Add
+Playlist's steps (addPlaylist + loadPlaylist, removed again on an error), the answer waits up to 60 s for the live
+groups; Movies / TV Shows warm up 90 s later (`addSourceWarmDelay`) so a hide in the next call is left out.
+Refusals: wrong_login / expired / not_reachable, secrets taken out of the words. Duplicates: same host + user or
+link. Kids profiles refused. No remove. groups hide `keep_prefixes` (+ `no_tag` keep / hide, `playlist`,
+`dry_run`): `groupHasPrefix` per tag, `groupCountryTag` (2-3 letters + a separator) for "no tag"; one TV question,
+one `setGroupsHidden` per playlist. vesper_help topic `add_source`; remote.html row; 5 strings x 8.
+test/vesper_add_source_tool_test.dart (10). Not run against real providers / servers.
+## Search in hidden groups (2026-12-17, Claude, `claude/search-hidden-groups`)
+Owner: "Do we have a toggle to allow search to look through hidden groups" -> "Yes. Even the ai could if *search in
+hidden groups* is mentioned". Sports Trak already had its own (dev-notes/sports-channels.md).
+- Settings > Appearance > Live TV > **Search in hidden groups** (`vesper_search_hidden_groups`, per viewer via `_vk`,
+  off). `PlaylistManager.searchesHiddenGroups` (never on a kids profile).
+- Live TV: `PlaylistManager.searchChannels({hiddenGroups})` = `visibleChannels('tv')` + each session's
+  `liveChannelsOfHiddenGroups()` (channels hidden one by one and PIN-locked groups stay out), cached as `tv/search`.
+  Search's live rows, the name folding and the Programmes row use it. A result from a hidden group says
+  "Hidden · playlist" (`SearchScreen._liveSource`).
+- Movies / TV Shows: `searchVisibleVod` / `searchVisibleSeries` take `hiddenGroups` (default the setting);
+  `_hiddenFromSearch` lets a saved hide through, never a PIN lock (not opened) or a kids profile's limits. No Hidden
+  tag on movie / show results (their rows group copies).
+- AI `search` tool: `hidden_groups: true` when the viewer asks ("search the hidden groups"); the setting on does it
+  too. Results from a hidden group carry `hidden_group: true`. A kids profile gets nothing more even when asked.
+- TV tab, Sports Trak, Multiview's picker and the AI's play-by-name are unchanged.
+- Tests: test/search_hidden_groups_test.dart (6). Not tested: the AI tool end to end (no tool-box test harness).
+## Own Movies / TV Shows groups, sorted by an AI (2026-12-18, Claude, `claude/ai-vod-groups`)
+
+Owner, 2026-12-18: "Would the MCP AI connector be able to go through the whole VOD and series group and then create
+new groups based on their streaming app ... Creates a group named Netflix and moves these 100 titles in", "I'd prefer
+keeping it for the AI MCP connector. It's smarter", then "The goal would be to clean up the vod and series list into
+known services" (catalogs up to 279k movies in one playlist). No in-app "group by service" button: an AI decides, the
+app gives it the titles, the facts and a background job.
+
+- **Groups** (`lib/services/user_vod_groups.dart`, `UserVodGroups` / `VodGroupList` / `VodGroup`): per viewer, synced
+  (`AppConstants.keyMyVodGroups` = `nox_my_vod_groups`, `sync_merge._json` remaps playlist ids in each group's number
+  map, its other ids and the hidden categories; ProfileCopy visibility). A title is **copied** in (stays in its
+  category, can be in several groups). Ids: an Xtream title `<pid>::xt_vod_<n>` / `<pid>::series_<n>` is kept as a
+  sorted `Int32List` per playlist and saved as base-36 gaps (~2.5 characters a title; a sorted 279k catalog ~1 MB);
+  other ids whole. At most 400,000 titles per tab. Read / written off the UI isolate when big (`decodeAsync` /
+  `encodeAsync`). Merges / removals copy runs (`setRange`), never every number, so a flush into a 200k group is cheap.
+  Row order: the AI's `order`, then each playlist's titles newest first (higher stream id), then other ids.
+- **PlaylistManager** ("Own Movies / TV Shows groups" section): `ensureVodGroupsRead`, `vodGroupsOf`,
+  `addToVodGroup` / `removeFromVodGroup` / rename / delete / move / order, `editVodGroupsOf(viewerId, ...)` (the sort
+  writes to the profile that started it), `ensureVodGroupRows` + `vodGroupItems` (each group's first 60 titles the
+  viewer can see, read 120 at a time from the catalog database), `catalogCategoryVisible` (playlist shown, category
+  not hidden / PIN-locked, a kids profile's allowlist, never an adult category for kids), `visibleCatalogCategories`.
+  Browse tabs rebuild on every change: nothing in `liveViewSignature`.
+- **TV home**: own groups in the groups column after All (`_myVodGroupsId`, `_GroupRow`), their rows after
+  Favourites (`_buildMyVodGroupRows`, not in the Favourites view). OK on a title = its page, hold OK = the title menu
+  with **Remove from {group}** first (`showTitleHoldMenu(removeFromGroup:)`). Hold OK on a group: Expand catalog (All's
+  grid with an ids filter: `GroupCatalogScreen.all(ids:)`, `CatalogDatabase.setAllCatalogGroups(ids:)`), Rename…,
+  Delete this group, Show the provider's categories again (when hidden), Stop sorting titles (while the sort fills
+  it).
+- **Hide the provider's categories**: one value per tab (`VodGroupList.hidden`: true = the whole tab, or a set of
+  `<pid>` NUL `<category>`), never the categories' own hidden state; the rail and the rows leave them out
+  (`vodCategoryHiddenByGroups`), All / Search / Favourites / Continue Watching / History still have every title.
+- **Watch providers** (`lib/services/watch_providers.dart`): TMDB `/movie|tv/{id}/watch/providers` with the viewer's
+  own key, the device locale's country (else US); flatrate, free + ads, rent, buy as TMDB provider ids, names apart.
+  Cached 30 days in `vesper_watch_providers.db` (own file, device-only, 300k titles max, `prune` at launch). 8 at a
+  time, at most 40 starts a second, a 429 pauses every request for its Retry-After (1-60 s, 4 tries). Data by
+  JustWatch: credited in the Settings footer. `StreamingBrands.brand`: one brand per service (plans with ads, Amazon /
+  Apple TV / Roku channel resellers, HBO Max = Max...), unknown names pass through cleaned.
+- **The sort** (`lib/services/streaming_sort_job.dart`, `StreamingSortJob`): `plan` (title count, with a TMDB id,
+  lookups still needed: exact under 20k, else from a 4,000-title sample; estimate at 40/s), `start`, `status`, `stop`,
+  `resumeSaved` (main.dart, once `StartupJobs.settled`). Pages of 200 titles by row id per category
+  (`CatalogDatabase.categoryBriefs`, `categoryTitleCounts`), a yield after each; titles placed in batches every 60 s
+  (one save), with the cursor (`AppConstants.keySortJob`, device-only, never transferred): a restart carries on there,
+  titles done come from the cache. Only while VesperTV is on screen (`AppLifecycleListener`). TMDB not answering = the
+  same page again after 15 s .. 5 min (3 rounds of some failing, then on); no key = stopped. Every service: groups by
+  brand (taken over when a hand-made group has the name), a title on several services in each, titles on none / no
+  TMDB id in "Not on a streaming service"; at the end services under `min_titles` (10) go into "Other services", the
+  groups are ordered by size, Other services, the leftovers last; hide_categories applied. A run on a section takes
+  each processed title out of the sorted groups it no longer belongs to (refresh); nothing leaves the catalog. Pill:
+  `widgets/sort_job_pill.dart` ("Sorting titles · 1,240 of 15,087", in `_TvTopBar` and `PillBarStatus`, its own
+  listener, at most once a second). Send log: `SortJob: start ...` / `SortJob: done ...` (counts, ms, no titles).
+- **AI** (`vesper_ai/my_vod_groups_tool.dart`, `my_groups` with `tab: movies | series`; tv unchanged): list,
+  categories, titles (pages up to 500: ref `v…` / `w…`, title, year, tmdb; `VesperToolbox.titleRef`, 60,000 kept),
+  create, add (500 a call, one TV question), remove, rename, delete, order, move, streaming (100 refs), sort_by_service
+  (estimate, then `confirm: true`; one TV question), job_status, job_stop, hide_categories, show_categories. vesper_help
+  topic `vod_groups` (the clean-up flow first). docs/remote.html "Sort movies into your own groups with an AI".
+- Tests: user_vod_groups_test, vod_groups_tool_test, streaming_sort_job_test, tv_own_vod_groups_test.
+- Not done: Move Up / Down of an own Movies / TV Shows group on the TV (the AI's move does it); an M3U kept in
+  memory has no catalog rows, so the listing, the sort and Expand catalog skip it (its titles can still be added by
+  search refs).
+## Phone player swipes: channel and volume (2026-12-18, Claude, `claude/phone-swipes`)
+Owner (Android phone): "I tried to switch live tv channel through swipe up down ... nothing switched, I couldnt find any
+buttons ... a swipe up or down should switch channels and a swipe left or right could raise or lower volume" -> "Yes, as
+described". `widgets/player_swipes.dart` (`PlayerSwipes`) over the full-screen picture, phones only (Android `_touch` =
+not a TV box; iPhone = `isIosTarget`, never Apple TV / computers):
+- Up = the next channel, down = the previous (`_zapChannel(+1 / -1)` = CH- / CH+, the list the channel came from); 60 px
+  or a 600 px/s flick; live only (`_zapChannel` refuses otherwise), none while the side panel is open.
+- Left / right = volume while the finger moves, four fifths of the width = the whole range, a bar (icon, level, %)
+  that fades 0.9 s after. Android: the phone's media volume (`MediaVolume`, channel `vespertv/media_volume`,
+  `MediaVolume.kt`, `setStreamVolume` without the system bar). iPhone: the player's own volume (mpv, the saved
+  desktop volume; iOS lets no app set the phone's volume).
+- The side panel: a swipe right that starts in the left fifth (`PlayerSwipes.panelZone`; was a swipe right anywhere),
+  or the left-edge tab as before; a swipe left closes it. Not at the very edge only: Android's back gesture is there.
+  The iPhone player had no swipe for it before.
+- Controls on top keep their drags (the seek bar, the side panel's list): the deepest drag recogniser wins.
+- Tests: test/player_swipes_test.dart (7). Not run on a phone.
+## Reset VesperTV (2026-12-18, Claude, `claude/reset-app`)
+Owner: a setting that wipes this device and starts like a fresh install. Settings > Help > **Reset VesperTV**
+(`SettingsAction` `reset_app`, every platform, Settings search, kept in Music only). Never a Vesper AI / AI-app tool.
+- **Who:** hidden on a kids profile (and refused there by `openAppReset`); refused while Remote assistance hosts
+  (`remoteAssistHosting`: any state but idle / ended, so a helper can't wipe the box); a household parental PIN is
+  asked first (`promptForPin`). Rules in `resetBlock` (screens/settings/reset_app_screen.dart).
+- **Page:** what goes / what stays, **Make a backup first** (Backup & restore, where `BackupService.supported`),
+  with Sync on **Also take this device off the sync** (on: `AppReset.leaveSync` = `devices()` -> the `you` slot ->
+  `removeDevice`, 8 s cap, any failure / offline = the reset goes on), **Erase and start fresh** -> `confirmErase`:
+  Cancel focused, Erase deaf for 1.2 s (a Timer) and until the OK that opened it is released, `SwallowHeldActivate`.
+- **Android:** `AppReset.kt` (channel `com.nox.nox_iptv/device_type`, `resetApp`): our TvProvider preview channels
+  and Watch Next rows deleted (best effort), then `ActivityManager.clearApplicationUserData()`: the process ends, the
+  app does not reopen by itself. Backups (MediaStore Download/VesperTV) stay. Recordings / downloads on a USB drive or
+  SD card are in the app's folder there (`getExternalFilesDirs`, RecorderScheduler.kt), so the page says they go too
+  (not checked on a device whether Android empties a removable volume's app folder).
+- **Everywhere else** (an open SQLite file can't be deleted on Windows): `AppReset.markForNextLaunch` writes
+  `vesper_reset_pending` in the support folder, and `AppReset.wipeIfMarked` runs in main.dart's `_launchSetup`
+  (AppLog's setup, before the log file, SharedPreferences or any database opens; on Apple TV before
+  `AppleTvStorage.install`). It erases the support folder (Windows `%APPDATA%\com.nox\nox_iptv`: prefs JSON, guide,
+  profiles, logs, cloud_sync.json...), the app's own cache folder (`getApplicationCacheDirectory`: app-specific on
+  every platform), the iPhone's tmp, and from Documents only `nox_catalog.db*` / `vesper_archive.db*` (Documents may be
+  OneDrive\Documents and holds the backups: never swept). Never the shared temp folder on a computer. Apple TV: Caches
+  swept around Caches/Documents (backups). iPhone / Mac / Apple TV: NSUserDefaults `flutter.` keys cleared too. A file
+  that won't go is tried 5 times 300 ms apart (the old process may still hold it right after a restart), then left
+  and logged as `folder/name` (no user path); the marker always goes.
+- **Restart:** Windows / Linux `restartApp()` (Sync's Restart now); Mac quits (`restartApp` has no relaunch there);
+  iPhone / Apple TV never quit (App Store rule): the page stays on "Close VesperTV and open it again", the next launch
+  erases. Log lines `AppReset:`, logcat `VesperReset`.
+- Tests: test/app_reset_test.dart (16: marker / no marker, held-open file on Windows, missing folders, Apple TV layout,
+  backups and other Documents files kept, leaving the sync incl. offline / hanging, the gate, the confirm guard).
+  Not run on any device.
+
+## Streaming sort: titles without a TMDB id found by name (2026-12-18, Claude, `claude/streaming-by-name`)
+Owner's box (1352): the AI sort by streaming service placed almost nothing; his provider gives no TMDB ids (1,343 of
+1,343 "2026 Releases" titles without one) and the job looked up only titles with one. Now (`WatchProviders.searchMany`):
+- A title without a provider TMDB id: `search/movie` / `search/tv` for its cleaned title
+  (`TmdbEnrichmentService.searchTitleOf`, public now; year from the name, else the provider's), the first 5 results
+  checked with `TmdbEnrichmentService.sameTitle` (title or original title key equal, years within one). One passing
+  = matched; two or more and no year, or no single exact year, = not matched (`WatchProviders.pickMatch`).
+- Cached on the device 30 days (table `found` in vesper_watch_providers.db, version 2; "no match" = id 0), keyed by
+  kind + title key + year; read before asking. NEVER written into `Channel.tmdbId` / the catalog's tmdb_id (Trakt,
+  Simkl and Skip intro trust it as the provider's own).
+- Same pacing (40 a second, 8 at a time) and 429 pause as the watch providers; a search that fails = the page again
+  later, like a provider ask. The estimate counts the searches (each search + its providers' ask).
+- job_status / the AI's answer: `matched_by_name`, `not_found_on_tmdb` (to "Not on a streaming service" as before;
+  `skipped_no_tmdb` kept with the same number), `unknown`. The `streaming` action for refs uses the same fallback
+  (`matched_by_name`, `not_found_on_tmdb`). vesper_help topic vod_groups says so.
+- Tests: test/streaming_by_name_test.dart (10); streaming_sort_job / vod_groups_tool counts updated for the search.
+
+## Stream dashboard on the phone (2026-12-19, Claude, `claude/stream-dashboard`)
+Owner (via El Capitain): "scan the code on our phone and access a data dashboard ... only see the current stream that is
+playing", like Dispatcharr's / Tuliprox's Grafana panels but from the player's side. Android only so far.
+- Entry: Settings > Advanced > Data pool overlay > **Stream dashboard on your phone** (dialog: QR, address, Stop the
+  dashboard) and the player's Stream info card (QR beside the Data pool card, TV / wide screens only: not on a phone).
+  Showing the QR starts the server; nothing on the card takes focus.
+- Server (`lib/services/stream_dashboard/stream_dashboard.dart`, `StreamDashboard.instance`): HttpServer on the LAN, port
+  8800-8809 (else any), the editor's pattern (`privateLanIpv4`, no-store / no-referrer / nosniff / DENY headers), never the
+  relay. Token = 16 random bytes in the QR's URL fragment (never sent as a URL), header `x-dash-token` on `/api/state`;
+  anything else 401 / 404. Stops 15 min after the last phone request, or Stop. Page = `assets/dashboard/dashboard.html`
+  (self-contained, canvas charts, no CDN), words + language put in at serve time (`StreamDashboard.page`, `</` escaped).
+- Collecting (`tick`, 1 s): only while a phone asked in the last 30 s (`watching`) or the Data pool overlay is on
+  (`overlayOn`, so a phone opened later has the last hour); otherwise no timer. Per player key (`main` = the app root's
+  `mainPlayer`, `tile1..9` = Multiview's `_dashboardTiles`): StatsBridge `getStats` through `AndroidDataPoolOverlay.read`
+  (the overlay's own maths: StreamMeter download / measured need), into `StreamHistory` (60 min of 1 s samples + 500
+  events, memory only). Marks: counter rises (rebuffers + seconds, reconnects / loadErrors with the native reason,
+  tsSplices, tsJumps), picture changes (size / fps / codec / HDR), channel changes, and `note()` from LiveFreezeGuard
+  (nudge / reload), the restart loop (`[RESTART_LOOP ...]`) and the player's "Source changed" (Tuliprox / Dispatcharr).
+  Connections in use: `ConnectionCheck.inUse` for the main player's playlist, once a minute while watching.
+- Never shown: addresses, logins, the stream URL (channel and playlist names only; tested).
+- Not in it: the decoder's name (StatsBridge has none; NativeSurface knows it), VodStallLog's own lines (their stalls come
+  in as rebuffers), a hand-picked Sources pick without a server switch.
+- Apple TV / computers (mpv): a reader like `DesktopDataPoolOverlay._poll` per player (`cache-speed` -> `StreamMeter.addSpeed`,
+  `demuxer-cache-duration`, `video-params`, `RebufferCount.of`, `DesktopLiveRecovery` reconnect lines as events) feeding the
+  same `StreamHistory`; `DesktopPlayerScreen` / `DesktopMultiviewScreen` set `mainPlayer` / `tiles` with a player-agnostic
+  type (today `DashboardPlayer` holds a `VideoPlayerHdrController`). tvOS needs the Local Network text (already there for
+  Play on TV).
+- Tests: stream_dashboard_test (8: ring, waits, counters to marks, nothing read when nobody looks, no address shown, the
+  token, routes, page escaping). The page script was also run in node against a fake DOM and TV answer. Not run on a box or
+  with a real phone.
+- **Bitrate panel** (owner on box 1365: "people want to see bitrate, that's how they compare quality"): right after the
+  download chart. Each second carries `nd` (= `StreamReading.needBps`, the media bitrate), `ns` (m measured / f file /
+  d declared), `dc` (StatsBridge `bitrate`, HLS variant) and `bp` (bits per pixel = nd / (w x h x fps), no verdict).
+  Now / average / lowest / highest over the range picked, counted from the last channel mark only (a channel change
+  starts them again); a light line where the channel changed; declared drawn dashed. "Stream needs" is called
+  **Bitrate** everywhere now (dashboard, Data pool overlay line, its Settings tick).
+- **Compare tab** (owner: "when switching sources ... keeping some data from the previous one on a separate tab"):
+  `stream_compare.dart` (`StreamCompare`, per player). A source = channel id + its URL's hash + the server's source
+  name after a Tuliprox switch (`StreamDashboard.note(source)` sets `serverSource`). One channel = `channelCopyKey`
+  words equal and region tags equal or one empty ("UK: BBC News FHD" = "BBC News HD"; "US: ESPN" != "CA: ESPN").
+  Each second goes to the source playing: played time (gaps count 5 s at most), bitrate avg / min / max, bits per
+  pixel, delivery (download / bitrate), counter deltas (rebuffers, reconnects + load errors, dropped), its own
+  longest run without bytes, last picture / audio. 10 sources per channel, 3 channels, cleared on `stop()`. Sorted by
+  average bitrate, a bar against the top one, the playing one tagged. Not split: a Dispatcharr switch that keeps the
+  same URL (its reconnect) stays one source.
+- Box 1366 round (owner, TVA Sports: no fps, so no bits per pixel; 68 % red with 11-14 s buffered; a 3 s wait red):
+  fps falls back to the `rendered` counter (frames / s while playing and not buffering, EMA ~5 s, snapped to a usual
+  rate within 3 %); Delivery = the 30 s download average (`av`) over the mean bitrate of the same 30 s, red only under
+  90 % while the buffer fell more than 1 s in those 30 s, green from 100 %, else plain; Longest wait red at >= 10 s
+  or within 2 s of what was buffered, amber >= 5 s. Compare's delivery = total downloaded / total bitrate.
+- Box 1367 round (two "QC: TVA Sports · BlckDom" rows): each Compare row has a second line = the copy's group +
+  its Stream sources row ("Source 2 · FHD", `StreamDashboard.notePicked` from the Android player and Multiview,
+  keyed by the address's hash, cleared on stop), else "Copy n" in the order played. Bits per pixel is its own
+  labelled row under Bitrate (Compare and the Bitrate panel), with one hint line: compare it between copies with the
+  same frame rate.
+## Own Movies / TV Shows groups by hand (2026-12-19, Claude, `claude/vod-groups-manual`)
+Owner (via El Capitain): own groups could only be made / filled by an AI (`my_groups` tool). Now on the TV, phones and
+computers (the same menus):
+- `showTitleHoldMenu(addToGroup:)` -> `TitleHoldAction.addToGroup` (after Add to Favourites) -> `addTitleToVodGroup`
+  (widgets/vod_group_pick.dart): the profile's own groups of that kind with a check on those holding the title,
+  "New group…" (`askGroupName`), then `PlaylistManager.addToVodGroup` (copied in, stays in its category, any number of
+  groups; "Already in {group}" / full). Movies tab rows, Expand catalog (category 'vod') and Search take movies; every
+  show (XtreamSeries) everywhere. Not offered: an M3U show entry on TV Shows (a channel, kind 'vod' would be wrong),
+  Media Hub titles (their ids aren't catalog ids), title pages (no hold menu).
+- Groups column: hold OK on a Movies / TV Shows category or on All > New group… (`_createMyVodGroup`; All's menu shows
+  it without a catalog database too, Expand catalog only with one).
+- Groups made by hand have `auto == null` (`VodGroupList.create` without auto), so the streaming sort's hand-made rule
+  applies to them.
+- 5 strings x 8 (the snack bar names each language's own "Add to group…"); remote.html row + guide.json.
+- Tests: tv_own_vod_groups_test (+4: add to a group with the check + saved form + several groups + "Already in", New
+  group… from the title (no auto, saved), All > New group…, category > New group…).
+## Select…: bulk moves for channels and groups (2026-12-19, Claude, `claude/select-bulk-moves`)
+Owner (via El Capitain): Select… (hold OK on a channel) had Favourites / Add to group… / Hide; now bulk moves too, and
+Select… on the live groups column.
+- `utils/bulk_move.dart`: `bulkMove(items, picked, up|down|top)` (each ticked run one place, keeping their order; top =
+  ticked first in their order) and `withShownOrder` (the shown entries reordered, the rest (hidden) in their slots).
+- Channels (`_moveSelection`): on the list as the TV shows it (`_currentLiveChannels`); Favourites ->
+  `orderFavoriteLiveChannels` (refused with a message when a mixed Favourites list is sorted A–Z: "pick Revert to original
+  order"), an own group -> `setChannelOrder` once, a provider group -> `setChannelOrder` per playlist (Mix playlists in
+  groups: each playlist keeps its own order). History / Catch-up / Recent: "can't be moved here". The selection stays
+  (press again). Move to group… = `placeChannels(copy: false)` into an own group (new one possible). "Move to
+  Favourites" is the existing Add to Favourites (not added twice).
+- Groups (`_groupSelection`, `_GroupRow.iconWrap` = `_GroupSelectionIcon`): hold OK on a live group > Select…; OK ticks,
+  hold OK = Move up / Move down / Move to Top / Hide these groups (`_startPendingHide` each), Back ends; the same top bar.
+  Order on the column's list (`_liveColumnGroups`): mixed -> `setMixedGroupOrder`, else
+  `PlaylistManager.reorderShownGroups` per playlist (hidden groups keep their slots). Refused while the groups are
+  sorted A–Z ("switch to Provider order"). Live TV only (Movies / TV Shows categories: not done).
+- `liveViewSignature` covers all of it already (group order, channelOrderVersion, favourites order): tested.
+- 8 strings x 8; remote.html row + guide.json.
+- Tests: select_bulk_moves_test (6: bulkMove / withShownOrder; real M3U playlist groups with a hidden one, channels,
+  favourites, each read back by a new PlaylistManager on the same storage = after a restart, signature changes),
+  select_hide_history_test (+3 on the TV: channel Move to Top / Move down, groups Select… + Move to Top + Back, sorted
+  A–Z refused).
+## Play on TV through a profile's own sync (2026-12-19, Claude, `claude/playontv-profile-sync`)
+cillfog (Discord, via El Capitain): phone on profile A's sync only, Fire Stick with its own household + A shared to it
+"from another household"; Play on TV and Vesper Remote worked on the same Wi-Fi, failed outside ("fails to find device").
+The relay path only ever used the household sync (`CloudSyncService.playOnTvAccess`).
+- `CloudSyncService.playOnTvAccesses()`: the household's + each joined profile sync (own profiles', guests'), each a
+  `PlayOnTvSyncAccess` with `viewer` = that profile here (keys cached per secret); `playOnTvDevicesOn(access)` = that
+  sync's Devices list. `refreshPlayOnTvLabel` also covers profile engines (and runs with the household sync off), so a
+  TV's Play on TV label (id, Wi-Fi address) is on every sync it is on.
+- Phone (`PlayOnTvSender`): TVs from the household's list, then each profile sync's (`profileAccesses`,
+  `syncedDevicesOn`), merged by Play on TV id; `PlayOnTvTv.via` = the sync its relay `slot` is on (the household's when
+  the TV is on both, a profile sync's when only it says the TV is open); `send` goes through `tv.via`.
+- TV (`PlayOnTvReceiver`): one relay long-poll per sync (`_poll`, `polling`): the household's + the profile ON SCREEN
+  only (`PlayOnTv` filters `profileAccesses` by `getActiveViewerId`): each poll is ~72 requests an hour against the
+  relay's per-address budget (SYNC_PER_HOUR 1200) and a home has several TVs behind one address. Each poll round runs
+  `_relayLoop` again: a profile switch starts / ends the profile poll within one round (<= 50 s); before that a message
+  from the old profile's sync is still checked below.
+- Through a profile's sync, a message plays only while that profile is on screen (`viewerOnScreen`); else
+  `PlayOnTvResult.otherprofile` (older phones read `failed`), the phone says "Switch {tv} to your profile first, then
+  try again.", the TV a notice "{phone} wants to play for {profile}. Switch to {profile} first." (10 s apart). The TV's
+  profile is never switched from a phone (it could leave a Kids profile or skip a locked profile's PIN).
+- Not changed: the Wi-Fi path (its `st` tag is the household's: a phone on a profile sync alone pairs once there, as
+  before) and Vesper Remote, which connects to the TV's Wi-Fi address only (no relay path for anyone: away from home it
+  can't reach the TV, whatever the sync). No relay change.
+- Tests: play_on_tv_profile_sync_test (7: both polls, A on screen plays, another profile refused + told, a sync gone /
+  a profile switched to ends / starts its poll, phone with only a profile sync finds + reaches the TV, a TV on both
+  syncs once via the household, the profile sync used when the household says closed), profile_share_test "Play on TV
+  through Anna's sync" (2, on the local relay: accesses, the TV's label on her sync, her devices from the TV).

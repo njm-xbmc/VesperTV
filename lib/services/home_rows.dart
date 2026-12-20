@@ -32,7 +32,12 @@ enum HomeRowKind {
 
   /// Media Hub rows chosen for Home (hold OK on a Media Hub row > Show on
   /// Home): one row each, in the order they were added.
-  hubRows('hub_rows', 'Media Hub rows');
+  hubRows('hub_rows', 'Media Hub rows'),
+
+  /// Movies / TV Shows categories chosen for Home (hold OK on one > Show on
+  /// Home): one row each, newest titles first (Critical, Discord,
+  /// 2026-12-16: a provider's "Recordings" series category on Home).
+  iptvRows('iptv_rows', 'Your categories');
 
   const HomeRowKind(this.id, this.title);
 
@@ -120,6 +125,10 @@ class HomeRows {
           order.contains(HomeRowKind.collections)) {
         // Chosen Media Hub rows: under the collections' tiles.
         order.insert(order.indexOf(HomeRowKind.collections) + 1, k);
+      } else if (k == HomeRowKind.iptvRows &&
+          order.contains(HomeRowKind.hubRows)) {
+        // Chosen categories: under the chosen Media Hub rows.
+        order.insert(order.indexOf(HomeRowKind.hubRows) + 1, k);
       } else if (k == HomeRowKind.collections && cw >= 0) {
         // Like Nuvio: the tiles under Continue Watching (and its rows).
         final wl = order.indexOf(HomeRowKind.watchList);

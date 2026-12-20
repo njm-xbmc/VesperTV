@@ -58,6 +58,7 @@ class _ArchiveDetailScreenState extends State<ArchiveDetailScreen> {
 
   final _trailerNode = FocusNode(debugLabel: 'trailer');
   final _playNode = FocusNode(debugLabel: 'archive-play');
+  final _plotNode = FocusNode(debugLabel: 'archive-plot');
   final _restartNode = FocusNode(debugLabel: 'archive-restart');
   final _discoveryNode = FocusNode(debugLabel: 'archive-discovery');
   final _externalNode = FocusNode(debugLabel: 'archive-external');
@@ -103,6 +104,7 @@ class _ArchiveDetailScreenState extends State<ArchiveDetailScreen> {
   void dispose() {
     _trailerNode.dispose();
     _playNode.dispose();
+    _plotNode.dispose();
     _restartNode.dispose();
     _externalNode.dispose();
     _otherPlayerNode.dispose();
@@ -287,9 +289,13 @@ class _ArchiveDetailScreenState extends State<ArchiveDetailScreen> {
         if (meta.description != null)
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 640),
-            child: Text(meta.description!,
+            child: DetailDescription(
+                text: meta.description!,
                 maxLines: 6,
-                overflow: TextOverflow.ellipsis,
+                focusNode: _plotNode,
+                title: meta.name,
+                onUp: () => _plotNode.focusInDirection(TraversalDirection.up),
+                onDown: _playNode.requestFocus,
                 style: const TextStyle(fontSize: 14, color: Colors.white70)),
           ),
         if (meta.cast.isNotEmpty) ...[
@@ -406,6 +412,9 @@ class _ArchiveDetailScreenState extends State<ArchiveDetailScreen> {
       final target = detailNodeInRow(nodes, down: down);
       if (target != null) {
         target.requestFocus();
+      } else if (!down && descriptionOr(_plotNode, _playNode) == _plotNode) {
+        // A cut description above the buttons takes the remote (More).
+        _plotNode.requestFocus();
       } else {
         FocusManager.instance.primaryFocus?.focusInDirection(
             down ? TraversalDirection.down : TraversalDirection.up);

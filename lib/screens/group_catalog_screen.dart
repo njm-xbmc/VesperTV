@@ -11,6 +11,7 @@ import '../models/channel.dart';
 import '../models/xtream_series.dart';
 import '../services/app_preferences.dart';
 import '../services/catalog_database.dart';
+import '../services/device_memory_service.dart';
 import '../services/external_player.dart';
 import '../services/gone_series.dart';
 import '../services/play_on_tv/play_on_tv_items.dart';
@@ -20,12 +21,15 @@ import '../services/storage_service.dart';
 import '../services/tmdb_enrichment_service.dart';
 import '../utils/catalog_sort.dart';
 import '../utils/catalog_year_filter.dart';
+import '../utils/desktop_platform.dart';
+import '../utils/poster_look.dart';
 import '../utils/tv_theme.dart';
 import '../utils/display_title.dart';
 import '../widgets/glass_filter_chip.dart';
 import '../widgets/glass_menu.dart';
 import '../widgets/hold_to_activate.dart';
 import '../widgets/title_hold_menu.dart';
+import '../widgets/vod_group_pick.dart';
 import '../widgets/detail_header.dart';
 import '../widgets/poster_card.dart';
 import '../widgets/tv_dialog_option.dart';
@@ -54,7 +58,8 @@ class GroupCatalogScreen extends StatefulWidget {
     required this.title,
   })  : favouriteMovies = null,
         favouriteSeries = null,
-        allGroups = null;
+        allGroups = null,
+        allIds = null;
 
   /// The Favourites tab's Expand catalog (owner, 2026-12-09): the viewer's
   /// starred movies ([movies]) or shows ([series], or [movies] again for M3U
@@ -71,22 +76,29 @@ class GroupCatalogScreen extends StatefulWidget {
         playlistId = favouritesPlaylistId,
         favouriteMovies = movies,
         favouriteSeries = series,
-        allGroups = null;
+        allGroups = null,
+        allIds = null;
 
   /// Movies / TV Shows' All as one catalog (owner, 2026-12-11: "All doesn't
   /// have an expand catalog so a user could filter and see all movies"):
   /// every title of [groups] (category names by playlist id: the groups the
   /// tab shows), read from the catalog database a page at a time. A big
   /// provider has 250k movies: only their row ids stay in memory.
+  ///
+  /// [ids]: only these titles of [groups] (an own Movies / TV Shows group's
+  /// Expand catalog, `UserVodGroups`: a sorted group can hold tens of
+  /// thousands).
   const GroupCatalogScreen.all({
     super.key,
     required this.category,
     required this.title,
     required Map<String, List<String>> groups,
+    List<String>? ids,
   })  : playlistId = allPlaylistId,
         favouriteMovies = null,
         favouriteSeries = null,
-        allGroups = groups;
+        allGroups = groups,
+        allIds = ids;
 
   /// Stands in for a playlist id in the remembered Year choice's key.
   static const favouritesPlaylistId = '__favourites__';
@@ -103,6 +115,7 @@ class GroupCatalogScreen extends StatefulWidget {
 
   /// Set only by [GroupCatalogScreen.all].
   final Map<String, List<String>>? allGroups;
+  final List<String>? allIds;
 
   bool get isFavourites => playlistId == favouritesPlaylistId;
   bool get isAll => allGroups != null;
@@ -245,7 +258,7 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
     if (widget.isAll) {
       await context
           .read<CatalogDatabase>()
-          .setAllCatalogGroups(widget.allGroups!);
+          .setAllCatalogGroups(widget.allGroups!, ids: widget.allIds);
       if (!mounted) return;
       await _loadAllKeys();
       return;
@@ -852,13 +865,10 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
     );
   }
 
-  /// Settings > Interface > Tabs > Wide cards, as on the TV home rows (a
-  /// portrait phone keeps posters).
-  bool _wide(BuildContext context) {
-    final size = MediaQuery.sizeOf(context);
-    final portraitPhone = size.width < 600 && size.height > size.width;
-    return context.watch<AppPreferences>().wideCards && !portraitPhone;
-  }
+  /// Settings > Appearance > Look > Posters: Wide, as on the TV home rows.
+  /// A portrait phone too since 2026-12-18 (it kept posters, while the
+  /// setting's preview showed wide cards): two a line, see [_posterGrid].
+  bool _wide(BuildContext context) => context.watch<AppPreferences>().wideCards;
 
   /// The manager, rebuilding the grid only when the favourites change (its
   /// stars): watching it re-sorted and rebuilt the grid on every catalog
@@ -877,16 +887,17 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
       count,
       itemAt,
       wide: wide,
-      (c, node) => PosterCard(
+      (c, node, fit) => PosterCard(
         focusNode: node,
         title: c.name,
         // TMDB's own poster, when enrichment has found one, over the
         // provider's — see `Channel.posterUrl`'s doc comment.
         imageUrl: c.posterUrl ?? c.logoUrl,
         rating: c.rating,
-        cardWidth: wide ? PosterCard.wideStyleWidth : PosterCard.width,
-        cardPosterHeight:
-            wide ? PosterCard.wideStylePosterHeight : PosterCard.posterHeight,
+        cardWidth: wide ? PosterCard.wideStyleWidth * fit : PosterCard.width,
+        cardPosterHeight: wide
+            ? PosterCard.wideStylePosterHeight * fit
+            : PosterCard.posterHeight,
         wideStyle: wide,
         backdropUrl: c.anyBackdropUrl,
         artKey: c.id,
@@ -916,14 +927,15 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
       count,
       itemAt,
       wide: wide,
-      (s, node) => PosterCard(
+      (s, node, fit) => PosterCard(
         focusNode: node,
         title: s.name,
         imageUrl: s.posterUrl ?? s.coverUrl,
         rating: s.rating,
-        cardWidth: wide ? PosterCard.wideStyleWidth : PosterCard.width,
-        cardPosterHeight:
-            wide ? PosterCard.wideStylePosterHeight : PosterCard.posterHeight,
+        cardWidth: wide ? PosterCard.wideStyleWidth * fit : PosterCard.width,
+        cardPosterHeight: wide
+            ? PosterCard.wideStylePosterHeight * fit
+            : PosterCard.posterHeight,
         wideStyle: wide,
         backdropUrl: s.anyBackdropUrl,
         artKey: s.id,
@@ -974,8 +986,14 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
         isFavorite: playlist.isChannelFavorited(movie.id),
         watched: storage.isFullyWatched(movie.id),
         external: ExternalPlayer.instance.canOpen(movie),
+        addToGroup: widget.category == 'vod',
         playOnTv: PlayOnTvItems.channel(playlist, movie));
     if (!context.mounted || action == null) return;
+    if (action == TitleHoldAction.addToGroup) {
+      await addTitleToVodGroup(context,
+          kind: 'vod', id: movie.id, name: movie.name);
+      return;
+    }
     if (action == TitleHoldAction.external) {
       await openInExternalPlayer(context, movie);
       if (mounted) setState(() {});
@@ -995,8 +1013,14 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
     final action = await showTitleHoldMenu(context,
         title: series.name,
         isFavorite: playlist.isSeriesFavorited(series.id),
+        addToGroup: true,
         playOnTv: PlayOnTvItems.show(playlist, series));
     if (!context.mounted || action == null) return;
+    if (action == TitleHoldAction.addToGroup) {
+      await addTitleToVodGroup(context,
+          kind: 'series', id: series.id, name: series.name);
+      return;
+    }
     if (action == TitleHoldAction.favorite) {
       _toggleSeriesFavoriteWithFeedback(playlist, series);
       return;
@@ -1018,7 +1042,7 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
   /// differing length*, not a single regular grid like this one. Except
   /// at a row's ends: [_rowWrap].
   Widget _posterGrid<T extends Object>(int count, T? Function(int) itemAt,
-      Widget Function(T, FocusNode) posterBuilder,
+      Widget Function(T, FocusNode, double fit) posterBuilder,
       {bool wide = false}) {
     if (count == 0) {
       final empty = widget.isAll
@@ -1038,7 +1062,33 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
     final mainExtent =
         (wide ? PosterCard.wideStyleHeight : PosterCard.height) + 10;
     _rowExtent = mainExtent + rowSpacing;
+    final phoneWide = wide && _phoneGrid(context);
     return LayoutBuilder(builder: (context, box) {
+      if (phoneWide) {
+        // A phone: wide cards fill their cells at their own shape, two a
+        // line upright (or more when they are small).
+        final fitted = PosterLook.phoneWideGrid(
+            width: box.maxWidth - 2 * padding,
+            cardWidth: PosterCard.wideStyleWidth,
+            gap: PosterCard.gap,
+            spacing: spacing);
+        final columns = fitted.columns;
+        final lineExtent = PosterCard.wideStyleHeight * fitted.fit + 10;
+        _rowExtent = lineExtent + rowSpacing;
+        return GridView.builder(
+          controller: _gridScroll,
+          padding: const EdgeInsets.fromLTRB(padding, 4, padding, padding),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: columns,
+            mainAxisExtent: lineExtent,
+            crossAxisSpacing: spacing,
+            mainAxisSpacing: rowSpacing,
+          ),
+          itemCount: count,
+          itemBuilder: (context, i) =>
+              _gridCell(i, columns, count, itemAt, posterBuilder, fitted.fit),
+        );
+      }
       // SliverGridDelegateWithMaxCrossAxisExtent's own column count.
       final columns = ((box.maxWidth - 2 * padding) / (maxExtent + spacing))
           .ceil()
@@ -1053,24 +1103,40 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
           mainAxisSpacing: rowSpacing,
         ),
         itemCount: count,
-        itemBuilder: (context, i) {
-          final item = itemAt(i);
-          return Focus(
-            canRequestFocus: false,
-            skipTraversal: true,
-            onKeyEvent: (_, event) => _rowWrap(event, i, columns, count),
-            // All: a title whose page is loading holds its place (and the
-            // remote's focus) until it comes.
-            child: item == null
-                ? Focus(
-                    focusNode: _gridNode(i),
-                    child: const _LoadingCard(),
-                  )
-                : posterBuilder(item, _gridNode(i)),
-          );
-        },
+        itemBuilder: (context, i) =>
+            _gridCell(i, columns, count, itemAt, posterBuilder, 1),
       );
     });
+  }
+
+  /// A phone (Wide cards fit their cells there, [_posterGrid]); never a TV
+  /// box or a computer.
+  static bool _phoneGrid(BuildContext context) =>
+      PosterLook.phoneWideGridScreen(MediaQuery.sizeOf(context),
+          handheld: !DeviceTypeService.television && !isDesktopTarget);
+
+  /// Grid cell [i]: its title's card at [fit] of the wide size (1 = as is).
+  Widget _gridCell<T extends Object>(
+      int i,
+      int columns,
+      int count,
+      T? Function(int) itemAt,
+      Widget Function(T, FocusNode, double fit) posterBuilder,
+      double fit) {
+    final item = itemAt(i);
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: (_, event) => _rowWrap(event, i, columns, count),
+      // All: a title whose page is loading holds its place (and the
+      // remote's focus) until it comes.
+      child: item == null
+          ? Focus(
+              focusNode: _gridNode(i),
+              child: const _LoadingCard(),
+            )
+          : posterBuilder(item, _gridNode(i), fit),
+    );
   }
 
   /// Right on a row's last title goes on to the next row's first, Left on

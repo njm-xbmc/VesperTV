@@ -27,6 +27,14 @@ abstract class TempFile {
       result = Directory.systemTemp.path;
     } else if (Platform.isMacOS) {
       result = Directory.systemTemp.path;
+      // Sandboxed with no TMPDIR: Dart falls back to /tmp, which the sandbox
+      // refuses. HOME is the app's container there; its tmp is writable.
+      // Changed by VesperTV contributors.
+      final home = Platform.environment['HOME'];
+      if (result == '/tmp' && home != null && home.contains('/Containers/')) {
+        result = join(home, 'tmp');
+        Directory(result).createSync(recursive: true);
+      }
     } else if (Platform.isIOS) {
       result = Directory.systemTemp.path;
     } else if (Platform.isAndroid) {

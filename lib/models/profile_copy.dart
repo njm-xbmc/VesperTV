@@ -23,6 +23,7 @@ const profileCopyKeys = <ProfileCopy, Set<String>>{
     AppConstants.keySportsAddedLeagues,
     AppConstants.keySportsFavoriteLeague,
     AppConstants.keySportsFollowedTeams,
+    AppConstants.keySportsTeamRows,
     AppConstants.keySportsChannelPicks,
     AppConstants.keySportsHideScores,
     AppConstants.keySportsMode,
@@ -37,12 +38,14 @@ const profileCopyKeys = <ProfileCopy, Set<String>>{
   },
   ProfileCopy.visibility: {
     AppConstants.keyMyGroups,
+    AppConstants.keyMyVodGroups,
     AppConstants.keyArchiveSourcePrefs,
     AppConstants.keyMixGroupPlaylists,
     AppConstants.keyMixedGroupOrder
   },
   ProfileCopy.home: {
     AppConstants.keyHomeRows,
+    AppConstants.keyHomeCategories,
     AppConstants.keyHideProfiles,
     AppConstants.keyHomeMiniPlayer,
     AppConstants.keyHomeWhatsNew,
@@ -62,6 +65,8 @@ const profileCopyKeys = <ProfileCopy, Set<String>>{
     AppConstants.keyUiSize,
     AppConstants.keyColumnLines,
     AppConstants.keyOledBlack,
+    AppConstants.keyFrostTheme,
+    AppConstants.keyDeepBlue,
     AppConstants.keyGuideTextColor,
     AppConstants.keyNowPlayingTagColor,
     AppConstants.keyWideCards,

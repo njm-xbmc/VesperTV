@@ -7,7 +7,9 @@
 package io.flutter.plugins.videoplayer;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyMap;
@@ -85,6 +87,24 @@ public final class VideoAssetTest {
     verify(mockFactory, never()).setDefaultRequestProperties(anyMap());
   }
 
+  // VesperTV: a movie / episode (the OnDemand header) gives up on a silent connection after
+  // 10 s so ExoPlayer's retry reopens it before the buffer runs out (2026-12-18).
+  @Test
+  public void aMovieWaitsLessForDataThanALiveChannel() {
+    Map<String, String> headers = new HashMap<>();
+    headers.put(HttpVideoAsset.ON_DEMAND_HEADER, "0");
+    VideoAsset asset =
+        VideoAsset.fromRemoteUrl(
+            "https://flutter.dev/movie.mkv", VideoAsset.StreamingFormat.UNKNOWN, headers, null);
+
+    DefaultHttpDataSource.Factory mockFactory = mockHttpFactory();
+    ((HttpVideoAsset) asset)
+        .getMediaSourceFactory(ApplicationProvider.getApplicationContext(), mockFactory);
+
+    verify(mockFactory).setReadTimeoutMs(HttpVideoAsset.VOD_READ_TIMEOUT_MS);
+    verify(mockFactory, never()).setDefaultRequestProperties(anyMap());
+  }
+
   // VesperTV: a User-Agent among the headers (a channel's own, a playlist's choice) is the
   // stream's agent, taken out of the headers (OkHttp would send it twice; a native zap's default
   // agent would replace it on media3's default source).
@@ -109,6 +129,29 @@ public final class VideoAssetTest {
     Map<String, String> rest = new HashMap<>();
     rest.put("Referer", "https://example.com/");
     verify(mockFactory).setDefaultRequestProperties(rest);
+  }
+
+  @Test
+  public void theOnDemandHintIsOursAndNeverSent() {
+    Map<String, String> headers = new HashMap<>();
+    headers.put("Referer", "https://example.com/");
+    headers.put(HttpVideoAsset.ON_DEMAND_HEADER, "1");
+    VideoAsset asset =
+        VideoAsset.fromRemoteUrl(
+            "https://example.com/movie.mkv", VideoAsset.StreamingFormat.UNKNOWN, headers, null);
+    assertTrue(asset.isOnDemand());
+    DefaultHttpDataSource.Factory mockFactory = mockHttpFactory();
+    ((HttpVideoAsset) asset)
+        .getMediaSourceFactory(ApplicationProvider.getApplicationContext(), mockFactory);
+    Map<String, String> rest = new HashMap<>();
+    rest.put("Referer", "https://example.com/");
+    verify(mockFactory).setDefaultRequestProperties(rest);
+
+    Map<String, String> live = new HashMap<>();
+    assertFalse(
+        VideoAsset.fromRemoteUrl(
+                "https://example.com/live.ts", VideoAsset.StreamingFormat.UNKNOWN, live, null)
+            .isOnDemand());
   }
 
   @Test

@@ -17,6 +17,7 @@ import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/services/viewer_profile_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
+import 'package:nox_iptv/utils/live_group_sort.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -47,9 +48,39 @@ class _Live extends PlaylistManager {
   @override
   List<Channel> get channels => shown;
 
+  /// Live groups in the column's order (Select… on groups moves them).
+  List<String> groupNames = ['Liga', 'Bravo', 'Charlie'];
+  List<String>? lastGroupOrder;
+  List<String>? lastChannelOrder;
+
   @override
-  List<M3uGroup> get tvGroups =>
-      [M3uGroup(title: 'Liga', playlistId: 'p', channels: shown)];
+  List<M3uGroup> get tvGroups => [
+        for (final t in groupNames)
+          M3uGroup(
+              title: t,
+              playlistId: 'p',
+              channels: t == 'Liga' ? shown : const []),
+      ];
+
+  @override
+  Future<void> reorderShownGroups(
+      String playlistId, String type, List<String> shownNow) async {
+    lastGroupOrder = shownNow;
+    groupNames = shownNow;
+    notifyListeners();
+  }
+
+  @override
+  Future<bool> setChannelOrder(
+      String playlistId, String group, List<String> ids) async {
+    lastChannelOrder = ids;
+    final byId = {for (final c in all) c.id: c};
+    all
+      ..clear()
+      ..addAll([for (final id in ids) byId[id]!]);
+    notifyListeners();
+    return true;
+  }
 
   @override
   List<Channel> visibleChannels(
@@ -68,8 +99,8 @@ class _Live extends PlaylistManager {
   }
 
   @override
-  int liveViewSignature() =>
-      Object.hash(super.liveViewSignature(), hidden.length);
+  int liveViewSignature() => Object.hash(super.liveViewSignature(),
+      hidden.length, Object.hashAll(groupNames), Object.hashAll(all));
 }
 
 class _NoGuide extends EpgService {
@@ -305,6 +336,67 @@ void main() {
           reason: 'selecting ended');
       expect(focusedRow(), isIn(['Liga 1', 'Liga 4', 'Liga 5']),
           reason: 'the remote stays on the channel list, never on nothing');
+    });
+
+    testWidgets(
+        'Select…: Move to Top / Move down move the ticked channels together',
+        (tester) async {
+      final (playlist, _) = await pumpHome(tester);
+      await focus(tester, 'Liga', group: true);
+      await press(tester);
+      await focus(tester, 'Liga 3');
+      await hold(tester);
+      await tapMenu(tester, 'Select…');
+      await focus(tester, 'Liga 5');
+      await press(tester);
+      await hold(tester);
+      expect(find.text('Move up'), findsOneWidget);
+      expect(find.text('Move down'), findsOneWidget);
+      expect(find.text('Move to group…'), findsOneWidget);
+      await tapMenu(tester, 'Move to Top');
+      expect(playlist.lastChannelOrder,
+          ['p::a3', 'p::a5', 'p::a1', 'p::a2', 'p::a4']);
+      expect(find.textContaining('2 selected'), findsOneWidget,
+          reason: 'still selecting: press again to go on');
+      await hold(tester);
+      await tapMenu(tester, 'Move down');
+      expect(playlist.lastChannelOrder,
+          ['p::a1', 'p::a3', 'p::a5', 'p::a2', 'p::a4']);
+    });
+
+    testWidgets('Select… on the groups: tick two, Move to Top', (tester) async {
+      final (playlist, _) = await pumpHome(tester);
+      await focus(tester, 'Charlie', group: true);
+      await hold(tester);
+      await tapMenu(tester, 'Select…');
+      expect(find.textContaining('1 selected'), findsOneWidget);
+      await focus(tester, 'Bravo', group: true);
+      await press(tester);
+      expect(find.textContaining('2 selected'), findsOneWidget,
+          reason: 'OK ticks a group instead of opening it');
+      await hold(tester);
+      expect(find.text('Hide these groups'), findsOneWidget);
+      await tapMenu(tester, 'Move to Top');
+      expect(playlist.lastGroupOrder, ['Bravo', 'Charlie', 'Liga']);
+      // Back ends it.
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      expect(find.textContaining('selected · OK: tick'), findsNothing);
+    });
+
+    testWidgets('groups sorted A–Z: nothing moves, it says why',
+        (tester) async {
+      final (playlist, prefs) = await pumpHome(tester);
+      prefs.setLiveGroupSort(LiveGroupSort.aToZ);
+      await settle(tester);
+      await focus(tester, 'Charlie', group: true);
+      await hold(tester);
+      await tapMenu(tester, 'Select…');
+      await hold(tester);
+      await tapMenu(tester, 'Move up');
+      expect(playlist.lastGroupOrder, isNull);
+      expect(find.text('Groups are sorted A–Z: switch to Provider order to move.'),
+          findsOneWidget);
     });
   });
 }

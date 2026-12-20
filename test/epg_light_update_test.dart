@@ -27,7 +27,7 @@ void main() {
         startMs: h * hour,
         stopMs: (h + len) * hour,
         title: title ?? '$ch $h',
-        description: desc ?? 'About $ch at $h',
+        image: null, description: desc ?? 'About $ch at $h',
       );
 
   /// A guide: [channels] x hours [from, to).
@@ -200,7 +200,7 @@ void main() {
     final epgOld = EpgDatabase(database: old);
     final run = epgOld.startSync('g1');
     await epgOld.syncBatch(run, [
-      (channelId: 'a', startMs: 0, stopMs: 1, title: 'Old', description: null)
+      (channelId: 'a', startMs: 0, stopMs: 1, title: 'Old', image: null, description: null)
     ]);
     await epgOld.finishSync(run);
     expect(run.written, 1, reason: 'no value yet: written once');

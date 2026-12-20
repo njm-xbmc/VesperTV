@@ -97,7 +97,7 @@ class _Playlist extends PlaylistManager {
       );
   @override
   Future<List<Channel>> searchVisibleVod(String query, List<String> playlistIds,
-      {int limit = 200}) async {
+      {int limit = 200, bool? hiddenGroups}) async {
     asked.add('movie:$query:$limit');
     return vod;
   }
@@ -105,7 +105,7 @@ class _Playlist extends PlaylistManager {
   @override
   Future<List<XtreamSeries>> searchVisibleSeries(
       String query, List<String> playlistIds,
-      {int limit = 200}) async {
+      {int limit = 200, bool? hiddenGroups}) async {
     asked.add('series:$query:$limit');
     return shows;
   }

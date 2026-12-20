@@ -4,11 +4,14 @@ import 'package:nox_iptv/screens/settings/sync_screen.dart';
 import 'package:nox_iptv/services/app_preferences.dart';
 import 'package:nox_iptv/services/cloud_sync.dart';
 import 'package:nox_iptv/services/cloud_sync_service.dart';
+import 'package:nox_iptv/services/cloud_transfer.dart';
 import 'package:nox_iptv/services/parental_pin.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/widgets/tv_menu_tile.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'sync_rows.dart';
 
 const _home = SyncServer('https://tv.example.com/admin/api/v1/me/vesper-sync',
     tuliprox: true,
@@ -56,6 +59,10 @@ class _Sync extends CloudSyncService {
   Future<String?> recoveryCode() async => '0123-4567-89AB-CDEF-GHJK-MNPQ-RS';
 
   @override
+  Future<CloudTransfer?> createLinkCode() async => CloudTransfer(
+      '1234567890123456', DateTime.now().add(const Duration(minutes: 10)));
+
+  @override
   Future<int> syncNow({bool pushLocal = true}) async => 0;
 
   @override
@@ -70,7 +77,8 @@ void main() {
   Future<_Sync> pump(WidgetTester tester,
       {SyncStatus state = SyncStatus.off,
       SyncServer? where,
-      List<SyncServer> homes = const [_home]}) async {
+      List<SyncServer> homes = const [_home],
+      SyncPage page = SyncPage.home}) async {
     tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -91,14 +99,14 @@ void main() {
         ChangeNotifierProvider.value(value: prefs),
         Provider.value(value: ParentalPin(storage)),
       ],
-      child: MaterialApp(theme: ThemeData.dark(), home: const SyncScreen()),
+      child: MaterialApp(theme: ThemeData.dark(), home: SyncScreen(page: page)),
     ));
     await tester.pumpAndSettle();
     return sync;
   }
 
   Future<void> tap(WidgetTester tester, String title) async {
-    final target = find.widgetWithText(TvMenuTile, title).last;
+    final target = syncRow(title).last;
     await tester.ensureVisible(target);
     await tester.tap(target);
     await tester.pumpAndSettle();
@@ -107,7 +115,7 @@ void main() {
   testWidgets('Set up sync asks where; the Tuliprox moves it there',
       (tester) async {
     final sync = await pump(tester);
-    await tap(tester, 'Set up sync');
+    await tap(tester, 'Just me');
     expect(find.text('Where should the sync live?'), findsOneWidget);
     expect(find.textContaining('tv.example.com · no device limit'),
         findsOneWidget);
@@ -118,7 +126,7 @@ void main() {
 
   testWidgets('Set up sync on VesperTV\'s server stays there', (tester) async {
     final sync = await pump(tester);
-    await tap(tester, 'Set up sync');
+    await tap(tester, 'My household');
     await tap(tester, 'VesperTV\'s server');
     expect(sync.setups, 1);
     expect(sync.moves, isEmpty);
@@ -126,19 +134,20 @@ void main() {
 
   testWidgets('without a Tuliprox: no question, no move', (tester) async {
     final sync = await pump(tester, homes: const []);
-    await tap(tester, 'Set up sync');
+    await tap(tester, 'Just me');
     expect(find.text('Where should the sync live?'), findsNothing);
     expect(sync.setups, 1);
-    await tap(tester, 'I saved my recovery code');
-    expect(find.text("Kept on VesperTV's server (up to 4 devices)."),
-        findsOneWidget);
+    await tap(tester, 'Done');
+    expect(find.text("Kept on VesperTV's server (up to 6 devices)."),
+        findsWidgets);
     expect(find.textContaining('Move the sync'), findsNothing);
   });
 
   testWidgets('on our relay: Move to the Tuliprox, after a confirmation',
       (tester) async {
-    final sync = await pump(tester, state: SyncStatus.on);
-    expect(find.text('Kept on VesperTV\'s server (up to 4 devices).'),
+    final sync =
+        await pump(tester, state: SyncStatus.on, page: SyncPage.advanced);
+    expect(find.text('Kept on VesperTV\'s server (up to 6 devices).'),
         findsOneWidget);
     await tap(tester, 'Move the sync to your Tuliprox server');
     expect(
@@ -159,7 +168,8 @@ void main() {
 
   testWidgets('the Tuliprox turned sync off: said, and the way back',
       (tester) async {
-    final sync = await pump(tester, state: SyncStatus.on, where: _home);
+    final sync = await pump(tester,
+        state: SyncStatus.on, where: _home, page: SyncPage.advanced);
     sync.problem = SyncServerProblem.off;
     sync.notifyListeners();
     await tester.pumpAndSettle();
@@ -174,7 +184,8 @@ void main() {
       (tester) async {
     final sync = await pump(tester, state: SyncStatus.on, where: _home);
     sync.max = 0;
-    await tap(tester, 'Devices on this sync');
+    await tester.tap(find.byKey(const ValueKey('sync-tab-devices')));
+    await tester.pumpAndSettle();
     expect(
         find.text('6 devices on this sync. Your Tuliprox server has no device '
             'limit. A device unused for 30 days drops off on its own.'),

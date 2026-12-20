@@ -73,12 +73,12 @@ class _Playlist extends PlaylistManager {
   bool get hasCatalogDb => search != null;
   @override
   Future<List<Channel>> searchVisibleVod(String query, List<String> playlistIds,
-          {int limit = 200}) async =>
+          {int limit = 200, bool? hiddenGroups}) async =>
       (await search!().future).cast();
   @override
   Future<List<XtreamSeries>> searchVisibleSeries(
           String query, List<String> playlistIds,
-          {int limit = 200}) async =>
+          {int limit = 200, bool? hiddenGroups}) async =>
       (await search!().future).cast();
 
   /// Movie categories after Action: a column long enough to scroll.
@@ -165,6 +165,8 @@ void main() {
         Size size = const Size(1280, 720),
         String uiSize = 'normal',
         bool whatsNew = true,
+        bool tv = true,
+        bool wide = false,
         int moreGroups = 0}) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
@@ -175,12 +177,13 @@ void main() {
       await storage.init();
       final prefs = AppPreferences(storage);
       await prefs.init();
-      prefs.isTelevision = true;
+      prefs.isTelevision = tv;
       prefs.guideViewMode = 'list';
       prefs.guideFullVideo = false;
       prefs.setMainTabs(pill ? 'pill' : 'column');
       prefs.setUiSize(uiSize);
       prefs.hideWhatsNew = !whatsNew;
+      if (wide) prefs.setWideCards(true);
       final playlist = _Playlist(storage, moreGroups: moreGroups);
       final playback = PlaybackService(storage, playlist);
       final epg = EpgService(storage);
@@ -797,6 +800,334 @@ void main() {
       expect(find.byType(MovieDetailScreen), findsNothing);
       expect(find.text('1 movies'), findsOneWidget, reason: 'still searched');
       expect(find.byKey(const ValueKey('tv-tab-search-field')), findsOneWidget);
+    });
+
+    // Owner, 2026-12-13: "Holding OK on the result show also show : show
+    // results in grid layout".
+    group('results in a grid', () {
+      List<Object> many(bool movies, int n) => [
+            for (var i = 1; i <= n; i++)
+              movies
+                  ? Channel(
+                      id: 'p::xt_vod_${200 + i}',
+                      rawId: 'xt_vod_${200 + i}',
+                      playlistId: 'p',
+                      name: 'Found $i',
+                      group: 'Action',
+                      onDemand: true,
+                      url: 'http://host/movie/u/pw/${200 + i}.mkv')
+                  : XtreamSeries(
+                      seriesId: 200 + i,
+                      playlistId: 'p',
+                      name: 'Found $i',
+                      categoryId: '3')
+          ];
+      const grid = ValueKey('tv-tab-search-grid');
+      Finder card(String title) =>
+          find.byWidgetPredicate((w) => w is PosterCard && w.title == title);
+
+      /// [n] results, the remote on the first.
+      Future<void> searched(WidgetTester tester,
+          {bool movies = true,
+          int n = 40,
+          Size size = const Size(960, 540),
+          bool open = true}) async {
+        _Playlist.search = () => Completer()..complete(many(movies, n));
+        addTearDown(() => _Playlist.search = null);
+        if (open) {
+          await pumpHome(tester, pill: false, size: size);
+          await tester.tap(find.text(movies ? 'Movies' : 'TV Shows').last);
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.byKey(const ValueKey('tv-tab-search')));
+        await tester.pumpAndSettle();
+        await key(tester, LogicalKeyboardKey.select);
+        await tester.enterText(input(), 'found');
+        await tester.testTextInput.receiveAction(TextInputAction.search);
+        await tester.pumpAndSettle();
+        expect(onCard(), 'Found 1');
+      }
+
+      /// Hold OK on the card with the remote, then [entry].
+      Future<void> pick(WidgetTester tester, String entry) async {
+        final title = onCard()!;
+        tester.widget<PosterCard>(card(title)).onToggleFavorite!();
+        await tester.pumpAndSettle();
+        expect(find.text('Add to Favourites'), findsOneWidget);
+        await tester.ensureVisible(find.text(entry));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(entry));
+        await tester.pumpAndSettle();
+        expect(onCard(), title, reason: 'the remote stays on the title');
+      }
+
+      /// The focused card is whole on screen, under the field.
+      void seen(WidgetTester tester) {
+        final box = tester.getRect(card(onCard()!));
+        final list = tester.getRect(find.byKey(grid));
+        expect(box.top, greaterThanOrEqualTo(list.top - 1), reason: onCard());
+        expect(box.bottom, lessThanOrEqualTo(list.bottom + 1),
+            reason: onCard());
+      }
+
+      int columns(WidgetTester tester) {
+        final top = tester.getRect(card('Found 1')).top;
+        var n = 1;
+        while (card('Found ${n + 1}').evaluate().isNotEmpty &&
+            (tester.getRect(card('Found ${n + 1}')).top - top).abs() < 1) {
+          n++;
+        }
+        return n;
+      }
+
+      StorageService store(WidgetTester tester) =>
+          Provider.of<StorageService>(tester.element(find.byType(TvHomeScreen)),
+              listen: false);
+
+      for (final movies in [true, false]) {
+        final tab = movies ? 'Movies' : 'TV Shows';
+        testWidgets(
+            '$tab: hold OK switches, the remote on the same title; remembered '
+            'for this tab only', (tester) async {
+          await searched(tester, movies: movies);
+          for (var i = 0; i < 9; i++) {
+            await key(tester, LogicalKeyboardKey.arrowRight);
+          }
+          await key(tester, LogicalKeyboardKey.arrowDown);
+          await key(tester, LogicalKeyboardKey.arrowRight);
+          await key(tester, LogicalKeyboardKey.arrowRight);
+          final title = onCard();
+          expect(title, isNot('Found 1'));
+          await pick(tester, 'Show results in a grid');
+          expect(find.byKey(grid), findsOneWidget);
+          expect(find.text(movies ? '40 movies' : '40 shows'), findsOneWidget);
+          seen(tester);
+          expect(store(tester).getTabSearchGrid(movies: movies), isTrue);
+          expect(store(tester).getTabSearchGrid(movies: !movies), isFalse);
+          // Far down the grid, then back to rows: the same title.
+          for (var i = 0; i < 2; i++) {
+            await key(tester, LogicalKeyboardKey.arrowDown);
+          }
+          final far = onCard();
+          expect(far, isNot(title));
+          await pick(tester, 'Show results in rows');
+          expect(onCard(), far);
+          expect(find.byKey(grid), findsNothing);
+          final box = tester.getRect(card(far!));
+          expect(box.left, greaterThanOrEqualTo(0));
+          expect(box.right, lessThanOrEqualTo(960));
+          expect(store(tester).getTabSearchGrid(movies: movies), isFalse);
+          expect(tester.takeException(), isNull);
+        });
+      }
+
+      testWidgets(
+          'the next search opens in the grid: its first title, also after '
+          'scrolling; a page down and up', (tester) async {
+        await searched(tester);
+        await pick(tester, 'Show results in a grid');
+        for (var i = 0; i < 4; i++) {
+          await key(tester, LogicalKeyboardKey.arrowDown);
+          seen(tester);
+        }
+        expect(card('Found 1').hitTestable(), findsNothing);
+        final before = onCard();
+        await key(tester, LogicalKeyboardKey.channelUp);
+        expect(onCard(), isNot(before));
+        seen(tester);
+        await key(tester, LogicalKeyboardKey.channelDown);
+        expect(onCard(), before);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.byKey(grid), findsNothing);
+        await searched(tester, open: false);
+        expect(find.byKey(grid), findsOneWidget);
+        seen(tester);
+      });
+
+      testWidgets('the remote in the grid: lines, edges, the last line',
+          (tester) async {
+        await searched(tester, size: const Size(1280, 720));
+        await pick(tester, 'Show results in a grid');
+        final n = columns(tester);
+        expect(n, greaterThan(3));
+        await key(tester, LogicalKeyboardKey.arrowDown);
+        expect(onCard(), 'Found ${n + 1}');
+        // The end of a line goes on to the next.
+        await key(tester, LogicalKeyboardKey.arrowUp);
+        for (var i = 0; i < n; i++) {
+          await key(tester, LogicalKeyboardKey.arrowRight);
+        }
+        expect(onCard(), 'Found ${n + 1}');
+        // Up from the top line = the field, Down = the first title.
+        await key(tester, LogicalKeyboardKey.arrowUp);
+        await key(tester, LogicalKeyboardKey.arrowUp);
+        expect(focused(), 'tv-tab-search-field');
+        await key(tester, LogicalKeyboardKey.arrowDown);
+        expect(onCard(), 'Found 1');
+        // Down to the end stops on the last line; the last title too.
+        for (var i = 0; i < 15; i++) {
+          await key(tester, LogicalKeyboardKey.arrowDown);
+        }
+        final last = (39 ~/ n) * n + 1;
+        expect(onCard(), 'Found $last');
+        for (var i = 0; i < n + 2; i++) {
+          await key(tester, LogicalKeyboardKey.arrowRight);
+        }
+        expect(onCard(), 'Found 40');
+        seen(tester);
+        // A longer line above a shorter last one: Down = its last title.
+        if (40 % n != 0) {
+          await key(tester, LogicalKeyboardKey.arrowUp);
+          for (var i = 0; i < n; i++) {
+            if (onCard() == 'Found ${last - 1}') break;
+            await key(tester, LogicalKeyboardKey.arrowRight);
+          }
+          expect(onCard(), 'Found ${last - 1}');
+          await key(tester, LogicalKeyboardKey.arrowDown);
+          expect(onCard(), 'Found 40');
+        }
+        // Left: along the line; held, it stops on the first column; a new
+        // press = the groups, and Right = the field as before.
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowLeft);
+        for (var i = 0; i < n + 5; i++) {
+          await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowLeft);
+          await tester.pump();
+        }
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowLeft);
+        await tester.pumpAndSettle();
+        expect(onCard(), 'Found $last');
+        await key(tester, LogicalKeyboardKey.arrowLeft);
+        expect(scope(), 'tv-col1');
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets("Back from a title's page lands on it, in the grid",
+          (tester) async {
+        await searched(tester);
+        await pick(tester, 'Show results in a grid');
+        for (var i = 0; i < 3; i++) {
+          await key(tester, LogicalKeyboardKey.arrowDown);
+        }
+        await key(tester, LogicalKeyboardKey.arrowRight);
+        final title = onCard();
+        await key(tester, LogicalKeyboardKey.select);
+        expect(find.byType(MovieDetailScreen), findsOneWidget);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.byType(MovieDetailScreen), findsNothing);
+        expect(onCard(), title);
+        seen(tester);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('the menu entry only on a search result', (tester) async {
+        await pumpHome(tester, pill: false, whatsNew: false);
+        await tester.tap(find.text('Movies').last);
+        await tester.pumpAndSettle();
+        tester
+            .widget<PosterCard>(card('Action movie').first)
+            .onToggleFavorite!();
+        await tester.pumpAndSettle();
+        expect(find.text('Add to Favourites'), findsOneWidget);
+        expect(find.text('Show results in a grid'), findsNothing);
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+      });
+
+      testWidgets('1920 wide: as many columns as fit', (tester) async {
+        await searched(tester, size: const Size(1920, 1080));
+        await pick(tester, 'Show results in a grid');
+        final n = columns(tester);
+        final w = tester.getSize(card('Found 1')).width;
+        final room = tester.getSize(find.byKey(grid)).width - 12;
+        expect(n * w, lessThanOrEqualTo(room + 1));
+        expect((n + 1) * w, greaterThan(room - 1));
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('phone: a long press has the entry, the grid fits',
+          (tester) async {
+        _Playlist.search = () => Completer()..complete(many(true, 40));
+        addTearDown(() => _Playlist.search = null);
+        await pumpHome(tester,
+            pill: false, size: const Size(390, 844), tv: false);
+        await tester.tap(find.text('On Demand'));
+        await tester.pumpAndSettle();
+        if (find.byKey(const ValueKey('tv-tab-search')).evaluate().isEmpty) {
+          await tester.tap(find.text('Movies').last);
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.byKey(const ValueKey('tv-tab-search')));
+        await tester.pumpAndSettle();
+        await tester.enterText(input(), 'found');
+        await tester.testTextInput.receiveAction(TextInputAction.search);
+        await tester.pumpAndSettle();
+        await tester.longPress(card('Found 2'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Show results in a grid'));
+        await tester.tap(find.text('Show results in a grid'));
+        await tester.pumpAndSettle();
+        expect(find.byKey(grid), findsOneWidget);
+        final n = columns(tester);
+        expect(n, 3);
+        expect(tester.getRect(card('Found $n')).right, lessThanOrEqualTo(390));
+        // A swipe scrolls.
+        await tester.drag(find.byKey(grid), const Offset(0, -600));
+        await tester.pumpAndSettle();
+        expect(card('Found 1').hitTestable(), findsNothing);
+        await tester.longPress(card('Found ${n * 4 + 1}'));
+        await tester.pumpAndSettle();
+        expect(find.text('Show results in rows'), findsOneWidget);
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        // (A phone: one tap opens; this test's own machine is a computer.)
+        final under =
+            tester.widget<PosterCard>(card('Found ${n * 4 + 1}').first);
+        expect(under.tapToPreview, isFalse);
+        under.onTap();
+        await tester.pumpAndSettle();
+        expect(find.byType(MovieDetailScreen), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+      // Posters: Wide on a portrait phone (2026-12-18: it kept posters):
+      // two 16:9 cards a line, smaller.
+      testWidgets('phone, Wide: two wide cards a line', (tester) async {
+        _Playlist.search = () => Completer()..complete(many(true, 40));
+        addTearDown(() => _Playlist.search = null);
+        await pumpHome(tester,
+            pill: false, size: const Size(390, 844), tv: false, wide: true);
+        await tester.tap(find.text('On Demand'));
+        await tester.pumpAndSettle();
+        if (find.byKey(const ValueKey('tv-tab-search')).evaluate().isEmpty) {
+          await tester.tap(find.text('Movies').last);
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.byKey(const ValueKey('tv-tab-search')));
+        await tester.pumpAndSettle();
+        await tester.enterText(input(), 'found');
+        await tester.testTextInput.receiveAction(TextInputAction.search);
+        await tester.pumpAndSettle();
+        expect(tester.widget<PosterCard>(card('Found 1')).wideStyle, isTrue,
+            reason: 'the rows show wide cards');
+        // (The row's second card is mostly past the edge.)
+        await tester.longPress(card('Found 1'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Show results in a grid'));
+        await tester.tap(find.text('Show results in a grid'));
+        await tester.pumpAndSettle();
+        expect(find.byKey(grid), findsOneWidget);
+        expect(columns(tester), 2);
+        final first = tester.widget<PosterCard>(card('Found 1'));
+        expect(first.wideStyle, isTrue);
+        expect(
+            first.cardWidth / first.cardPosterHeight,
+            closeTo(
+                PosterCard.wideStyleWidth / PosterCard.wideStylePosterHeight,
+                0.001));
+        expect(tester.getRect(card('Found 2')).right, lessThanOrEqualTo(390));
+        expect(tester.takeException(), isNull);
+      });
     });
 
     testWidgets('not on the TV tab', (tester) async {

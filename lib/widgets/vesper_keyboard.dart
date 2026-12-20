@@ -10,7 +10,9 @@ import 'package:provider/provider.dart';
 
 import '../l10n/l10n.dart';
 import '../services/app_preferences.dart';
+import '../services/device_defaults.dart';
 import '../services/held_key_swallow.dart';
+import '../services/vesper_ai/voice_input.dart';
 import '../utils/desktop_platform.dart';
 import '../utils/refined_finish.dart';
 
@@ -132,6 +134,25 @@ class VesperKeyboard with TextInputControl {
   /// Until the key event that opened it has gone through.
   bool _justOpened = true;
 
+  /// The box can type by voice ([VoiceInput.available]: Android's speech
+  /// recognizer, Google TV / Android TV with Google's app): the bottom row
+  /// gets a microphone key ([_Kind.voice]). Never on Fire TV (Amazon gives
+  /// apps no speech recognizer, its remote's microphone is Alexa's) nor on
+  /// Apple TV (none on tvOS). A Fire Stick user asked for it (2026-12-14):
+  /// the remote's voice button searched Amazon instead.
+  bool _voice = false;
+
+  /// Not for a password: what's said would show in the hint line.
+  bool get _voiceKey => _voice && !_config.obscureText;
+
+  /// Listening now (the microphone key pressed), and what's heard so far.
+  StreamSubscription<VoiceEvent>? _listening;
+  String _heard = '';
+
+  /// Voice typing's word for the hint line: listening, or why it stopped.
+  /// Null = the usual hint.
+  String? _voiceNote;
+
   /// Sets VesperTV's keyboard as Flutter's text input control and shows its
   /// panel; call before the field opens its input connection (the gate
   /// turns read-only off right after), so Android is told "no keyboard".
@@ -164,6 +185,7 @@ class VesperKeyboard with TextInputControl {
       TextInput.setInputControl(keyboard);
     }
     keyboard._route = _KeyboardRoute(keyboard);
+    keyboard._checkVoice();
     _guarding.add(keyboard);
     unawaited(keyboard._navigator.push(keyboard._route!));
     FocusManager.instance.addEarlyKeyEventHandler(keyboard._onKey);
@@ -191,6 +213,9 @@ class VesperKeyboard with TextInputControl {
   void _close() {
     if (_closing) return;
     _closing = true;
+    // Back (or the field going) ends voice typing too.
+    unawaited(_listening?.cancel());
+    _listening = null;
     FocusManager.instance.removeEarlyKeyEventHandler(_onKey);
     if (_current == this) _current = null;
     if (_field == null) TextInput.restorePlatformInputControl();
@@ -330,13 +355,94 @@ class VesperKeyboard with TextInputControl {
     final action = _config.inputAction;
     HeldKeySwallow.restOfPress(LogicalKeyboardKey.select);
     HeldKeySwallow.restOfPress(LogicalKeyboardKey.enter);
+    // The panel off first: it is a route on top of the field's page, so a
+    // field whose action closes its own page (Media Hub's Search panel:
+    // `onSubmitted: (v) => Navigator.of(context).pop(v)`) popped the
+    // keyboard instead, and the search never ran (owner, box 1323: worked
+    // with Gboard, not with this keyboard). Not a pop: [_popped] (Back)
+    // doesn't run.
+    _removeRoute();
     client?.performAction(action);
     _onDone();
   }
 
   // ------------------------------------------------------------- layout
 
-  List<List<_Key>> get _rows => _symbols ? _symbolRows : _letterRows;
+  List<List<_Key>> get _rows => _voiceKey
+      ? (_symbols ? _symbolRowsVoice : _letterRowsVoice)
+      : (_symbols ? _symbolRows : _letterRows);
+
+  void _checkVoice() {
+    // Fire TV: never, whatever a recognizer says (Settings tells why).
+    if (DeviceDefaults.fingerprint.manufacturer.toLowerCase() == 'amazon') {
+      return;
+    }
+    unawaited(VoiceInput.instance.available.then((ok) {
+      if (!ok || _closing) return;
+      _voice = true;
+      _bump();
+    }));
+  }
+
+  /// The microphone key: listens until a pause (or a second press), then
+  /// types what was said at the cursor. Back closes the keyboard and stops.
+  Future<void> _toggleVoice() async {
+    if (_listening != null) {
+      // Done talking: the words come.
+      unawaited(VoiceInput.instance.stop());
+      return;
+    }
+    if (!await VoiceInput.instance.ensurePermission()) {
+      if (_closing) return;
+      _voiceNote = tr(
+          'VesperTV may not use the microphone. Allow it in Android Settings > Apps > VesperTV, or type instead.');
+      _bump();
+      return;
+    }
+    if (_closing || _listening != null) return;
+    _heard = '';
+    _voiceNote = tr('Listening...');
+    debugPrint('TextGate: VesperTV keyboard listening');
+    _listening = VoiceInput.instance.listen().listen((e) {
+      if (_closing) return;
+      switch (e.type) {
+        case 'partial':
+          _heard = e.text;
+        case 'final':
+          _heard = '';
+          _typeSpoken(e.text);
+        case 'error':
+          _heard = '';
+          debugPrint('TextGate: voice typing: ${e.code}');
+          _voiceNote = switch (e.code) {
+            'nomatch' => tr('I did not hear anything.'),
+            'network' => tr('Voice needs the internet.'),
+            'permission' => tr(
+                'VesperTV may not use the microphone. Allow it in Android Settings > Apps > VesperTV, or type instead.'),
+            'busy' => tr('The microphone is busy. Try again.'),
+            _ => tr("Voice typing didn't work. Try again, or type."),
+          };
+        case 'end':
+          _listening = null;
+          _heard = '';
+          if (_voiceNote == tr('Listening...')) _voiceNote = null;
+        default:
+          // The sound level: nothing on screen follows it.
+          return;
+      }
+      _bump();
+    });
+    _bump();
+  }
+
+  /// What was said, at the cursor, a space before it after a word.
+  void _typeSpoken(String spoken) {
+    final words = spoken.trim();
+    if (words.isEmpty) return;
+    final v = _now;
+    final before = v.text.substring(0, _selectionOf(v).start);
+    _insert(before.isEmpty || before.endsWith(' ') ? words : ' $words');
+  }
 
   _Key get _focused {
     final rows = _rows;
@@ -381,6 +487,9 @@ class VesperKeyboard with TextInputControl {
         _focused; // clamps the place to the new page
       case _Kind.done:
         _done();
+        return;
+      case _Kind.voice:
+        unawaited(_toggleVoice());
         return;
     }
     _bump();
@@ -596,7 +705,18 @@ class VesperKeyboard with TextInputControl {
 
 enum _Shift { off, once, locked }
 
-enum _Kind { char, text, space, backspace, left, right, shift, page, done }
+enum _Kind {
+  char,
+  text,
+  space,
+  backspace,
+  left,
+  right,
+  shift,
+  page,
+  done,
+  voice
+}
 
 class _Key {
   const _Key.char(this.text)
@@ -618,12 +738,13 @@ List<_Key> _chars(String s) => [for (final c in s.split('')) _Key.char(c)];
 
 const _bottomFlex = 1.25;
 
-List<_Key> _bottomRow(bool symbols) => [
+List<_Key> _bottomRow(bool symbols, {bool voice = false}) => [
       _Key(_Kind.page, flex: _bottomFlex, label: symbols ? 'ABC' : '?123'),
       const _Key.text('.com'),
       const _Key.text('http://', flex: 1.5),
       const _Key.text('https://', flex: 1.5),
-      const _Key(_Kind.space, flex: 1.75),
+      if (voice) const _Key(_Kind.voice, flex: 0.75),
+      _Key(_Kind.space, flex: voice ? 1.25 : 1.75),
       const _Key(_Kind.left, flex: 0.75),
       const _Key(_Kind.right, flex: 0.75),
       const _Key(_Kind.done, flex: 1.25),
@@ -643,6 +764,17 @@ final _symbolRows = <List<_Key>>[
   [..._chars('#!+*\$,;()'), const _Key(_Kind.backspace)],
   _chars('~\'"[]{}<>|'),
   _bottomRow(true),
+];
+
+/// The same pages with the microphone key ([VesperKeyboard._voiceKey]).
+final _letterRowsVoice = <List<_Key>>[
+  ..._letterRows.take(_letterRows.length - 1),
+  _bottomRow(false, voice: true),
+];
+
+final _symbolRowsVoice = <List<_Key>>[
+  ..._symbolRows.take(_symbolRows.length - 1),
+  _bottomRow(true, voice: true),
 ];
 
 class _KeyboardPanel extends StatelessWidget {
@@ -700,10 +832,16 @@ class _KeyboardPanel extends StatelessWidget {
                 ]),
               ),
             const SizedBox(height: 4),
-            Text(tr('OK types · hold OK: capital · Back closes'),
+            Text(
+                keyboard._voiceNote ??
+                    tr('OK types · hold OK: capital · Back closes'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: Colors.white54, fontSize: 11 * s)),
+                style: TextStyle(
+                    color: keyboard._voiceNote != null
+                        ? scheme.primary
+                        : Colors.white54,
+                    fontSize: 11 * s)),
           ]),
         )),
       ),
@@ -753,6 +891,12 @@ class _TypedLine extends StatelessWidget {
           WidgetSpan(
               alignment: PlaceholderAlignment.middle,
               child: Container(width: 2, height: 18 * s, color: accent)),
+          // Voice typing: what's heard so far, typed once it's final.
+          if (keyboard._heard.isNotEmpty)
+            TextSpan(
+                text: keyboard._heard,
+                style: const TextStyle(
+                    color: Colors.white54, fontStyle: FontStyle.italic)),
           TextSpan(text: text.substring(at)),
         ]),
         maxLines: 1,
@@ -782,6 +926,7 @@ class _KeyCap extends StatelessWidget {
     final s = keyboard._scale;
     final quick = TextStyle(fontSize: 13 * s);
     final shiftOn = k.kind == _Kind.shift && keyboard._shift != _Shift.off;
+    final listening = k.kind == _Kind.voice && keyboard._listening != null;
     final Widget face = switch (k.kind) {
       _Kind.char => Text(
           VesperKeyboard._isLetter(k.text) && upper
@@ -804,6 +949,7 @@ class _KeyCap extends StatelessWidget {
       _Kind.done => FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(_doneLabel(keyboard._config.inputAction), style: quick)),
+      _Kind.voice => Icon(listening ? Icons.mic : Icons.mic_none, size: 18 * s),
     };
     final fg = focused ? Colors.black : Colors.white;
     return Container(
@@ -813,9 +959,11 @@ class _KeyCap extends StatelessWidget {
       decoration: BoxDecoration(
         color: focused
             ? accent
-            : shiftOn || k.kind == _Kind.done
-                ? accent.withValues(alpha: 0.28)
-                : Colors.white.withValues(alpha: 0.08),
+            : listening
+                ? Colors.redAccent.withValues(alpha: 0.55)
+                : shiftOn || k.kind == _Kind.done
+                    ? accent.withValues(alpha: 0.28)
+                    : Colors.white.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(6),
         border: Border.all(
             color: focused ? Colors.white : Colors.transparent, width: 1.5),

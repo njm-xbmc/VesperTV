@@ -8,7 +8,9 @@ import '../models/catchup.dart';
 import '../models/channel.dart';
 import '../models/stream_drm.dart';
 import '../l10n/l10n.dart';
+import 'extra_root_certs.dart';
 import 'playlist_dns.dart';
+import 'tuliprox_session_id.dart';
 
 /// Parses M3U / M3U8 playlists into [Channel] objects.
 ///
@@ -328,7 +330,8 @@ class M3uParser {
     progress.listen((bytes) => onProgress?.call(bytes as int));
     try {
       return await _runInIsolate(url, playlistId, saveTo, progress.sendPort,
-          favorites, epgOverrides, route, userAgent, verifyReply);
+          favorites, epgOverrides, route, userAgent, verifyReply,
+          ExtraRootCerts.needed, TuliproxSession.forIsolate(url));
     } catch (e) {
       throw friendlyError(e);
     } finally {
@@ -374,10 +377,16 @@ class M3uParser {
           Map<String, String> epgOverrides,
           PlaylistNetRoute? route,
           String? userAgent,
-          bool verifyReply) =>
+          bool verifyReply,
+          bool roots,
+          ({String id, String? host}) tp) =>
       Isolate.run(() async {
-        // HttpOverrides.global is per isolate: the playlist's routing here.
+        // HttpOverrides.global and the default TLS context are per isolate:
+        // the playlist's routing and the extra roots here.
         PlaylistDns.installRoute(route);
+        // Tuliprox: the app's X-TP-Session-Id, not a new one.
+        TuliproxSession.adopt(tp);
+        ExtraRootCerts.installInIsolate(roots);
         var guides = const <String>[];
         ({String? path})? playerApi;
         final channels = Channel.withUniqueIds(await fetchAndParse(url,
@@ -534,6 +543,8 @@ class M3uParser {
     if (userAgent != null && userAgent.isNotEmpty) {
       request.headers['User-Agent'] = userAgent;
     }
+    // A Tuliprox server's list: this launch's X-TP-Session-Id.
+    request.headers.addAll(TuliproxSession.headersFor(url));
     return request;
   }
 
@@ -823,8 +834,13 @@ class _ParseState {
   Map<String, String> _entryHeaders() {
     final props = _kodiProps;
     final drm = props == null ? null : StreamDrm.fromKodiProps(props);
+    final format = StreamDrm.formatFromManifestType(props?['manifest_type']);
     final headers = _streamHeaders;
-    if (drm == null) return headers ?? const {};
-    return {...?headers, StreamDrm.headerKey: drm.encode()};
+    if (drm == null && format == null) return headers ?? const {};
+    return {
+      ...?headers,
+      if (drm != null) StreamDrm.headerKey: drm.encode(),
+      if (format != null) StreamDrm.formatKey: format,
+    };
   }
 }

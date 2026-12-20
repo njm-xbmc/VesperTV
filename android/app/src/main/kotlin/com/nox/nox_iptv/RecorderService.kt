@@ -121,6 +121,14 @@ class RecorderService : Service() {
             return
         }
         val path = item.getString("path")
+        val account = item.optString("account", "")
+        // One whose time is up on this account lets go of its connection now: a
+        // stalled read would notice its end only later, and this one be refused.
+        if (account.isNotEmpty()) {
+            for (r in active.values) {
+                if (r.account == account && r.endAt in 1..System.currentTimeMillis()) r.stop("done")
+            }
+        }
         val rec = Recording(
             context = applicationContext,
             id = id,
@@ -128,13 +136,14 @@ class RecorderService : Service() {
             path = path,
             statusPath = item.optString("statusPath", "$path.status"),
             fallbackPath = item.optString("fallbackPath", "").ifEmpty { null },
-            account = item.optString("account", ""),
+            account = account,
             endAt = endAt,
             title = item.optString("title", "Recording"),
             minFreeBytes = item.optLong("minFreeBytes", 1L shl 30),
             maxBytes = item.optLong("maxBytes", 0L),
             details = item.optString("details", "").ifEmpty { null },
             userAgent = item.optString("userAgent", "").ifEmpty { null },
+            tpSession = item.optString("tpSession", "").ifEmpty { null },
             onDone = { r ->
                 active.remove(r.id)
                 LiveTee.close(r.id)
@@ -204,6 +213,7 @@ class RecorderService : Service() {
         val text = if (parts.isEmpty()) "Starting…" else parts.joinToString(" · ")
         val heading = if (titles.isEmpty() && downloads.isNotEmpty()) "VesperTV · Downloading" else "VesperTV · Recording"
         val open = packageManager.getLaunchIntentForPackage(packageName)?.let {
+            it.putExtra(AppFront.EXTRA, "recorder_notification")
             PendingIntent.getActivity(
                 this, 0, it,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -274,7 +284,7 @@ class Recording(
     private val statusPath: String,
     private val fallbackPath: String?,
     val account: String,
-    val endAt: Long,
+    endAt: Long,
     val title: String,
     private val minFreeBytes: Long,
     private val maxBytes: Long,
@@ -285,6 +295,8 @@ class Recording(
      * VesperTV's default below.
      */
     private val userAgent: String? = null,
+    /** Tuliprox only (Dart `TuliproxSession`): this launch's `X-TP-Session-Id`. */
+    private val tpSession: String? = null,
     private val onDone: (Recording) -> Unit,
 ) {
     /** Where it's written; the device fallback when the network folder fails. */
@@ -296,7 +308,19 @@ class Recording(
     private var lastStatusAt = 0L
     private var error = ""
 
+    /** When it ends; Dart moves it while it runs ([moveEnd]). */
+    @Volatile var endAt = endAt
+        private set
+
     val thread = Thread({ run() }, "rec-$id")
+
+    /** Its extra minutes changed (the setting, or another recording needs the connection). */
+    fun moveEnd(to: Long) {
+        if (to <= 0) return
+        endAt = to
+        Log.i(RecorderService.TAG, "$id: ends in ${(to - System.currentTimeMillis()) / 1000} s")
+        if (to <= System.currentTimeMillis()) stop("done")
+    }
 
     fun stop(reason: String) {
         if (stopReason == null) stopReason = reason
@@ -395,6 +419,10 @@ class Recording(
             c.readTimeout = 20000
             c.setRequestProperty("User-Agent", userAgent ?: "VesperTV (Linux;Android ${Build.VERSION.RELEASE}) ExoPlayerLib/1.4.1")
             c.setRequestProperty("Accept", "*/*")
+            // Tuliprox only, and only to the host it was given for.
+            if (tpSession != null && target.host.equals(URL(u).host, ignoreCase = true)) {
+                c.setRequestProperty("X-TP-Session-Id", tpSession)
+            }
             val code = c.responseCode
             if (code in 300..399) {
                 val loc = c.getHeaderField("Location") ?: throw java.io.IOException("redirect without Location")

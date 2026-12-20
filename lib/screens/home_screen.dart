@@ -1,9 +1,11 @@
 import 'music/music_screen.dart' show openMusic;
+import '../widgets/frost_glass.dart';
 import '../widgets/baked_backdrop.dart';
 import '../widgets/native_video_hole.dart';
 import '../widgets/glass_menu.dart';
 import '../widgets/tv_top_pill.dart';
 import '../widgets/phone_pill_bar.dart';
+import '../utils/frost_look.dart';
 import '../utils/hub_title_order.dart';
 import '../utils/poster_look.dart';
 import '../utils/refined_finish.dart';
@@ -12,6 +14,8 @@ import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import '../utils/deep_blue.dart';
+import '../widgets/deep_blue_backdrop.dart';
 import 'package:flutter/services.dart';
 import 'package:media_kit_video/media_kit_video.dart'
     show NoVideoControls, Video;
@@ -32,6 +36,7 @@ import '../services/epg_service.dart';
 import '../services/continue_watching_entries.dart';
 import '../services/episode_alerts.dart';
 import '../services/external_player.dart';
+import '../services/home_categories.dart';
 import '../services/home_rows.dart';
 import '../services/home_wallpaper.dart';
 import '../services/logo_colors.dart';
@@ -62,6 +67,7 @@ import 'archive_playback.dart';
 import 'external_player_open.dart';
 import '../widgets/card_trailer.dart';
 import '../widgets/hub_spotlight.dart';
+import '../services/hub_digital_releases.dart';
 import '../widgets/hub_row_label.dart';
 import 'archive_catalog_screen.dart';
 import 'hub_folder_screen.dart';
@@ -82,6 +88,8 @@ import '../utils/desktop_platform.dart';
 import '../widgets/ink_layer.dart';
 import '../widgets/desktop_video_status.dart';
 import '../widgets/plane_video.dart';
+import '../widgets/team_match_card.dart';
+import '../utils/focus_look.dart';
 
 /// The Home page (top of the tabs column, or Settings > Startup > Open on:
 /// Home): the viewer's profiles strip, a hero for the focused card, then
@@ -286,7 +294,8 @@ class _HomeScreenState extends State<HomeScreen> {
   final _spotPlay = FocusNode(debugLabel: 'home-spotlight-play');
   final _spotUp = ValueNotifier<bool>(true);
   List<ArchiveMeta> _spotItems = const [];
-  bool _spotAsked = false;
+  /// The day the slides were asked for ([HubDigitalReleases.dayOf]).
+  String? _spotAsked;
 
   /// Fades the page out and back in around a profile switch.
   bool _switching = false;
@@ -441,6 +450,9 @@ class _HomeScreenState extends State<HomeScreen> {
     RemoteButtons.instance.home = _onRemoteAction;
     _playback = context.read<PlaybackService>()..addListener(_historyChanged);
     _historyLoads = _playback.historyLoads;
+    _playlists = context.read<PlaylistManager>()
+      ..addListener(_playlistsChanged);
+    _categorySig = _playlists!.homeCategoriesSig();
     WatchList.instance.changes.addListener(_watchListChanged);
     HomeScreen.rootPill.addListener(_rootPillChanged);
     // The pill's PiP slot comes and goes with the window.
@@ -517,6 +529,7 @@ class _HomeScreenState extends State<HomeScreen> {
     StartupJobs.settled.removeListener(_launchSettled);
     _gameRest?.cancel();
     _hub?.removeListener(_hubChanged);
+    _playlists?.removeListener(_playlistsChanged);
     _hubProgressRefresh?.cancel();
     _pageScroll.dispose();
     for (final c in _rowScrolls.values) {
@@ -660,6 +673,84 @@ class _HomeScreenState extends State<HomeScreen> {
         }
       },
     );
+  }
+
+  /// Movies / TV Shows categories chosen for Home, one row each.
+  List<_HomeRow> _categoryRows = const [];
+  PlaylistManager? _playlists;
+  String _categorySig = '';
+  int _categoryLoadId = 0;
+
+  Future<void> _loadCategoryRows(PlaylistManager playlist) async {
+    final id = ++_categoryLoadId;
+    final rows = <_HomeRow>[];
+    for (final category in playlist.homeCategories) {
+      try {
+        final found = await playlist.homeCategoryTitles(category);
+        if (found != null) rows.add(_categoryRow(found));
+      } catch (e) {
+        debugPrint('HomeScreen: category row failed: $e');
+      }
+    }
+    if (!mounted || id != _categoryLoadId) return;
+    _categoryRows = [
+      for (final r in rows)
+        if (r.items.isNotEmpty) r
+    ];
+  }
+
+  _HomeRow _categoryRow(HomeCategoryTitles found) {
+    final rowId = 'cat|${found.category.encoded}';
+    return _HomeRow(
+      HomeRowKind.iptvRows,
+      _CardShape.poster,
+      [
+        for (final c in found.channels)
+          _HomeItem(
+            key: '$rowId:${c.id}',
+            title: c.name,
+            subtitle: c.rating,
+            imageUrl: c.posterUrl ?? c.logoUrl,
+            backdropUrl: c.anyBackdropUrl,
+            open: (ctx) => Navigator.of(ctx).push(MaterialPageRoute(
+                builder: (_) => MovieDetailScreen(channel: c))),
+          ),
+        for (final s in found.series)
+          _HomeItem(
+            key: '$rowId:${s.id}',
+            title: s.name,
+            subtitle: s.rating,
+            imageUrl: s.posterUrl ?? s.coverUrl,
+            backdropUrl: s.anyBackdropUrl,
+            open: (ctx) => Navigator.of(ctx).push(MaterialPageRoute(
+                builder: (_) => SeriesDetailScreen(series: s))),
+          ),
+      ],
+      id: rowId,
+      title: found.label,
+    );
+  }
+
+  /// A playlist's categories arrived (or one was hidden or locked): only
+  /// these rows are read again.
+  void _playlistsChanged() {
+    final playlist = _playlists;
+    if (!mounted ||
+        playlist == null ||
+        !_rowsConfig.visible.contains(HomeRowKind.iptvRows)) {
+      return;
+    }
+    final sig = playlist.homeCategoriesSig();
+    if (sig == _categorySig) return;
+    _categorySig = sig;
+    unawaited(_loadCategoryRows(playlist).then((_) {
+      if (!mounted) return;
+      _apply(
+          _loadId,
+          {for (final row in _rows) row.kind: row},
+          focusFirst: false,
+          done: !_loading);
+    }));
   }
 
   ArchiveService? _hub;
@@ -819,6 +910,9 @@ class _HomeScreenState extends State<HomeScreen> {
         _newMoviesRow(playlist).then((r) => arrived(HomeRowKind.newMovies, r)),
       if (visible.contains(HomeRowKind.newShows))
         _newShowsRow(playlist).then((r) => arrived(HomeRowKind.newShows, r)),
+      if (visible.contains(HomeRowKind.iptvRows))
+        _loadCategoryRows(playlist).then((_) =>
+            _apply(id, slow, focusFirst: focusFirst, done: false)),
     ].map((f) => f.catchError((Object e, StackTrace st) {
           // The first frames of the stack say which row and which call:
           // "RangeError (length) 0..5440: 40600" (LOG-NDQPJU) had no origin.
@@ -842,6 +936,8 @@ class _HomeScreenState extends State<HomeScreen> {
             ..._collectionRows()
           else if (k == HomeRowKind.hubRows)
             ..._hubHomeRows()
+          else if (k == HomeRowKind.iptvRows)
+            ..._categoryRows
           else if ((k == HomeRowKind.games
                   ? _lateGames ?? byKind[k]
                   : byKind[k])
@@ -857,7 +953,9 @@ class _HomeScreenState extends State<HomeScreen> {
           : _row.clamp(0, _rows.isEmpty ? 0 : _rows.length - 1);
       // A collection tile taken off Home leaves the hero.
       if (_focused?.key case final key?
-          when key.startsWith('col:') || key.startsWith('hub:')) {
+          when key.startsWith('col:') ||
+              key.startsWith('hub:') ||
+              key.startsWith('cat|')) {
         final key = _focused!.key;
         if (!_rows.any((r) => r.items.any((it) => it.key == key))) {
           _focused = null;
@@ -1788,19 +1886,20 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       );
 
-  /// Films and shows taking turns, most watched first.
+  /// Films and shows taking turns, today's pick (asked again the next day).
   void _loadSpotlight() {
     final hub = _hub;
-    if (_spotAsked ||
+    final today = HubDigitalReleases.dayOf();
+    if (_spotAsked == today ||
         hub == null ||
         !context.read<AppPreferences>().homeWhatsNew ||
         hub.whatsNewSource == null) {
       return;
     }
-    _spotAsked = true;
+    _spotAsked = today;
     () async {
-      final movies = await hub.whatsNew(ArchiveType.movie);
-      final shows = await hub.whatsNew(ArchiveType.series);
+      final movies = await hub.whatsNewSlides(ArchiveType.movie);
+      final shows = await hub.whatsNewSlides(ArchiveType.series);
       final mixed = <ArchiveMeta>[];
       for (var i = 0;
           i < math.max(movies.length, shows.length) &&
@@ -1875,7 +1974,7 @@ class _HomeScreenState extends State<HomeScreen> {
       }
       return;
     }
-    final count = context.read<ViewerProfileService>().profiles.length;
+    final count = context.read<ViewerProfileService>().shownProfiles.length;
     // The gear only by Left (or coming back from Settings): a plain return
     // to the row lands on the profile in use.
     _profileIndex =
@@ -1894,7 +1993,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   int _activeProfileIndex() {
     final viewers = context.read<ViewerProfileService>();
-    final i = viewers.profiles.indexWhere((p) => p.id == viewers.active.id);
+    final i = viewers.shownProfiles.indexWhere((p) => p.id == viewers.active.id);
     return i < 0 ? 0 : i;
   }
 
@@ -1965,7 +2064,7 @@ class _HomeScreenState extends State<HomeScreen> {
       return KeyEventResult.ignored;
     }
     if (_inProfiles) {
-      final count = context.read<ViewerProfileService>().profiles.length;
+      final count = context.read<ViewerProfileService>().shownProfiles.length;
       if (key == LogicalKeyboardKey.arrowRight) {
         if (_profileIndex < count) _focusProfiles(_profileIndex + 1);
         return KeyEventResult.handled;
@@ -2088,7 +2187,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final id = await Navigator.of(context).push<String>(
         MaterialPageRoute(builder: (_) => const AddProfileScreen()));
     if (mounted) {
-      final index = viewers.profiles.indexWhere((p) => p.id == id);
+      final index = viewers.shownProfiles.indexWhere((p) => p.id == id);
       _focusProfiles(index < 0 ? null : index);
     }
   }
@@ -2131,7 +2230,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final stopMini =
         HomeScreen.showsMiniPlayer(context) && _miniChannelId() != null;
     final onHomeRow = homeRow != null &&
-        (kind == HomeRowKind.collections || kind == HomeRowKind.hubRows);
+        (kind == HomeRowKind.collections ||
+            kind == HomeRowKind.hubRows ||
+            kind == HomeRowKind.iptvRows);
     final recording = item?.recording;
     final firstFree = !stopMini &&
         recording == null &&
@@ -2281,12 +2382,24 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     if (choice == 'unhome') {
       final id = homeRow?.id ?? '';
-      final hub = context.read<ArchiveService>();
-      if (id.startsWith('collection|')) {
+      // A category's row needs no Media Hub.
+      final hub = context.read<ArchiveService?>();
+      if (id.startsWith('collection|') && hub != null) {
         await hub.setCollectionOnHome(
             id.substring('collection|'.length), false);
-      } else if (id.startsWith('hub|')) {
+      } else if (id.startsWith('hub|') && hub != null) {
         await hub.setRowOnHome(id.substring('hub|'.length), false);
+      } else if (id.startsWith('cat|')) {
+        final playlist = context.read<PlaylistManager>();
+        if (HomeCategory.decode(id.substring('cat|'.length))
+            case final category?) {
+          await playlist.setCategoryOnHome(category, false);
+        }
+        _categoryRows = [
+          for (final r in _categoryRows)
+            if (r.id != id) r
+        ];
+        _categorySig = playlist.homeCategoriesSig();
       }
       if (!mounted) return;
       _focused = null;
@@ -2421,9 +2534,27 @@ class _HomeScreenState extends State<HomeScreen> {
     // (owner's 1085 photo: "needs to be bigger and take over the score
     // behind it").
     final spotHeight = (size.height * 0.58).clamp(240.0, 620.0);
+    // Frost theme (utils/frost_look.dart): the glow or the wallpaper behind
+    // the glass, never the focused card's colours; never with OLED black.
+    // Phones too since 2026-12-17 (owner: "frost over the selected home
+    // wallpaper").
+    final frost = prefs.frostTheme && !prefs.oledBlack;
+    // Deep blue (utils/deep_blue.dart): the night sky under the cards' art
+    // and the wallpaper, in place of black.
+    final deepBlue = prefs.deepBlueOn;
+    // Inside the TV home (a phone's Home tab): its own full-screen sky is
+    // under this page already. A second one sized to this box didn't line
+    // up with it: a darker rectangle with edges behind the header (owner's
+    // phone, 2026-12-19).
+    final ownSky = deepBlue && !widget.embedded;
     return Scaffold(
-      backgroundColor: Colors.black,
-      body: Focus(
+      backgroundColor:
+          deepBlue && widget.embedded ? Colors.transparent : Colors.black,
+      body: DeepBlue(
+        on: deepBlue,
+        child: FrostScope(
+        on: frost,
+        child: Focus(
         focusNode: _emptyFocus,
         canRequestFocus: hideProfiles && _rows.isEmpty,
         skipTraversal: true,
@@ -2432,6 +2563,14 @@ class _HomeScreenState extends State<HomeScreen> {
           fit: StackFit.expand,
           children: [
             // Its own layer: a live card's glow animates 600 ms per step.
+            if (frost)
+              RepaintBoundary(
+                child: FrostBackdrop(
+                    primary: prefs.palette.primary,
+                    secondary: prefs.palette.secondary),
+              )
+            else ...[
+            if (ownSky) const DeepBlueBackdrop(),
             RepaintBoundary(
               child: ListenableBuilder(
                 listenable: Listenable.merge([_focusTick, _spotUp]),
@@ -2446,6 +2585,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     cut: NativeVideoSurface.active && _miniChannelId() != null),
               ),
             ),
+            ],
             AnimatedOpacity(
               opacity: _switching ? 0 : 1,
               duration: const Duration(milliseconds: 220),
@@ -2726,6 +2866,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
       ),
+      )),
     );
   }
 
@@ -2885,6 +3026,10 @@ class _Backdrop extends StatelessWidget {
     } else {
       child = const SizedBox.expand(key: ValueKey('none'));
     }
+    // Nothing to darken (a phone, a card without art): no scrim. Over black
+    // it never showed; over Deep blue it drew a black box on Home (owner's
+    // iPhone-sized photo, 2026-12-19).
+    final darken = teamGame || art || wall != null || glow;
     // The darkening over the art, baked into one small image per look
     // (BakedBackdrop, CLAUDE.md §10 rule 19): two full-screen gradients
     // drawn live cost most of Home's ~50 ms frames on the Homatics
@@ -2900,7 +3045,7 @@ class _Backdrop extends StatelessWidget {
         switchInCurve: Curves.easeOut,
         child: child,
       ),
-      BakedBackdrop(layers: scrim),
+      if (darken) BakedBackdrop(layers: scrim),
     ]);
   }
 
@@ -3535,6 +3680,14 @@ String _gameMiddle(SportsGame game, bool hideScores) =>
             ? game.statusText
             : '${game.first.score} – ${game.second.score}';
 
+/// The colour card's small line under the score: a live game's clock /
+/// period, "Final"; nothing before it starts or with scores hidden (the
+/// middle then shows that status itself).
+String? _gameSub(SportsGame game, bool hideScores) =>
+    game.state == GameState.pre || hideScores || game.first.score == null
+        ? null
+        : game.statusText;
+
 /// Broadcast red whatever the theme (the palette's error colour came out
 /// salmon on Neon Green).
 class _LivePill extends StatelessWidget {
@@ -3578,6 +3731,31 @@ class _CornerTag extends StatelessWidget {
   }
 }
 
+/// The render tool (tool/team_cards_sheet_test.dart): Home's own card for a
+/// game, as Today's games shows it.
+@visibleForTesting
+Widget debugHomeGameCard(SportsGame game,
+        {required String subtitle,
+        required FocusNode focusNode,
+        double width = 176,
+        double height = 99}) =>
+    _HomeCard(
+      item: _HomeItem(
+          key: 'game:${game.id}',
+          title: game.title,
+          subtitle: subtitle,
+          live: game.state == GameState.live,
+          game: game,
+          open: (_) async {}),
+      width: width,
+      height: height,
+      poster: false,
+      focusNode: focusNode,
+      onTap: () {},
+      onHold: () {},
+      onFocus: () {},
+    );
+
 /// A card: art with rounded corners that grows and gets a gold edge when
 /// focused, the title (and progress / LIVE) underneath.
 class _HomeCard extends StatefulWidget {
@@ -3614,6 +3792,34 @@ class _HomeCard extends StatefulWidget {
 class _HomeCardState extends State<_HomeCard> {
   bool _focused = false;
 
+  /// A colour game card's face: logos, their codes, time or score.
+  Widget _teamArt(SportsGame game, TeamCardColors teams) {
+    final hideScores = context.read<StorageService>().getSportsHideScores();
+    final h = widget.height;
+    return Stack(fit: StackFit.expand, children: [
+      TeamMatchBackground(colors: teams, game: game),
+      Padding(
+        padding: EdgeInsets.fromLTRB(4, h * 0.1, 4, h * 0.06),
+        child: Center(
+          child: TeamCardFace(
+            game: game,
+            colors: teams,
+            middle: _gameMiddle(game, hideScores),
+            sub: _gameSub(game, hideScores),
+            logoSize: h * 0.5,
+            codeSize: (h * 0.105).clamp(9.0, 13.0),
+            middleSize: (h * 0.2).clamp(14.0, 24.0),
+          ),
+        ),
+      ),
+    ]);
+  }
+
+  /// The walkthrough's light round a focused colour game card.
+  Widget _withSweep(bool team, Widget card) => team
+      ? TeamCardSweep(focused: _focused, radius: widget.radius, child: card)
+      : card;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -3621,7 +3827,19 @@ class _HomeCardState extends State<_HomeCard> {
     final url = item.imageUrl;
     // Channel logos sit on a panel; real art fills the card.
     final logo = item.live && !widget.poster && item.backdropUrl == null;
-    final art = url == null || url.isEmpty
+    // A game: both teams' colours fill the card (TeamCardColors), when the
+    // feed has them.
+    final game = item.game;
+    final teams = game != null &&
+            item.recording == null &&
+            (url == null || url.isEmpty)
+        ? TeamCardColors.of(game)
+        : null;
+    final effects = teams != null && TeamCardSweep.enabled(context);
+    final quiet = FocusLook.of(context);
+    final art = teams != null
+        ? _teamArt(game!, teams)
+        : url == null || url.isEmpty
         ? Center(
             child: item.recording != null
                 ? _RecordingCardFace(entry: item.recording!)
@@ -3646,7 +3864,7 @@ class _HomeCardState extends State<_HomeCard> {
       scale: _focused ? 1.08 : 1.0,
       duration: const Duration(milliseconds: 160),
       curve: Curves.easeOut,
-      child: AnimatedContainer(
+      child: _withSweep(teams != null, AnimatedContainer(
         duration: const Duration(milliseconds: 160),
         width: widget.width,
         height: widget.height,
@@ -3658,17 +3876,33 @@ class _HomeCardState extends State<_HomeCard> {
             BoxDecoration(
               color: const Color(0xFF16161A),
               borderRadius: BorderRadius.circular(widget.radius),
+              // A colour card: a hairline edge; focused, a thin gold ring
+              // (Quiet: its outline) with, unless Quiet / reduced motion, a
+              // soft glow outside it.
               border: Border.all(
-                  color: _focused ? scheme.primary : Colors.white10,
-                  width: _focused ? 3 : 1),
-              boxShadow: GlassBlur.shadows(_focused
-                  ? [
-                      BoxShadow(
-                          color: scheme.primary.withValues(alpha: 0.35),
-                          blurRadius: 18,
-                          spreadRadius: 1)
-                    ]
-                  : const []),
+                  color: _focused
+                      ? (teams != null && quiet
+                          ? FocusLook.outline
+                          : scheme.primary)
+                      : teams != null
+                          ? Colors.white.withValues(alpha: 0.14)
+                          : Colors.white10,
+                  width: _focused ? (teams != null ? 1.5 : 3) : 1),
+              boxShadow: GlassBlur.shadows(
+                  _focused && (teams == null || effects)
+                      ? [
+                          teams != null
+                              ? BoxShadow(
+                                  color:
+                                      scheme.primary.withValues(alpha: 0.45),
+                                  blurRadius: 22)
+                              : BoxShadow(
+                                  color:
+                                      scheme.primary.withValues(alpha: 0.35),
+                                  blurRadius: 18,
+                                  spreadRadius: 1)
+                        ]
+                      : const []),
             ),
             focused: _focused,
             artwork: true),
@@ -3685,7 +3919,13 @@ class _HomeCardState extends State<_HomeCard> {
               fadeInDuration: const Duration(milliseconds: 200),
               errorWidget: (_) => const SizedBox.shrink(),
             ),
-          if (item.live) const Positioned(left: 8, top: 8, child: _LivePill()),
+          // A colour game card: over the dark middle, clear of the away
+          // team's logo.
+          if (item.live && teams != null)
+            const Positioned(
+                left: 0, right: 0, top: 6, child: Center(child: _LivePill()))
+          else if (item.live)
+            const Positioned(left: 8, top: 8, child: _LivePill()),
           if (item.recording?.state == RecState.recording)
             const Positioned(left: 8, top: 8, child: _RecPill()),
           if (item.done)
@@ -3718,7 +3958,7 @@ class _HomeCardState extends State<_HomeCard> {
               ),
             ),
         ]),
-      ),
+      )),
     );
     return HoldToActivate(
       onTap: widget.onTap,
@@ -3968,7 +4208,7 @@ class _ProfilesStrip extends StatelessWidget {
             ? const EdgeInsets.symmetric(vertical: 2, horizontal: 10)
             : EdgeInsets.symmetric(vertical: compact ? 4 : 12, horizontal: 12),
         child: Row(children: [
-          for (final (i, p) in viewers.profiles.indexed)
+          for (final (i, p) in viewers.shownProfiles.indexed)
             Builder(
                 builder: (cardContext) => ProfileCard(
                     profile: p,
@@ -3994,7 +4234,7 @@ class _ProfilesStrip extends StatelessWidget {
                   compact: compact,
                   onTap: onAdd,
                   onFocused: () {
-                    onFocus(viewers.profiles.length);
+                    onFocus(viewers.shownProfiles.length);
                     Scrollable.ensureVisible(cardContext,
                         duration: Duration.zero,
                         alignmentPolicy:

@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show setEquals;
 
 import '../models/viewer_profile.dart';
 import '../widgets/pin_pad.dart';
@@ -19,6 +22,12 @@ import '../utils/app_store.dart';
 bool profileRelockDue(Duration away, int relockMinutes) =>
     relockMinutes <= 0 || away >= Duration(minutes: relockMinutes);
 
+/// Launch with profiles selector as a device applies it: with one profile
+/// shown here (Profiles on this device) there is nothing to choose. A locked
+/// profile asks on its own ([ViewerProfileService.lockActive]).
+bool profileSelectorApplies(bool setting, ViewerProfileService viewers) =>
+    setting && viewers.shownProfiles.length > 1;
+
 /// Owns viewer-profile CRUD and the switch sequence — see `ViewerProfile`'s
 /// doc comment for the feature. Depends on `PlaylistManager`/
 /// `PlaybackService` to apply a switch's effects on catalog/playback state;
@@ -35,9 +44,98 @@ class ViewerProfileService extends ChangeNotifier {
     // that doesn't match any stored profile (a prefs key half-written by a
     // killed process, say). Falling back to Main is the same safe default
     // `_activeViewerIsRestricted` in `PlaylistManager` uses.
+    _hiddenHere = _storage.getProfilesHiddenHere();
     if (!_profiles.any((p) => p.id == _activeId)) {
-      _activeId = ViewerProfile.mainId;
+      // Deleted on another device: the first profile this device offers,
+      // Main only when none is left. A locked one still asks its PIN at
+      // the launch (main.dart: lockActive).
+      final here =
+          _profiles.where((p) => !_hiddenHere.contains(p.id)).firstOrNull;
+      _activeId = here?.id ?? ViewerProfile.mainId;
+      if (_activeId != _storage.getActiveViewerId()) {
+        // Not awaited: the constructor; the in-memory copy is set at once.
+        _storage.setActiveViewerId(_activeId);
+      }
     }
+  }
+
+  /// Profiles this device doesn't offer ([shownProfiles]).
+  late Set<String> _hiddenHere;
+
+  /// Profiles came or went outside the Profiles screens: one shared to this
+  /// TV from another home was added, or its home stopped sharing it
+  /// (CloudSyncService.onProfilesChanged). The one in use gone = the first
+  /// profile this device offers.
+  Future<void> reloadProfiles() async {
+    _profiles = _storage.getViewerProfiles();
+    if (!_profiles.any((p) => p.id == _activeId)) {
+      final here =
+          _profiles.where((p) => !_hiddenHere.contains(p.id)).firstOrNull;
+      await _playbackService.stop();
+      _activeId = here?.id ?? ViewerProfile.mainId;
+      await _storage.setActiveViewerId(_activeId);
+      _playlistManager.applyActiveViewer();
+      await _playbackService.reloadForViewer();
+      _onViewerChanged?.call();
+    }
+    notifyListeners();
+  }
+
+  /// The sync's mother ship locked this device's choices: Profiles on this
+  /// device can't change here.
+  bool get lockedHere => _storage.syncChoiceLockedHere();
+
+  /// The sync brought this device's entry (the mother ship changed
+  /// Profiles on this device): read it again.
+  void reloadHiddenHere() {
+    final next = _storage.getProfilesHiddenHere();
+    if (setEquals(next, _hiddenHere)) return;
+    _hiddenHere = next;
+    notifyListeners();
+    unawaited(_playlistManager.profilesHereChanged());
+  }
+
+  /// The profiles a viewer can pick on this device (Who is watching?, Home's
+  /// profiles row, the switcher, Vesper AI): [profiles] minus the ones
+  /// hidden here, the one in use always, never empty. [profiles] stays for
+  /// data work (sync, deleting, Media Hub sources' profile picker).
+  List<ViewerProfile> get shownProfiles {
+    final shown = [
+      for (final p in _profiles)
+        if (!_hiddenHere.contains(p.id) || p.id == _activeId) p,
+    ];
+    return List.unmodifiable(shown.isEmpty ? [active] : shown);
+  }
+
+  /// [id] is hidden on this device (Settings > Profiles > Not on this
+  /// device). Never the profile in use.
+  bool isHiddenHere(String id) => id != _activeId && _hiddenHere.contains(id);
+
+  /// Why [id] can't be hidden here now, or null when it can: the profile in
+  /// use, or the last one shown.
+  String? whyNotHide(String id) {
+    if (lockedHere) return 'locked';
+    if (id == _activeId) return 'active';
+    final others = shownProfiles.where((p) => p.id != id);
+    return others.isEmpty ? 'last' : null;
+  }
+
+  /// Shows or hides [id] on this device only (never synced). Hiding is
+  /// refused ([whyNotHide]): false then.
+  Future<bool> setShownHere(String id, bool shown) async {
+    if (lockedHere) return false;
+    if (shown) {
+      if (!_hiddenHere.contains(id)) return true;
+      _hiddenHere = {..._hiddenHere}..remove(id);
+    } else {
+      if (whyNotHide(id) != null) return false;
+      if (_hiddenHere.contains(id)) return true;
+      _hiddenHere = {..._hiddenHere, id};
+    }
+    await _storage.setProfilesHiddenHere(_hiddenHere);
+    notifyListeners();
+    unawaited(_playlistManager.profilesHereChanged());
+    return true;
   }
 
   /// main.dart reloads viewer-scoped appearance before the switch is announced.
@@ -181,6 +279,10 @@ class ViewerProfileService extends ChangeNotifier {
     _profiles = _profiles.where((p) => p.id != id).toList();
     await _persist();
     await _storage.deleteViewerData(id);
+    if (_hiddenHere.contains(id)) {
+      _hiddenHere = {..._hiddenHere}..remove(id);
+      await _storage.setProfilesHiddenHere(_hiddenHere);
+    }
     // Its YouTube Music sign-in lives in its own file (V-Musik settings).
     if (!kAppStoreBinary) await YtmAccounts.instance.forgetViewer(id);
     await _storage.deleteCacheFile('recently_played_vp_$id');
@@ -217,7 +319,13 @@ class ViewerProfileService extends ChangeNotifier {
       {bool unlocked = false}) async {
     final target = _profiles.where((p) => p.id == targetId).firstOrNull;
     if (target == null) return false;
-    if (targetId == _activeId && !_lockedOut) return true;
+    // Send log: whether a pick switched anything, and how long the switch
+    // held the app (no names; LOG-CD29S7's freeze after Who's watching was
+    // the same viewer picked again).
+    if (targetId == _activeId && !_lockedOut) {
+      debugPrint('ProfilePick: same viewer');
+      return true;
+    }
     // Leaving a kids profile, or opening a locked one: the PIN.
     if (needsPinFor(target) && !unlocked) {
       final unlocked = await promptForPin(context);
@@ -227,16 +335,22 @@ class ViewerProfileService extends ChangeNotifier {
       // Back into the locked profile in use: nothing else changes.
       _lockedOut = false;
       notifyListeners();
+      debugPrint('ProfilePick: same viewer (unlocked)');
       return true;
     }
+    final watch = Stopwatch()..start();
     _lockedOut = false;
     await _playbackService.stop();
     _activeId = targetId;
     await _storage.setActiveViewerId(targetId);
+    final apply = Stopwatch()..start();
     _playlistManager.applyActiveViewer();
+    apply.stop();
     await _playbackService.reloadForViewer();
     _onViewerChanged?.call();
     notifyListeners();
+    debugPrint('ProfilePick: switched in ${watch.elapsedMilliseconds} ms '
+        '(playlists ${apply.elapsedMilliseconds} ms)');
     return true;
   }
 

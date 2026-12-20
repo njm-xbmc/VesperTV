@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -779,5 +780,112 @@ void main() {
         tr('{app} can\'t open this link. Playing in VesperTV.', {'app': 'VLC'}),
         startsWith('VLC '));
     await L10n.apply('en');
+  });
+
+  group('VesperTV killed while the other app played (Shield + Vimu)', () {
+    /// Hands [c] to Vimu and "kills" VesperTV before the answer: the open
+    /// call never returns in this process.
+    Future<void> handOffAndDie(Channel c) async {
+      player.attach(storage, null);
+      await storage.setExternalPlayerMode('all');
+      await storage.setExternalPlayerApp('net.gtvbox.videoplayer',
+          label: 'Vimu');
+      final never = Completer<Object?>();
+      mockBridge(check: (_) => null, open: (_) => never.future);
+      unawaited(player.handOff(c));
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      expect(ExternalPlayer.away, isTrue);
+      expect(storage.getExternalPlayerAway(), isNotNull);
+      // The new process: nothing in memory, the note on disk.
+      player.reset();
+      player.attach(storage, null);
+    }
+
+    void coldAnswer(Object? answer) =>
+        messenger.setMockMethodCallHandler(ExternalPlayer.methodChannel,
+            (call) async {
+          calls.add(call);
+          return call.method == 'coldResult' ? answer : null;
+        });
+
+    test('the answer at the cold start: played to the end = watched', () async {
+      final t0 = DateTime(2026, 12, 15, 20);
+      ExternalPlayer.now = () => t0;
+      await handOffAndDie(_movie);
+      ExternalPlayer.now = () => t0.add(const Duration(minutes: 110));
+      coldAnswer({'code': 1, 'endBy': 'playback_completion'});
+      final back = await player.takeColdReturn(storage);
+      expect(back, isNotNull);
+      expect(back!.viewer, storage.getActiveViewerId());
+      expect(back.channel.id, _movie.id);
+      expect(back.answered, isTrue);
+      expect(calls.last.arguments, {'package': 'net.gtvbox.videoplayer'});
+      await player.applyColdReturn(back, storage);
+      expect(storage.isFullyWatched(_movie.id), isTrue);
+      // Taken once.
+      expect(storage.getExternalPlayerAway(), isNull);
+      expect(await player.takeColdReturn(storage), isNull);
+    });
+
+    test('stopped part way: Continue Watching at that place', () async {
+      final t0 = DateTime(2026, 12, 15, 20);
+      ExternalPlayer.now = () => t0;
+      await handOffAndDie(_episode);
+      ExternalPlayer.now = () => t0.add(const Duration(minutes: 30));
+      coldAnswer({'code': 0, 'position': 1500000, 'duration': 2700000});
+      final back = (await player.takeColdReturn(storage))!;
+      await player.applyColdReturn(back, storage);
+      expect(storage.getLastPosition(_episode.id), 1500000);
+      expect(storage.getLastDuration(_episode.id), 2700000);
+      expect(storage.isFullyWatched(_episode.id), isFalse);
+    });
+
+    test('no answer (opened again by hand): no 0 s place, the old one stays',
+        () async {
+      await storage.setLastPosition(_movie.id, 600000);
+      await handOffAndDie(_movie);
+      coldAnswer(null);
+      final back = (await player.takeColdReturn(storage))!;
+      expect(back.answered, isFalse);
+      await player.applyColdReturn(back, storage);
+      expect(storage.getLastPosition(_movie.id), 600000);
+    });
+
+    test('a note older than 6 h is forgotten', () async {
+      final t0 = DateTime(2026, 12, 15, 8);
+      ExternalPlayer.now = () => t0;
+      await handOffAndDie(_movie);
+      ExternalPlayer.now = () => t0.add(const Duration(hours: 7));
+      coldAnswer({'code': 1, 'endBy': 'playback_completion'});
+      expect(await player.takeColdReturn(storage), isNull);
+      expect(storage.getExternalPlayerAway(), isNull);
+      expect(storage.isFullyWatched(_movie.id), isFalse);
+    });
+
+    test('a warm return clears the note and the away flag', () async {
+      player.attach(storage, null);
+      await storage.setExternalPlayerMode('all');
+      await storage.setExternalPlayerApp('net.gtvbox.videoplayer',
+          label: 'Vimu');
+      bool? awayWhileOpen;
+      mockBridge(
+          check: (_) => null,
+          open: (_) {
+            awayWhileOpen = ExternalPlayer.away;
+            return {'code': 0, 'position': 90000, 'duration': 5400000};
+          });
+      expect(await player.handOff(_movie), isTrue);
+      expect(awayWhileOpen, isTrue);
+      expect(ExternalPlayer.away, isFalse);
+      expect(storage.getExternalPlayerAway(), isNull);
+    });
+
+    test('the note never leaves the device', () async {
+      await handOffAndDie(_movie);
+      const key = AppConstants.keyExternalPlayerAway;
+      expect(storage.exportForTransfer().containsKey(key), isFalse);
+      expect(storage.exportForSync().containsKey(key), isFalse);
+    });
   });
 }

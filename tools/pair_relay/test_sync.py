@@ -15,13 +15,15 @@ from unittest.mock import patch
 import relay
 import smoke_sync
 
+MAX = relay.SYNC_MAX_DEVICES
+
 
 class SyncApiTests(unittest.TestCase):
     sid = "fixture_sync_012345678901"
     token = "fixture_write_token_01234567890123456789"
     wrong_token = "different_write_token_0123456789012345"
     blob = b"\x01" + bytes(range(63))
-    devices = [f"fixture_device_{i}_0123456789" for i in range(6)]
+    devices = [f"fixture_device_{i}_0123456789" for i in range(relay.SYNC_MAX_DEVICES + 2)]
 
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory(prefix="vesper-sync-test-")
@@ -245,39 +247,95 @@ class SyncApiTests(unittest.TestCase):
         self.assertEqual(list(Path(self.directory.name).iterdir()), [])
 
 
-    def fill_devices(self):
-        self.assertEqual(relay.SYNC_MAX_DEVICES, 4)
-        self.assertEqual(self.put(headers={"X-Sync-Device": self.devices[0]})[0], 204)
-        for device in self.devices[1:4]:
-            self.assertEqual(self.request(headers={"X-Sync-Device": device})[0], 200)
-        self.assertEqual(len(self.meta()["dev"]), 4)
+    def wait_traffic(self, done):
+        # The server counts a request after its answer is sent.
+        for _ in range(200):
+            with relay._traffic_lock:
+                if done(relay._traffic):
+                    return
+            threading.Event().wait(.01)
+        self.fail("traffic counters never caught up")
 
-    def test_fifth_device_refused_on_get_and_put_per_sync(self):
+    def test_hourly_traffic_counts_bytes_by_kind_and_sync_answers(self):
+        relay._traffic_line()  # start from zero
+        self.assertEqual(self.put()[0], 204)
+        self.assertEqual(self.request()[0], 200)
+        self.assertEqual(self.request(headers={"If-None-Match": '"1"'})[0], 304)
+        self.assertEqual(self.request(path="/api/v/missing_vault_fixture_0123")[0], 404)
+        self.assertEqual(self.request(path="/sync")[0], 200)
+        self.wait_traffic(lambda t: t["sync_put"] == 1 and t["sync_get_304"] == 1
+                          and t["sync_get_200"] == 1 and t["vault"][1] and t["other"][1])
+        with relay._traffic_lock:
+            t = {k: list(v) if isinstance(v, list) else v for k, v in relay._traffic.items()}
+        # In: request lines + headers + the uploaded blob; out: the blob back.
+        self.assertGreater(t["sync"][0], len(self.blob))
+        self.assertGreater(t["sync"][1], len(self.blob))
+        self.assertEqual(t["logs"], [0, 0])
+        line = relay._traffic_line()
+        self.assertTrue(line.startswith("traffic last hour: in "), line)
+        self.assertIn("sync GET 200=1 304=1, PUT=1", line)
+        self.assertIn("sync ", line)
+        self.assertIn("vault ", line)
+        self.assertNotIn("logs ", line)  # kinds with no traffic are left out
+        # Totals only: no ids, tokens or addresses.
+        for secret in (self.sid, self.token, "127.0.0.1"):
+            self.assertNotIn(secret, line)
+        # Read = start again; an idle hour prints nothing.
+        self.assertIsNone(relay._traffic_line())
+
+    def test_traffic_kinds_from_paths(self):
+        kinds = {
+            f"/api/sync/{self.sid}": "sync",
+            f"/api/sync/{self.sid}/devices": "sync",
+            f"/api/sync/{self.sid}/play": "play",
+            f"/api/sync/{self.sid}/play/reply": "play",
+            f"/api/v/{self.sid}": "vault",
+            "/api/log": "logs",
+            "/api/log/LOG-ABCDEF": "logs",
+            "/api/assist/open": "assist",
+            "/help": "assist",
+            "/api/ai/poll": "ai+mcp",
+            "/mcp/" + "a" * 40: "ai+mcp",
+            "/oauth/token": "ai+mcp",
+            "/api/s/pairing_fixture_0123": "other",
+            "/p": "other",
+        }
+        for path, kind in kinds.items():
+            self.assertEqual(relay._traffic_kind(path), kind, path)
+
+    def fill_devices(self):
+        self.assertEqual(relay.SYNC_MAX_DEVICES, 6)
+        self.assertEqual(self.put(headers={"X-Sync-Device": self.devices[0]})[0], 204)
+        for device in self.devices[1:MAX]:
+            self.assertEqual(self.request(headers={"X-Sync-Device": device})[0], 200)
+        self.assertEqual(len(self.meta()["dev"]), MAX)
+
+    def test_seventh_device_refused_on_get_and_put_per_sync(self):
         self.fill_devices()
-        fourth = {"X-Sync-Device": self.devices[4]}
-        for result in [self.request(headers=fourth), self.put(1, headers=fourth)]:
+        extra = {"X-Sync-Device": self.devices[MAX]}
+        for result in [self.request(headers=extra), self.put(1, headers=extra)]:
             self.assertEqual(result[0], 403)
             self.assertEqual(result[1]["X-Sync-Error"], "device-limit")
-            self.assertEqual(result[1]["X-Sync-Max-Devices"], "4")
+            self.assertEqual(result[1]["X-Sync-Max-Devices"], "6")
         self.assertEqual(self.meta()["ver"], 1)
-        self.assertEqual(len(self.meta()["dev"]), 4)
+        self.assertEqual(len(self.meta()["dev"]), MAX)
         self.assertEqual(self.request(headers={"X-Sync-Device": self.devices[1],
                                                "If-None-Match": '"1"'})[0], 304)
         # A different sync id has its own budget. Link codes never
         # participate in the device-slot count.
-        self.assertEqual(self.put(path="/api/sync/another_fixture_0123456789", headers=fourth)[0], 204)
+        self.assertEqual(self.put(path="/api/sync/another_fixture_0123456789", headers=extra)[0], 204)
 
     def test_leave_frees_only_own_slot_without_deleting_snapshot(self):
         self.fill_devices()
         leave = f"/api/sync/{self.sid}/device"
         first = {"X-Sync-Device": self.devices[0]}
         self.assertEqual(self.delete(path=leave, token=self.wrong_token, headers=first)[0], 403)
-        self.assertEqual(len(self.meta()["dev"]), 4)
+        self.assertEqual(len(self.meta()["dev"]), MAX)
         self.assertEqual(self.delete(path=leave, headers=first)[0], 204)
         self.assertEqual(self.delete(path=leave, headers=first)[0], 204)
-        self.assertEqual(len(self.meta()["dev"]), 3)
-        self.assertEqual(self.request(headers={"X-Sync-Device": self.devices[4]})[0], 200)
-        self.assertEqual(self.request(headers={"X-Sync-Device": self.devices[5]})[0], 403)
+        self.assertEqual(len(self.meta()["dev"]), MAX - 1)
+        self.assertEqual(self.request(headers={"X-Sync-Device": self.devices[MAX]})[0], 200)
+        self.assertEqual(self.request(headers={"X-Sync-Device": self.devices[MAX + 1]})[0], 403)
         self.assertEqual(self.request(headers={"X-Sync-Device": self.devices[1]})[2], self.blob)
         self.assertEqual(self.meta()["ver"], 1)
 
@@ -288,8 +346,8 @@ class SyncApiTests(unittest.TestCase):
             "X-Vault-Token": self.token, "X-Sync-Device": self.devices[2]})
         self.assertEqual(status, 200)
         listing = json.loads(body)
-        self.assertEqual(listing["max"], 4)
-        self.assertEqual(len(listing["devices"]), 4)
+        self.assertEqual(listing["max"], MAX)
+        self.assertEqual(len(listing["devices"]), MAX)
         mine = relay._device_hash(self.devices[2])
         self.assertEqual([d["id"] for d in listing["devices"] if d["you"]], [mine])
         self.assertTrue(all(d["seen"] == self.now for d in listing["devices"]))
@@ -310,7 +368,7 @@ class SyncApiTests(unittest.TestCase):
         gone = relay._device_hash(self.devices[1])
         remove = f"/api/sync/{self.sid}/devices/{gone}"
         self.assertEqual(self.delete(path=remove, token=self.wrong_token)[0], 403)
-        self.assertEqual(len(self.meta()["dev"]), 4)
+        self.assertEqual(len(self.meta()["dev"]), MAX)
         self.assertEqual(self.delete(path=remove)[0], 204)
         self.assertNotIn(gone, self.meta()["dev"])
         self.assertEqual(self.meta()["gone"], {gone: self.now})
@@ -319,9 +377,9 @@ class SyncApiTests(unittest.TestCase):
                        self.put(1, headers={"X-Sync-Device": self.devices[1]})]:
             self.assertEqual(result[0], 403)
             self.assertEqual(result[1]["X-Sync-Error"], "device-removed")
-        self.assertEqual(len(self.meta()["dev"]), 3)
+        self.assertEqual(len(self.meta()["dev"]), MAX - 1)
         # Its place is free for a new device (a re-link gets a new id).
-        self.assertEqual(self.request(headers={"X-Sync-Device": self.devices[4]})[0], 200)
+        self.assertEqual(self.request(headers={"X-Sync-Device": self.devices[MAX]})[0], 200)
         # An upload keeps the marker; after 30 days it's gone.
         self.assertEqual(self.put(1, headers={"X-Sync-Device": self.devices[0]})[0], 204)
         self.assertIn(gone, self.meta()["gone"])
@@ -374,14 +432,14 @@ class SyncApiTests(unittest.TestCase):
         self.fill_devices()
         start = self.now
         self.now += 29 * 24 * 3600
-        for device in self.devices[1:4]:
+        for device in self.devices[1:MAX]:
             self.assertEqual(self.request(headers={"X-Sync-Device": device})[0], 200)
         self.now = start + relay.SYNC_DEVICE_IDLE - 1
-        self.assertEqual(self.request(headers={"X-Sync-Device": self.devices[4]})[0], 403)
+        self.assertEqual(self.request(headers={"X-Sync-Device": self.devices[MAX]})[0], 403)
         self.now += 1
-        self.assertEqual(self.request(headers={"X-Sync-Device": self.devices[4]})[0], 200)
+        self.assertEqual(self.request(headers={"X-Sync-Device": self.devices[MAX]})[0], 200)
         self.assertNotIn(relay._device_hash(self.devices[0]), self.meta()["dev"])
-        self.assertEqual(len(self.meta()["dev"]), 4)
+        self.assertEqual(len(self.meta()["dev"]), MAX)
         self.assertEqual(self.request(headers={"X-Sync-Device": self.devices[0]})[0], 403)
 
     def test_revoke_overwrites_snapshot_drops_devices_and_expires_in_30_days(self):

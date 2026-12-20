@@ -14,9 +14,37 @@ import 'storage_service.dart';
 /// adb backup. The actual protection against guessing is the rate limiting
 /// here (escalating lockouts), not the hash's own strength.
 class ParentalPin {
-  ParentalPin(this._storage);
+  /// [viewerId]: that profile's own PIN (a Kids profile's, profile-first
+  /// sync step 8). Without it: the household's PIN, or, while a Kids
+  /// profile with its own PIN is in use, that one (leaving it, Settings
+  /// from it: a TV of another home doesn't know this home's PIN).
+  ParentalPin(this._storage, {this.viewerId});
 
   final StorageService _storage;
+  final String? viewerId;
+
+  /// The profile whose own PIN this checks; null = the household's.
+  String? get _profile {
+    final id = viewerId;
+    if (id != null) return id;
+    final active = _storage.getActiveViewerId();
+    final kid = _storage
+        .getViewerProfiles()
+        .where((p) => p.id == active && p.isRestricted)
+        .isNotEmpty;
+    return kid && _storage.getProfilePin(active) != null ? active : null;
+  }
+
+  Map<String, dynamic>? get _record {
+    final profile = _profile;
+    return profile == null
+        ? _storage.getParentalPin()
+        : _storage.getProfilePin(profile);
+  }
+
+  /// [viewerId] has a PIN of its own.
+  bool get hasOwnPin =>
+      viewerId != null && _storage.getProfilePin(viewerId!) != null;
 
   static const _currentVersion = 1;
   static const _hashIterations = 8000;
@@ -27,23 +55,31 @@ class ParentalPin {
     Duration(minutes: 5),
   ];
 
-  bool get isSet => _storage.getParentalPin() != null;
+  bool get isSet => _record != null;
 
   Future<void> setPin(String pin) async {
     final salt = _randomSalt();
     final hash = _hash(pin, salt);
-    await _storage.setParentalPin({
+    final record = {
       'v': _currentVersion,
       'salt': salt,
       'hash': hash,
-    });
+    };
+    final id = viewerId;
+    if (id != null) {
+      await _storage.setProfilePin(id, record);
+    } else {
+      await _storage.setParentalPin(record);
+    }
     // A newly-set PIN clears any lockout from a previous one — the old
     // PIN's failures shouldn't lock someone out of a PIN they just changed.
     await _storage.setPinFailCount(0);
     await _storage.setPinLockedUntil(null);
   }
 
-  Future<void> clearPin() => _storage.clearParentalPin();
+  Future<void> clearPin() => viewerId != null
+      ? _storage.setProfilePin(viewerId!, null)
+      : _storage.clearParentalPin();
 
   /// Null when nothing's locked; otherwise how much longer to wait.
   Duration? get lockedForRemaining {
@@ -57,7 +93,22 @@ class ParentalPin {
   /// Returns true only on a correct PIN while not currently locked out.
   Future<bool> verify(String pin) async {
     if (lockedForRemaining != null) return false;
-    final record = _storage.getParentalPin();
+    final household = _storage.getParentalPin();
+    final own = _profile == null ? null : _record;
+    // A Kids profile's own PIN, or this home's (a profile shared here from
+    // another home must not lock this home out of its own TV).
+    final record = own ?? household;
+    if (own != null && household != null) {
+      if (lockedForRemaining != null) return false;
+      for (final r in [own, household]) {
+        if (_hash(pin, r['salt'] as String) == r['hash']) {
+          await _storage.setPinFailCount(0);
+          await _storage.setPinLockedUntil(null);
+          return true;
+        }
+      }
+      return _failed();
+    }
     // No PIN ever set — nothing to gate against, so treat as unlocked
     // rather than permanently refusing (shouldn't actually be reachable:
     // a restricted profile can't exist without a PIN having been set first).
@@ -70,12 +121,17 @@ class ParentalPin {
       await _storage.setPinLockedUntil(null);
       return true;
     }
+    return _failed();
+  }
+
+  Future<bool> _failed() async {
     final fails = _storage.getPinFailCount() + 1;
     await _storage.setPinFailCount(fails);
     if (fails >= _maxFailuresBeforeLockout) {
-      final stage = ((fails - _maxFailuresBeforeLockout) % _lockoutStages.length);
-      await _storage.setPinLockedUntil(
-          DateTime.now().add(_lockoutStages[stage]));
+      final stage =
+          ((fails - _maxFailuresBeforeLockout) % _lockoutStages.length);
+      await _storage
+          .setPinLockedUntil(DateTime.now().add(_lockoutStages[stage]));
     }
     return false;
   }

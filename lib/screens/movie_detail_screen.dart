@@ -41,6 +41,7 @@ import 'player_screen.dart';
 import '../utils/desktop_platform.dart';
 import '../models/stream_drm.dart';
 import '../utils/refined_finish.dart';
+import '../services/tuliprox_session_id.dart';
 
 /// A movie's detail page, in the same visual language as
 /// `SeriesDetailScreen` (shared pieces in `widgets/detail_header.dart`):
@@ -86,6 +87,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
 
   final _trailerNode = FocusNode(debugLabel: 'trailer');
   final _playNode = FocusNode(debugLabel: 'movie-play');
+  final _plotNode = FocusNode(debugLabel: 'movie-plot');
   final _restartNode = FocusNode(debugLabel: 'movie-restart');
   final _favNode = FocusNode(debugLabel: 'movie-fav');
   final _watchListNode = FocusNode(debugLabel: 'movie-watch-list');
@@ -156,6 +158,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     for (final n in [
       _backNode,
       _playNode,
+      _plotNode,
       _restartNode,
       _favNode,
       _watchListNode,
@@ -257,7 +260,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       sourceId: movie.id,
       title: _title,
       url: movie.url,
-      headers: StreamDrm.withoutDrm(movie.httpHeaders),
+      headers: TuliproxSession.withSession(
+          StreamDrm.withoutDrm(movie.httpHeaders), movie.url),
       playlistId: movie.playlistId,
       maxConnections: profile?.maxConnections ?? 1,
       poster: _posterUrl,
@@ -557,10 +561,13 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         ),
         if (plot != null) ...[
           SizedBox(height: 10 * s),
-          Text(
-            plot,
+          DetailDescription(
+            text: plot,
             maxLines: narrow ? 6 : 4,
-            overflow: TextOverflow.ellipsis,
+            focusNode: _plotNode,
+            title: _title,
+            onUp: _backNode.requestFocus,
+            onDown: _playNode.requestFocus,
             style: TextStyle(
               color: Colors.white.withValues(alpha: 0.82),
               fontSize: 13.5 * s,
@@ -755,8 +762,9 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       bindings: _arrows(
         // The buttons can wrap onto a second row (Favorites, Play in
         // external player).
-        up: () =>
-            (detailNodeInRow(nodes, down: false) ?? _backNode).requestFocus(),
+        up: () => (detailNodeInRow(nodes, down: false) ??
+                descriptionOr(_plotNode, _backNode))
+            .requestFocus(),
         down: () {
           final below = detailNodeInRow(nodes, down: true);
           if (below != null) {

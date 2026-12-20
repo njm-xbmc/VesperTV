@@ -48,7 +48,8 @@ class _PagedCatalog extends CatalogDatabase {
       key % 10 == 0 ? 'Film $key (1984)' : 'Film $key (2001)';
 
   @override
-  Future<void> setAllCatalogGroups(Map<String, List<String>> groups) async =>
+  Future<void> setAllCatalogGroups(Map<String, List<String>> groups,
+          {List<String>? ids}) async =>
       this.groups = groups;
 
   @override

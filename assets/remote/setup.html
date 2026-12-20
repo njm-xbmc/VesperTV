@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<!-- Copyright (C) 2026 VesperTV contributors
+     SPDX-License-Identifier: GPL-3.0-only
+
+     Setup through a phone (owner, 2026-12-14): served by VesperTV on the TV
+     itself (WebRemotePage, /setup on the Play on TV port). The TV's QR code
+     opens it with the setup's key after the '#' (never sent to any server).
+     The crypto and the TV link are the web remote's own (remote.html's part
+     between VTV_CORE_START and VTV_CORE_END, put here by the TV).
+     dev-notes/phone-setup.md has the design. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d10">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="/remote/icon.png">
+<title>VesperTV setup</title>
+<style>
+:root {
+  --gold: #F0C75E;
+  --text: rgba(255,255,255,.92);
+  --dim: rgba(255,255,255,.62);
+  --faint: rgba(255,255,255,.38);
+  --rim: rgba(255,255,255,.13);
+  --bad: #FF8A80;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  background: radial-gradient(120% 70% at 50% -10%, #2a2416 0%, #12110e 45%, #0b0d10 100%) fixed;
+  color: var(--text);
+  font: 16px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+#app {
+  max-width: 520px; margin: 0 auto; min-height: 100vh;
+  display: flex; flex-direction: column; gap: 12px;
+  padding: calc(env(safe-area-inset-top) + 10px) 14px calc(env(safe-area-inset-bottom) + 14px);
+}
+.glass {
+  background: linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.035));
+  border: 1px solid var(--rim); border-radius: 22px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 10px 26px rgba(0,0,0,.38);
+}
+header { display: flex; align-items: center; gap: 8px; padding: 2px 4px; }
+header .name { font-weight: 700; font-size: 17px; flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: #777; flex: none; }
+.dot.on { background: #4CD964; box-shadow: 0 0 8px rgba(76,217,100,.8); }
+#steps { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: none; }
+#steps::-webkit-scrollbar { display: none; }
+.pill { flex: none; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--rim);
+  color: var(--dim); font-size: 13px; background: rgba(255,255,255,.04); white-space: nowrap; }
+.pill.done { color: var(--gold); border-color: rgba(240,199,94,.4); }
+.pill.done::before { content: '✓ '; }
+.pill.skip { color: var(--faint); }
+.pill.cur { color: #111; background: var(--gold); border-color: var(--gold); font-weight: 700; }
+#card { padding: 18px 16px; display: flex; flex-direction: column; gap: 12px; }
+h1 { font-size: 21px; margin: 0; }
+p { margin: 0; color: var(--dim); }
+label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--dim); }
+input[type=text], input[type=url], input[type=password], input[type=tel] {
+  font: inherit; color: var(--text); background: rgba(0,0,0,.35); border: 1px solid var(--rim);
+  border-radius: 12px; padding: 11px 12px; width: 100%; }
+input:focus { outline: none; border-color: rgba(240,199,94,.7); }
+.choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.choice { padding: 12px; border-radius: 14px; border: 1px solid var(--rim); background: rgba(255,255,255,.04);
+  color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.choice.on { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(240,199,94,.35); }
+.choice b { display: block; }
+.choice small { color: var(--dim); }
+.swatch { width: 100%; height: 26px; border-radius: 8px; margin-bottom: 6px; }
+.check { display: flex; align-items: center; gap: 10px; padding: 9px 4px; color: var(--text); font-size: 15px; flex-direction: row; }
+.check input { width: 20px; height: 20px; accent-color: var(--gold); }
+.row { display: flex; gap: 8px; flex-wrap: wrap; }
+button.btn { font: inherit; font-weight: 700; border-radius: 999px; padding: 12px 18px; border: 1px solid var(--rim);
+  background: rgba(255,255,255,.08); color: var(--text); cursor: pointer; }
+button.btn.main, a.btn.main { background: var(--gold); color: #111; border-color: var(--gold); }
+a.btn { display: inline-block; text-decoration: none; font-weight: 700; border-radius: 999px; padding: 12px 18px; border: 1px solid var(--rim); }
+button.btn:disabled { opacity: .5; }
+.tabs { display: flex; gap: 6px; }
+.tabs .choice { flex: 1; text-align: center; }
+.err { color: var(--bad); font-weight: 600; }
+.note { color: var(--faint); font-size: 13px; }
+#nav { display: flex; gap: 8px; justify-content: space-between; }
+#nav .grow { flex: 1; }
+#cover { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; background: rgba(0,0,0,.55); }
+#cover .msg { padding: 20px; max-width: 420px; text-align: center; }
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header><div class="dot" id="dot"></div><div class="name" id="tvname">VesperTV</div></header>
+  <div id="steps"></div>
+  <div id="card" class="glass"></div>
+  <div id="nav"></div>
+</div>
+<div id="cover" class="hidden"><div class="msg glass" id="coverText"></div></div>
+<script>
+const STRINGS = /*VTV_STRINGS*/{};
+const PAGE_LANG = /*VTV_LANG*/'en';
+/*VTV_CORE*/
+
+// ------------------------------------------------------------------ setup
+
+const STEP_LABELS = {language: 'Language', mode: 'Basic or Advanced', playlist: 'Playlist', groups: 'Groups',
+  look: 'Look', profile: 'Profile', start: 'Open on', sports: 'Sports Trak', finish: 'Finish'};
+const stepLabel = id => id === 'sports' ? 'Sports Trak' : t(STEP_LABELS[id] || id);
+
+/** The setup's key: the QR's '#', else the one this page kept. */
+function setupCredentials(hash, storage) {
+  const fresh = parseKey(hash);
+  try {
+    if (fresh) { storage.setItem('vtv-setup-key', JSON.stringify(fresh)); return fresh; }
+    const kept = JSON.parse(storage.getItem('vtv-setup-key') || 'null');
+    return kept && parseKey(kept.tv + '.' + kept.kid + '.' + kept.key);
+  } catch (_) {
+    return fresh;
+  }
+}
+
+/** Asks the TV and waits for its answer: {ok, e, x}. */
+class Asker {
+  constructor(link) { this.link = link; this.q = 1; this.waiting = new Map(); }
+  ask(step, values, go) {
+    const q = this.q++;
+    const m = {y: 'sq', q, s: step, v: values || {}};
+    if (go) m.go = true;
+    return new Promise(resolve => {
+      if (!this.link.send(m, false, false)) return resolve({ok: false, lost: true});
+      this.waiting.set(q, resolve);
+      // A big M3U list can take a while on a small box.
+      setTimeout(() => { if (this.waiting.delete(q)) resolve({ok: false, lost: true}); }, 240000);
+    });
+  }
+  answer(m) {
+    const done = this.waiting.get(m.q);
+    if (!done) return;
+    this.waiting.delete(m.q);
+    done({ok: m.ok === true, e: typeof m.e === 'string' ? m.e : '', x: m.x && typeof m.x === 'object' ? m.x : {}});
+  }
+}
+
+/** The steps the TV lists, in order. */
+function stepsOf(state) {
+  return state && Array.isArray(state.steps) ? state.steps.filter(s => s && typeof s.i === 'string') : [];
+}
+
+/** Next from [cur]: the step to go to, and the step to tell the TV the
+ *  phone moved past ([passed]: the Next button; done there whether or not
+ *  anything in it changed. Skip and a step's own buttons tell it themselves). */
+function nextFrom(list, cur, passed) {
+  const i = list.indexOf(cur);
+  return {to: list[Math.min(list.length - 1, i + 1)], passed: passed && i >= 0 ? cur : null};
+}
+
+/** The page's language changed on the TV: reload to get its words. */
+function needsReload(state) {
+  return !!state && typeof state.lang === 'string' && state.lang !== PAGE_LANG;
+}
+
+function start() {
+  const $ = id => document.getElementById(id);
+  const cred = setupCredentials(location.hash, window.localStorage);
+  let state = null, cur = null, busy = false, error = '', note = '', finished = false;
+  const form = {kind: 'xtream'};
+  let kids = false, lastCard = '';
+  // The groups page's address (the TV's playlist editor), asked for when
+  // the step shows: a link the phone opens itself. Opening a tab first and
+  // asking after doesn't work: the new tab hides this page, which lets go
+  // of the TV.
+  let groupsUrl = '', groupsAsking = false, groupsTried = false;
+
+  const link = cred && new Link({
+    cred,
+    url: 'ws://' + location.host + '/vtv-play/remote',
+    name: deviceName(navigator.userAgent || ''),
+    WS: WebSocket,
+    now: () => performance.now() * 1000,
+    random: n => crypto.getRandomValues(new Uint8Array(n)),
+    timers: {setTimeout: setTimeout.bind(window), clearTimeout: clearTimeout.bind(window),
+      setInterval: setInterval.bind(window), clearInterval: clearInterval.bind(window)},
+    onChange: () => render(),
+    onMessage: m => {
+      if (m.y === 'ss') {
+        state = m;
+        if (needsReload(state)) { link.stop(); location.reload(); return; }
+        if (!cur || !stepsOf(state).some(s => s.i === cur)) cur = state.cur || 'language';
+        render();
+      } else if (m.y === 'sa') {
+        asker.answer(m);
+      }
+    },
+  });
+  const asker = link && new Asker(link);
+
+  const steps = () => stepsOf(state).map(s => s.i);
+  const statusOf = id => (stepsOf(state).find(s => s.i === id) || {}).st || '';
+
+  function go(id) {
+    if (!id) return;
+    cur = id; error = ''; note = '';
+    if (id === 'groups') groupsTried = false;
+    if (asker) asker.ask(id, {}, true);
+    render();
+    window.scrollTo(0, 0);
+  }
+  /** The next step. [passed]: the Next button, which counts this step as
+   *  done on the TV even when nothing in it was changed. */
+  function next(passed) {
+    const n = nextFrom(steps(), cur, passed);
+    if (n.passed && asker) asker.ask(n.passed, {next: true});
+    go(n.to);
+  }
+  function back() {
+    const list = steps(), i = list.indexOf(cur);
+    if (i > 0) go(list[i - 1]);
+  }
+
+  /** Applies [values] for the step on the TV; then [after] (next by default). */
+  async function apply(values, after) {
+    if (busy || !asker) return null;
+    busy = true; error = ''; render();
+    const r = await asker.ask(cur, values);
+    busy = false;
+    if (r.lost) error = t('The TV did not answer. Try again.');
+    else if (!r.ok && r.e) error = r.e;
+    render();
+    if (r.ok && after !== false) (after || next)();
+    return r;
+  }
+
+  const esc2 = s => esc(String(s == null ? '' : s));
+  const choice = (on, attrs, inner) => '<button class="choice' + (on ? ' on' : '') + '" ' + attrs + '>' + inner + '</button>';
+
+  function cardHtml() {
+    const s = state || {};
+    switch (cur) {
+      case 'language':
+        return '<h1>' + esc2(t('Language')) + '</h1><p>' + esc2(t('The TV and this page change at once.')) + '</p><div class="choices">' +
+          (s.langs || []).map(([code, name]) => choice(s.lang === code, 'data-lang="' + esc2(code) + '"', esc2(name))).join('') + '</div>';
+      case 'mode':
+        return '<h1>' + esc2(t('How do you want to use VesperTV?')) + '</h1><div class="choices">' +
+          choice(s.mode === 'basic', 'data-mode="basic"', '<b>' + esc2(t('Basic')) + '</b><small>' + esc2(t('Your typical basic IPTV player')) + '</small>') +
+          choice(s.mode !== 'basic', 'data-mode="advanced"', '<b>' + esc2(t('Advanced')) + '</b><small>' + esc2(t('The Universal Media Player')) + '</small>') +
+          '</div>';
+      case 'playlist': {
+        const have = s.playlists || 0;
+        const x = form.kind !== 'm3u';
+        const field = (id, label, type, value, extra) => '<label>' + esc2(label) + '<input id="' + id + '" type="' + type + '" value="' + esc2(value) + '" autocomplete="off" autocapitalize="off" spellcheck="false"' + (extra || '') + '></label>';
+        return '<h1>' + esc2(t('Add your playlist')) + '</h1>' +
+          '<p>' + esc2(have ? t('You already have {n} playlists.', {n: have}) : t('What your provider gave you: an Xtream Codes login or an M3U link. VesperTV comes with no channels.')) + '</p>' +
+          '<div class="tabs">' + choice(x, 'data-kind="xtream"', 'Xtream Codes') + choice(!x, 'data-kind="m3u"', 'M3U') + '</div>' +
+          field('f-name', t('Playlist name'), 'text', form.name || '') +
+          (x ? field('f-server', t('Server'), 'url', form.server || '', ' placeholder="http://"') +
+               field('f-user', t('Username'), 'text', form.user || '') +
+               field('f-pass', t('Password'), 'password', form.pass || '')
+             : field('f-url', t('M3U playlist URL'), 'url', form.url || '', ' placeholder="http://"')) +
+          field('f-epg', t('EPG (XMLTV) URL (optional)'), 'url', form.epg || '') +
+          (busy ? '<p>' + esc2(t('Checking with your provider…')) + '</p>' : '') +
+          '<div class="row"><button class="btn main" id="add"' + (busy ? ' disabled' : '') + '>' + esc2(t('Add the playlist')) + '</button></div>';
+      }
+      case 'groups':
+        return '<h1>' + esc2(t('Groups')) + '</h1><p>' + esc2(t('Hide the groups you never watch: a shorter guide, faster on small boxes. Nothing is deleted.')) + '</p>' +
+          '<div class="row">' + (groupsUrl
+            ? '<a class="btn main" id="groups-open" target="_blank" rel="noopener" href="' + esc2(groupsUrl) + '">' + esc2(t('Open the groups page')) + '</a>'
+            : '<button class="btn main" id="groups-open" disabled>' + esc2(t('Open the groups page')) + '</button>') +
+          '<button class="btn" id="groups-done">' + esc2(t('Done with groups')) + '</button></div>' +
+          '<p class="note">' + esc2(t('It opens in a new tab. Come back to this one when you are done.')) + '</p>';
+      case 'look': {
+        const look = s.look || {};
+        const tabs = [['column', t('Left column')], ['pill', t('Top pill')], ['pill_auto', t('Top pill, slides away')]];
+        const sizes = [['compact', t('Compact')], ['normal', t('Normal')], ['large', t('Large')]];
+        return '<h1>' + esc2(t('Look')) + '</h1><p>' + esc2(t('Each choice shows on the TV at once.')) + '</p>' +
+          '<p>' + esc2(t('Where do you want the tabs?')) + '</p><div class="choices">' + tabs.map(([v, l]) => choice(look.tabs === v, 'data-tabs="' + v + '"', esc2(l))).join('') + '</div>' +
+          '<p>' + esc2(t('How big should things be?')) + '</p><div class="choices">' + sizes.map(([v, l]) => choice(look.size === v, 'data-size="' + v + '"', esc2(l))).join('') + '</div>' +
+          '<p>' + esc2(t('Colour')) + '</p><div class="choices">' + (look.pals || []).map(([id, name, a, b]) =>
+            choice(look.pal === id, 'data-pal="' + esc2(id) + '"', '<div class="swatch" style="background:linear-gradient(90deg,' + esc2(a) + ',' + esc2(b) + ')"></div>' + esc2(name))).join('') + '</div>';
+      }
+      case 'profile': {
+        const pr = s.profile || {};
+        return '<h1>' + esc2(t('Profile')) + '</h1>' +
+          '<label>' + esc2(t('Your name')) + '<input id="p-name" type="text" value="' + esc2(form.pname != null ? form.pname : pr.name || '') + '"></label>' +
+          '<label class="check"><input type="checkbox" id="p-kids"' + (kids ? ' checked' : '') + '>' + esc2(t('A child watches too: add a kids profile')) + '</label>' +
+          (kids ? '<label>' + esc2(t('The child\'s name')) + '<input id="p-kname" type="text" value="' + esc2(form.kname || '') + '"></label>' +
+            '<label>' + esc2(pr.pin ? t('The TV\'s PIN') : t('A PIN for the TV (4 digits): it keeps the kids profile closed')) +
+            '<input id="p-pin" type="password" inputmode="numeric" maxlength="4" value="' + esc2(form.pin || '') + '"></label>' +
+            '<p class="note">' + esc2(t('What the kids profile can watch is picked on the TV: Settings > Profiles.')) + '</p>' : '') +
+          '<div class="row"><button class="btn main" id="p-save"' + (busy ? ' disabled' : '') + '>' + esc2(t('Next')) + '</button></div>';
+      }
+      case 'start': {
+        const st = s.start || {};
+        return '<h1>' + esc2(t('Open on')) + '</h1><p>' + esc2(t('What VesperTV shows when it starts.')) + '</p><div class="choices">' +
+          (st.all || []).map(([id, l]) => choice(st.v === id, 'data-start="' + esc2(id) + '"', esc2(l))).join('') + '</div>';
+      }
+      case 'sports':
+        return '<h1>Sports Trak</h1><p>' + esc2(t('The leagues you follow: live scores and the channel for each game.')) + '</p>' +
+          (s.sports || []).map(([id, name, on]) => '<label class="check"><input type="checkbox" data-league="' + esc2(id) + '"' + (on ? ' checked' : '') + '>' + esc2(name) + '</label>').join('') +
+          '<div class="row"><button class="btn main" id="s-save"' + (busy ? ' disabled' : '') + '>' + esc2(t('Next')) + '</button></div>';
+      case 'finish':
+        return finished
+          ? '<h1>' + esc2(t('All set!')) + '</h1><p>' + esc2(t('Enjoy VesperTV. Everything is in Settings on the TV.')) + '</p>'
+          : '<h1>' + esc2(t('You\'re all set')) + '</h1><p>' + esc2(t('Finish closes the setup on the TV. Everything stays in Settings there.')) + '</p>' +
+            '<div class="row"><button class="btn main" id="finish"' + (busy ? ' disabled' : '') + '>' + esc2(t('Finish')) + '</button></div>';
+    }
+    return '';
+  }
+
+  function coverText() {
+    const tv = (state && state.tv) || link.tvName || 'TV';
+    if (!cred) return t('Scan the QR code on the TV: its setup walkthrough > Set up through my phone.');
+    switch (link.status) {
+      case 'connecting': return t('Connecting to {tv}…', {tv});
+      case 'lost': return t('Reconnecting...');
+      case 'unreachable': return t('Can\'t reach the TV. Is VesperTV open on it? If its address changed, scan its QR code again.');
+      case 'refused': return t('The setup is closed on {tv}. Pick Set up through my phone on its first setup page to go on.', {tv});
+      case 'othertv': return t('This is another TV. Scan the QR code on the TV you want to use.');
+      case 'notready': return t('Pick a profile on {tv} first', {tv});
+      case 'off': return t('Turn on Play on TV on {tv}', {tv});
+      case 'busy': return t('{tv} is asking about another phone. Try again.', {tv});
+    }
+    return state ? '' : t('Connecting to {tv}…', {tv});
+  }
+
+  function render() {
+    const connected = link && link.status === 'connected';
+    $('dot').className = 'dot' + (connected ? ' on' : '');
+    $('tvname').textContent = (state && state.tv) || (link && link.tvName) || 'VesperTV';
+    const cover = finished ? '' : coverText();
+    $('cover').classList.toggle('hidden', !cover);
+    $('coverText').textContent = cover;
+    if (!state) return;
+    $('steps').innerHTML = stepsOf(state).map(s => '<span class="pill' + (s.i === cur ? ' cur' : s.st === 'done' ? ' done' : s.st === 'skip' ? ' skip' : '') +
+      '" data-go="' + esc2(s.i) + '">' + esc2(stepLabel(s.i)) + '</span>').join('');
+    // While a field is being typed in, the card stays as it is (a redraw
+    // would close the phone's keyboard), unless what it shows changed.
+    const active = document.activeElement;
+    const typing = !!active && active.tagName === 'INPUT' && active.type !== 'checkbox' && $('card').contains(active);
+    const cardKey = [cur, busy, error, note, kids, form.kind, finished, groupsUrl].join('|');
+    if (!typing || cardKey !== lastCard) {
+      $('card').innerHTML = cardHtml() + (error ? '<p class="err" id="error">' + esc2(error) + '</p>' : '') + (note ? '<p class="note">' + esc2(note) + '</p>' : '');
+      lastCard = cardKey;
+    }
+    const list = steps(), i = list.indexOf(cur);
+    const canSkip = !['language', 'finish'].includes(cur);
+    $('nav').innerHTML = finished ? '' :
+      (i > 0 ? '<button class="btn" id="back">' + esc2(t('Back')) + '</button>' : '') + '<span class="grow"></span>' +
+      (canSkip ? '<button class="btn" id="skip">' + esc2(t('Skip for now')) + '</button>' : '') +
+      (['language', 'mode', 'groups', 'look', 'start'].includes(cur) || (cur === 'playlist' && (state.playlists || 0) > 0)
+        ? '<button class="btn main" id="next">' + esc2(t('Next')) + '</button>' : '');
+    if (cur === 'groups' && !groupsUrl && !groupsAsking && !groupsTried && connected) askGroupsLink();
+  }
+
+  async function askGroupsLink() {
+    groupsAsking = true; groupsTried = true;
+    const r = await asker.ask('groups', {});
+    groupsAsking = false;
+    if (r.x && typeof r.x.url === 'string') groupsUrl = r.x.url;
+    else if (r.e) error = r.e;
+    else if (r.lost) groupsTried = false;
+    render();
+  }
+
+  // Typed text is kept as typed (a render redraws the fields).
+  document.addEventListener('input', e => {
+    const id = e.target && e.target.id;
+    const keys = {'f-name': 'name', 'f-server': 'server', 'f-user': 'user', 'f-pass': 'pass', 'f-url': 'url', 'f-epg': 'epg',
+      'p-name': 'pname', 'p-kname': 'kname', 'p-pin': 'pin'};
+    if (keys[id]) form[keys[id]] = e.target.value;
+  });
+
+  document.addEventListener('click', async e => {
+    const el = e.target.closest && e.target.closest('[data-go],[data-lang],[data-mode],[data-kind],[data-tabs],[data-size],[data-pal],[data-start],button,input[type=checkbox]');
+    if (!el || !state) return;
+    const d = el.dataset;
+    if (d.go) return go(d.go);
+    if (d.lang) return apply({lang: d.lang}, false);
+    if (d.mode) return apply({basic: d.mode === 'basic'});
+    if (d.kind) { form.kind = d.kind; error = ''; return render(); }
+    if (d.tabs) return apply({tabs: d.tabs}, false);
+    if (d.size) return apply({size: d.size}, false);
+    if (d.pal) return apply({pal: d.pal}, false);
+    if (d.start) return apply({section: d.start});
+    switch (el.id) {
+      case 'p-kids': kids = el.checked; return render();
+      case 'next': return next(true);
+      case 'back': return back();
+      case 'skip':
+        if (asker) await asker.ask(cur, {skip: true});
+        return next();
+      case 'add':
+        groupsUrl = '';
+        return apply(form.kind === 'm3u'
+          ? {kind: 'm3u', name: form.name || '', url: form.url || '', epg: form.epg || ''}
+          : {kind: 'xtream', name: form.name || '', server: form.server || '', user: form.user || '', pass: form.pass || '', epg: form.epg || ''});
+      case 'groups-done': return apply({done: true});
+      case 'p-save': {
+        const v = {name: form.pname != null ? form.pname : (state.profile || {}).name || ''};
+        if (kids) v.kids = {name: form.kname || '', pin: form.pin || ''};
+        const r = await apply(v);
+        if (r && r.ok) { kids = false; form.kname = ''; form.pin = ''; }
+        return;
+      }
+      case 's-save': {
+        const on = [...document.querySelectorAll('[data-league]')].filter(c => c.checked).map(c => c.dataset.league);
+        return apply({on});
+      }
+      case 'finish': {
+        const r = await apply({}, false);
+        if (r && r.ok) { finished = true; link.stop(); render(); }
+        return;
+      }
+    }
+  });
+
+  window.addEventListener('hashchange', () => {
+    const fresh = parseKey(location.hash);
+    if (!fresh || (cred && fresh.kid === cred.kid && fresh.key === cred.key)) return;
+    if (link) link.stop();
+    location.reload();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!link || finished) return;
+    if (document.hidden) link.stop(); else link.start();
+    render();
+  });
+  render();
+  if (link) link.start();
+}
+
+if (typeof document !== 'undefined' && document.getElementById('app')) start();
+</script>
+</body>
+</html>

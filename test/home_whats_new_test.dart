@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,7 +36,8 @@ class _Hub extends ArchiveService {
               id: '${type.wire}$i',
               type: type,
               name: type == ArchiveType.movie ? 'Film $i' : 'Show $i',
-              year: '2026'),
+              year: '2026',
+              backgroundUrl: 'https://img.example/$i.jpg'),
       ];
 }
 
@@ -113,11 +115,17 @@ void main() {
             tester.view.devicePixelRatio *
             0.85));
     expect(focused(), 'home-spotlight-play');
-    expect(find.text('Film 1'), findsOneWidget, reason: 'a film first');
     final spot = tester.widget<HubSpotlight>(find.byType(HubSpotlight));
-    expect(
-        spot.items.map((m) => m.name), ['Film 1', 'Show 1', 'Film 2', 'Show 2'],
-        reason: 'films and shows take turns');
+    expect(find.text(spot.items.first.name), findsOneWidget);
+    expect(spot.items.map((m) => m.type), [
+      ArchiveType.movie,
+      ArchiveType.series,
+      ArchiveType.movie,
+      ArchiveType.series,
+    ], reason: 'films and shows take turns, a film first');
+    // Their order is today's shuffle.
+    expect(spot.items.map((m) => m.name),
+        unorderedEquals(['Film 1', 'Show 1', 'Film 2', 'Show 2']));
 
     // Down = the rows (the usual hero), Up = the slideshow again.
     await press(tester, LogicalKeyboardKey.arrowDown);
@@ -181,6 +189,27 @@ void main() {
             matching: find.byType(SingleChildScrollView)),
         findsOneWidget,
         reason: 'it scrolls with the page');
+  });
+
+  // Pictures were faded twice per slide change (2026-12-15): Home's own
+  // backdrop must stay empty while the slideshow is up, whatever slide shows.
+  testWidgets('a slide change draws no picture outside the slideshow',
+      (tester) async {
+    await open(tester, on: true);
+    int outside() => find
+        .byType(CachedNetworkImage)
+        .evaluate()
+        .where((e) => find
+            .descendant(
+                of: find.byType(HubSpotlight),
+                matching: find.byWidget(e.widget))
+            .evaluate()
+            .isEmpty)
+        .length;
+    expect(outside(), 0);
+    await tester.pump(HubSpotlight.advanceEvery);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(outside(), 0, reason: 'Home\'s backdrop built art for a slide');
   });
 
   testWidgets('off (the default): no slideshow, Home as before',

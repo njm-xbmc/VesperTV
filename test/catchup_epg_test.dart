@@ -149,7 +149,7 @@ void main() {
             startMs: ms - agoH * hour,
             stopMs: ms - agoH * hour + hour,
             title: '$ch $agoH',
-            description: null,
+            image: null, description: null,
           ),
     ], 'src', 1);
     await epgDb

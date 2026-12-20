@@ -13,6 +13,7 @@ import 'package:path_provider/path_provider.dart';
 import '../b2b/b2b_panel.dart';
 import '../models/playlist_profile.dart';
 import '../utils/desktop_platform.dart' show isAppleTv;
+import 'app_storage.dart';
 import 'auto_start.dart';
 import 'content_updates.dart';
 import 'device_defaults.dart';
@@ -21,6 +22,7 @@ import 'episode_alerts_background.dart';
 import 'sports_phone_notifications.dart';
 import 'phone_pairing_service.dart' show kPairRelayBase, kRelayAppHeaders;
 import 'playlist_user_agent.dart';
+import 'slow_calls.dart';
 
 /// Settings > Device & data > Send log. Keeps the app's own `print` /
 /// `debugPrint` output and uncaught errors in memory and in a file, so a
@@ -84,6 +86,15 @@ class AppLog {
           add(line);
           parent.print(zone, line);
         },
+        // MainStall's `slow=[...]`: which callbacks held the UI thread.
+        run: SlowCalls.run,
+        runUnary: SlowCalls.runUnary,
+        runBinary: SlowCalls.runBinary,
+        registerCallback: SlowCalls.registerCallback,
+        registerUnaryCallback: SlowCalls.registerUnaryCallback,
+        registerBinaryCallback: SlowCalls.registerBinaryCallback,
+        createTimer: SlowCalls.createTimer,
+        createPeriodicTimer: SlowCalls.createPeriodicTimer,
       ),
     );
     return done.future;
@@ -187,15 +198,38 @@ class AppLog {
       '${_two(now.hour)}:${_two(now.minute)}:${_two(now.second)}'
       '.${now.millisecond.toString().padLeft(3, '0')}';
 
+  /// The sync's own section ("== Sync", CloudSyncService.diagnostics), set
+  /// by the app's sync service; null = none (no sync service yet).
+  static Future<String> Function()? syncSection;
+
+  /// Longest Send log waits for the Storage section.
+  static const storageWait = Duration(seconds: 4);
+
+  /// How long the last [collect] took, by part (for its own log line).
+  static String lastCollectTimings = '';
+
+  /// Tests: stands in for the Storage section.
+  @visibleForTesting
+  static Future<String> Function()? debugStorageSection;
+
   /// Everything a send would contain, before redaction: device lines,
   /// this session, the previous session's tail, and (Android) logcat.
   static Future<String> collect() async {
+    final watch = Stopwatch()..start();
     final out = StringBuffer();
     out.writeln('== Device');
     for (final line in await _deviceLines()) {
       out.writeln(line);
     }
     out.writeln();
+    final sync = syncSection;
+    if (sync != null) {
+      try {
+        out.writeln(await sync().timeout(const Duration(seconds: 12)));
+      } catch (e) {
+        out.writeln('== Sync\n(not read: ${e.runtimeType})\n');
+      }
+    }
     out.writeln('== This session (app)');
     _lines.forEach(out.writeln);
     try {
@@ -212,6 +246,20 @@ class AppLog {
         out.writeln(utf8.decode(bytes.sublist(from), allowMalformed: true));
       } catch (_) {}
     }
+    out.writeln();
+    // The Storage section walks every folder and counts the catalog's and
+    // guide's rows: on a box with a big catalog that held Send log for a
+    // long time (owner, 2026-12-19: "takes long to send", since the Storage
+    // section came on 12-18). At most [storageWait]; the rest says so.
+    final storageWatch = Stopwatch()..start();
+    try {
+      out.write(await (debugStorageSection ?? AppStorage.diagnostics)()
+          .timeout(storageWait));
+    } on TimeoutException {
+      out.writeln('== Storage\n(not measured in ${storageWait.inSeconds} s: '
+          'Settings > Backup & devices > Storage shows it)');
+    }
+    lastCollectTimings = 'storage ${storageWatch.elapsedMilliseconds} ms';
     if (Platform.isAndroid) {
       out.writeln();
       out.writeln(await EpisodeAlertsBackground.diagnostics());
@@ -225,9 +273,12 @@ class AppLog {
         exits.forEach(out.writeln);
         out.writeln();
       }
-      out.writeln('== Android logcat (this process)');
+      out.writeln('== Android logcat (this process, without the app\'s own lines)');
       out.writeln(await _logcat());
     }
+    lastCollectTimings =
+        'built in ${watch.elapsedMilliseconds} ms ($lastCollectTimings)';
+    debugPrint('SendLog: $lastCollectTimings, ${(out.length / 1024).round()} KB');
     return out.toString();
   }
 
@@ -270,11 +321,14 @@ class AppLog {
       // Codec2 decoders log every frame's metadata (a Xiaomi phone's HEVC
       // decoder: ~1,600 lines a second for a 4K channel with captions), which
       // left 6 s of logcat and pushed the app section past the size cap
-      // (LOG-58LMP2). Silenced here.
+      // (LOG-58LMP2). Silenced here. The app's own lines (tag flutter) are
+      // in "This session" already: here they took 243 of 311 lines and
+      // pushed out the box's own player lines from the moment playback
+      // broke (LOG-LDW3EL, Fire TV, 2026-12-18).
       final r = await Process.run('logcat', [
         '-d', '-v', 'time', '-t', '$_logcatLines', '--pid', '$pid', //
         'CCodecBuffers:S', 'CCodecConfig:S', 'CCodecBufferChannel:S',
-        'CCodec:S', 'InsetsSource:S', '*:V',
+        'CCodec:S', 'InsetsSource:S', 'flutter:S', '*:V',
       ]);
       var text = '${r.stdout}';
       // The app's own lines come first and must survive the send cap.
@@ -357,6 +411,7 @@ class AppLog {
       await B2BPanel.instance.sendLog(code, trimmed);
       return;
     }
+    final watch = Stopwatch()..start();
     final res = await http
         .post(Uri.parse('$kPairRelayBase/api/log'),
             headers: {
@@ -366,6 +421,10 @@ class AppLog {
             },
             body: trimmed)
         .timeout(const Duration(seconds: 30));
+    // In the next log: how long the upload took (the relay answers once the
+    // log is saved and forwarded).
+    debugPrint('SendLog: $code sent, ${(trimmed.length / 1024).round()} KB '
+        'in ${watch.elapsedMilliseconds} ms (HTTP ${res.statusCode})');
     if (res.statusCode == 429) throw const TooManyLogsException();
     if (res.statusCode != 204 && res.statusCode != 200) {
       throw HttpException('HTTP ${res.statusCode}');

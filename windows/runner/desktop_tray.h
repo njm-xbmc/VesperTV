@@ -23,9 +23,9 @@ constexpr const wchar_t kVesperTrayMutex[] = L"Local\\VesperTV-tray";
 // V-Musik settings > V-Musik server > Keep running when VesperTV is closed
 // (Windows): the notification-area icon and its menu, Start with Windows
 // (the per-user Run key, started with --background) and keeping the PC
-// awake while an iPhone / Apple TV plays. Channel `vespertv/desktop_tray`
-// (lib/services/desktop_tray.dart); the icon's clicks go back to Dart as
-// `open` / `quit`.
+// awake while an iPhone / Apple TV plays, or a phone's Vesper Remote is
+// connected. Channel `vespertv/desktop_tray` (lib/services/desktop_tray.dart);
+// the icon's clicks go back to Dart as `open` / `quit`.
 class DesktopTray {
  public:
   DesktopTray(flutter::BinaryMessenger* messenger, HWND window,
@@ -44,6 +44,7 @@ class DesktopTray {
   bool AddIcon();
   void RemoveIcon();
   void ShowMenu();
+  void ApplyAwake();
   void Send(const char* method);
 
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> channel_;
@@ -51,6 +52,8 @@ class DesktopTray {
   bool started_hidden_;
   bool shown_ = false;
   bool awake_ = false;
+  // A phone's Vesper Remote is connected: the screen stays on too.
+  bool screen_on_ = false;
   HANDLE mutex_ = nullptr;
   UINT taskbar_created_ = 0;
   std::wstring tip_ = L"VesperTV";

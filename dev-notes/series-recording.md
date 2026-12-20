@@ -29,8 +29,8 @@ owner 2026-11-05). Branch `claude/series-recording`.
   guide update (`main.dart _guideUpdatedForSeries`, EpgService `lastUpdated`).
   The guide only reaches a few days ahead: **new airings are only added while the
   app runs**; ones already scheduled fire with the app closed (native alarms).
-- Each airing is a normal programme recording (`_programmeEntry`, exact guide
-  window, `programmeKey`) with `seriesId` + `episode`. One save + one push per run.
+- Each airing is a normal programme recording (`_programmeEntry`:
+  guide times plus Start early / Keep recording since 2026-12-14, `programmeKey`) with `seriesId` + `episode`. One save + one push per run.
 - Limits: 8 days ahead, 20 upcoming airings per series (Android caps an app's
   alarms at 500). An airing needing a connection the playlist doesn't have
   (`programmeConflict`) is skipped and counted, never forced.

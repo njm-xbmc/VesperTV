@@ -143,6 +143,29 @@ void main() {
     expect(names(), ['CNN']);
   });
 
+  // Profile-first sync step 5: Add Playlist's "Just me".
+  test('a playlist that belongs to one profile shows to that profile only',
+      () async {
+    await manager.setPlaylistOwner('home', 'wife');
+    expect(manager.playlistOwner('home'), 'wife');
+    expect(storage.getPlaylists().firstWhere((p) => p.id == 'home').owner,
+        'wife');
+    expect(names(), isEmpty, reason: "Main doesn't see the wife's playlist");
+    expect(manager.isPlaylistEnabled('home'), isFalse);
+    expect(manager.isPlaylistOffForViewer('home'), isTrue);
+    expect(manager.playlistViewers('home'), {'wife'});
+    expect(manager.isPlaylistLoaded('home'), isTrue);
+    await switchTo('wife');
+    expect(names(), ['CNN']);
+    expect([for (final p in manager.shownProfiles) p.id], ['home']);
+    // Everyone's again.
+    await manager.setPlaylistOwner('home', null);
+    await switchTo(main);
+    expect(names(), ['CNN']);
+    expect(storage.getPlaylists().firstWhere((p) => p.id == 'home').owner,
+        isNull);
+  });
+
   test('the Profiles row picks exactly who sees it', () async {
     await storage.setViewerProfiles(
         [ViewerProfile.main(), _viewer('wife'), _viewer('kid', kids: true)]);

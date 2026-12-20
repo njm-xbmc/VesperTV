@@ -21,6 +21,14 @@ const Map<String, String> kFr = {
       'Lien copié',
   'Channel not found for this link':
       'Aucune chaîne trouvée pour ce lien',
+  'Title not found for this link':
+      'Aucun titre trouvé pour ce lien',
+  "Titles opened from other apps":
+      "Titres ouverts par d'autres applis",
+  "When another app (a launcher such as Vesper Home) opens a movie or show that both Media Hub and your playlists have: ask each time, or open its Media Hub page or its playlist page right away. A title only one of them has opens there.":
+      "Quand une autre appli (un lanceur comme Vesper Home) ouvre un film ou une série que Media Hub et vos playlists ont tous les deux : demander chaque fois, ou ouvrir tout de suite sa page Media Hub ou sa page dans la playlist. Un titre qu'un seul des deux a s'ouvre là.",
+  "My playlists":
+      "Mes playlists",
   'Opening this link on an Android device with VesperTV plays this channel. Use it in a remote or automation app.':
       'Ouvrir ce lien sur un appareil Android avec VesperTV lance cette chaîne. Utilisez-le dans une application de télécommande ou d\'automatisation.',
   "New episodes": "Nouveaux épisodes",
@@ -2004,10 +2012,11 @@ const Map<String, String> kFr = {
   "Failed": "Échec",
   "Live channel": "Chaîne en direct",
   "Start early: {min} min": "Commencer en avance : {min} min",
-  "Before the game's scheduled start": "Avant l'heure prévue du match",
+  "Before a show's or game's scheduled start":
+      "Avant l'heure prévue d'une émission ou d'un match",
   "Keep recording: {min} min": "Continuer : {min} min",
-  "After the scheduled end, for overtime and delays":
-      "Après la fin prévue, pour les prolongations et retards",
+  "After a show's or game's scheduled end, for overtime and late programmes. Ends sooner when another recording needs the connection.":
+      "Après la fin prévue d'une émission ou d'un match, pour les prolongations et les retards. S'arrête plus tôt quand un autre enregistrement a besoin de la connexion.",
   "Space for recordings: {gb} GB": "Espace pour les enregistrements : {gb} Go",
   "{used} used. Recording stops when this is full or the storage has less than 1 GB left.":
       "{used} utilisés. L'enregistrement s'arrête quand cet espace est plein ou qu'il reste moins de 1 Go.",
@@ -4436,8 +4445,8 @@ const Map<String, String> kFr = {
       "Vitesse de téléchargement",
   "How fast the provider sends it (last 5 s)":
       "La vitesse à laquelle le fournisseur l'envoie (5 dernières s)",
-  "Stream needs":
-      "Besoin du flux",
+  "Bitrate":
+      "Débit",
   "The bitrate the stream plays at":
       "Le débit auquel le flux joue",
   "Data used":
@@ -4635,6 +4644,7 @@ const Map<String, String> kFr = {
   "Cloudflare's speed test is pausing this connection after too many tests. Try again in {n} min.":
       "Le test de vitesse de Cloudflare met cette connexion en pause après trop de tests. Réessayez dans {n} min.",
   "Media Hub rows": "Rangées du Media Hub",
+  "Your categories": "Vos catégories",
   "No trailer found for this title.":
       "Aucune bande-annonce trouvée pour ce titre.",
   "On digital {date}": "En numérique depuis le {date}",
@@ -6166,6 +6176,8 @@ const Map<String, String> kFr = {
   "Same episode":
       "Même épisode",
   // Movies / TV Shows: their own search (2026-12-12).
+  'Show results in a grid': 'Afficher les résultats en grille',
+  'Show results in rows': 'Afficher les résultats en rangées',
   "Search Movies":
       "Rechercher des films",
   "Search TV Shows":
@@ -6210,6 +6222,1055 @@ const Map<String, String> kFr = {
       "Ce boîtier n'a pas de page pour autoriser l'affichage par-dessus d'autres applis, donc le PiP ne peut pas y fonctionner.",
   "VesperTV PiP":
       "VesperTV PiP",
+  "Voice typing didn't work. Try again, or type.":
+      "La saisie vocale n'a pas fonctionné. Réessayez, ou tapez.",
+  "VesperTV's keyboard types with the remote: letters, numbers and symbols, and its microphone key types what you say. You can change it in Settings > Advanced > Device fixes.":
+      "Le clavier de VesperTV s'utilise avec la télécommande : lettres, chiffres et symboles, et sa touche micro tape ce que vous dites. Vous pouvez le changer dans Paramètres > Avancé > Correctifs d'appareil.",
+  "Letters, numbers, symbols, and a microphone key where the box can type by voice":
+      "Lettres, chiffres, symboles, et une touche micro si l'appareil permet la saisie vocale",
+  "Letters, numbers and symbols. Fire TV gives apps no voice typing: for the remote's microphone, keep the TV keyboard":
+      "Lettres, chiffres et symboles. Fire TV n'offre pas la saisie vocale aux applications : pour le micro de la télécommande, gardez le clavier de la télé",
+  // Frost theme (2026-12-14).
+  "Frost theme": "Thème givré",
+  "Frosted glass panels over a soft glow in your theme colours, or over your Home wallpaper. Just for this profile.":
+      "Des panneaux en verre dépoli sur une lueur douce aux couleurs de votre thème, ou sur votre fond d’écran de l’accueil. Pour ce profil seulement.",
+  "Remote: {phone}":
+      "Télécommande : {phone}",
+  "Allow {phone} to control VesperTV on this TV?":
+      "Autoriser {phone} à contrôler VesperTV sur ce téléviseur ?",
+  "Connecting to {tv}…":
+      "Connexion à {tv}…",
+  "{tv} didn't allow this phone":
+      "{tv} n'a pas autorisé ce téléphone",
+  "{tv} is asking about another phone. Try again.":
+      "{tv} pose déjà la question pour un autre téléphone. Réessayez.",
+  "Pick a profile on {tv} first":
+      "Choisissez d'abord un profil sur {tv}",
+  "Turn on Play on TV on {tv}":
+      "Activez « Lire sur la télé » sur {tv}",
+  "Not on the same Wi-Fi as {tv}":
+      "Pas sur le même Wi-Fi que {tv}",
+  "Add to Home screen":
+      "Ajouter à l'écran d'accueil",
+  "This phone's home screen doesn't take shortcuts":
+      "L'écran d'accueil de ce téléphone n'accepte pas les raccourcis",
+  "Choose a TV":
+      "Choisir une TV",
+  "No TV found on this Wi-Fi. Open VesperTV on your TV.":
+      "Aucune TV trouvée sur ce Wi-Fi. Ouvrez VesperTV sur votre TV.",
+  "Sections":
+      "Sections",
+  "Edit order":
+      "Modifier l'ordre",
+  "Options":
+      "Options",
+  "Recall":
+      "Rappel",
+  "Round trip":
+      "Aller-retour",
+  "Press to TV":
+      "Appui → TV",
+  "Keep at least two tabs":
+      "Gardez au moins deux onglets",
+  "The same order as the tabs on the TV. Drag a tab under \"In More\" to put it in More.":
+      "Le même ordre que les onglets de la TV. Faites glisser un onglet sous « Dans Plus » pour le mettre dans Plus.",
+  "In More":
+      "Dans Plus",
+  "Nothing is playing on the TV":
+      "Rien n'est en lecture sur la TV",
+  "Arrows and OK":
+      "Flèches et OK",
+  "Type for the TV":
+      "Saisir pour la TV",
+  "Typing on the TV":
+      "Saisie sur la TV",
+  "Drive VesperTV on your TV from this phone":
+      "Pilotez VesperTV sur votre TV depuis ce téléphone",
+  "Enter the TV's address":
+      "Saisir l'adresse de la TV",
+  "Full screen on the TV":
+      "Plein écran sur la TV",
+  "Add this page to your Home screen to keep the remote one tap away.":
+      "Ajoutez cette page à votre écran d'accueil pour garder la télécommande à portée de doigt.",
+  "Can't reach the TV. Is VesperTV open on it? If its address changed, scan its QR code again.":
+      "Impossible de joindre la TV. VesperTV y est-il ouvert ? Si son adresse a changé, scannez à nouveau son code QR.",
+  "Scan the QR code on your TV: Settings > Backup & devices > Vesper Remote.":
+      "Scannez le code QR sur votre TV : Paramètres > Sauvegarde et appareils > Vesper Remote.",
+  "This TV no longer knows this phone. Scan the QR code on the TV again.":
+      "Cette TV ne reconnaît plus ce téléphone. Scannez à nouveau le code QR sur la TV.",
+  "This is another TV. Scan the QR code on the TV you want to use.":
+      "C'est une autre TV. Scannez le code QR sur la TV que vous voulez utiliser.",
+  "Vesper Remote uses the Play on TV switch, which is off on this TV.":
+      "Vesper Remote utilise l'interrupteur Lire sur la télé, désactivé sur cette TV.",
+  "Turn on Play on TV":
+      "Activer Lire sur la télé",
+  "Connect this TV to Wi-Fi to use Vesper Remote.":
+      "Connectez cette TV au Wi-Fi pour utiliser Vesper Remote.",
+  "Scan with your phone's camera: it becomes this TV's remote, no app needed.":
+      "Scannez avec l'appareil photo de votre téléphone : il devient la télécommande de cette TV, sans application.",
+  "Your phone and this TV on the same Wi-Fi. Add the page to the phone's Home screen to keep it.":
+      "Votre téléphone et cette TV sur le même Wi-Fi. Ajoutez la page à l'écran d'accueil du téléphone pour la garder.",
+  "Vesper Remote uses the Play on TV switch, which is off on this computer.":
+      "Vesper Remote utilise l'interrupteur Lire sur la télé, désactivé sur cet ordinateur.",
+  "Connect this computer to your home network to use Vesper Remote.":
+      "Connectez cet ordinateur à votre réseau domestique pour utiliser Vesper Remote.",
+  "Scan with your phone's camera: it becomes this computer's remote, no app needed.":
+      "Scannez avec l'appareil photo de votre téléphone : il devient la télécommande de cet ordinateur, sans application.",
+  "Your phone and this computer on the same home network. Add the page to the phone's Home screen to keep it.":
+      "Votre téléphone et cet ordinateur sur le même réseau domestique. Ajoutez la page à l'écran d'accueil du téléphone pour la garder.",
+  "Windows may ask the first time: allow VesperTV on private networks.":
+      "Windows peut le demander la première fois : autorisez VesperTV sur les réseaux privés.",
+  "Each code is new: every phone keeps its own. Play on TV > Forget allowed phones removes them.":
+      "Chaque code est nouveau : chaque téléphone garde le sien. Lire sur la télé > Oublier les téléphones autorisés les supprime.",
+  "Your phone as the remote: scan a code, no app needed":
+      "Votre téléphone comme télécommande : scannez un code, sans application",
+  // Setup through a phone (General).
+  "A PIN for the TV (4 digits): it keeps the kids profile closed":
+      "Un code PIN pour la télé (4 chiffres) : il garde le profil enfant fermé",
+  "A child watches too: add a kids profile":
+      "Un enfant regarde aussi : ajoutez un profil enfant",
+  "Add a playlist first.":
+      "Ajoutez d'abord une liste de lecture.",
+  "Add the playlist":
+      "Ajouter la liste de lecture",
+  "All set!":
+      "Tout est prêt !",
+  "Basic or Advanced":
+      "Basique ou avancé",
+  "Checking the playlist…":
+      "Vérification de la liste de lecture…",
+  "Checking with your provider…":
+      "Vérification auprès de votre fournisseur…",
+  "Connect this TV to Wi-Fi first.":
+      "Connectez d'abord cette télé au Wi-Fi.",
+  "Done with groups":
+      "Groupes terminés",
+  "EPG (XMLTV) URL (optional)":
+      "URL EPG (XMLTV) (facultatif)",
+  "Each choice shows on the TV at once.":
+      "Chaque choix s'affiche tout de suite sur la télé.",
+  "Enjoy VesperTV. Everything is in Settings on the TV.":
+      "Profitez de VesperTV. Tout se trouve dans les Paramètres, sur la télé.",
+  "Finish":
+      "Terminer",
+  "Finish closes the setup on the TV. Everything stays in Settings there.":
+      "Terminer ferme la configuration sur la télé. Tout reste dans les Paramètres.",
+  "Hide the groups you never watch: a shorter guide, faster on small boxes. Nothing is deleted.":
+      "Masquez les groupes que vous ne regardez jamais : un guide plus court, plus rapide sur les petits boîtiers. Rien n'est supprimé.",
+  "It opens in a new tab. Come back to this one when you are done.":
+      "Elle s'ouvre dans un nouvel onglet. Revenez à celui-ci quand vous avez terminé.",
+  "M3U playlist URL":
+      "URL de la liste M3U",
+  "Open the groups page":
+      "Ouvrir la page des groupes",
+  "Pick at least one league.":
+      "Choisissez au moins une ligue.",
+  "Scan the QR code on the TV: its setup walkthrough > Set up through my phone.":
+      "Scannez le code QR sur la télé : son guide de configuration > Configurer avec mon téléphone.",
+  "Scan with your phone's camera, on the same Wi-Fi. The whole setup is on the phone, and each step happens here at once.":
+      "Scannez avec l'appareil photo de votre téléphone, sur le même Wi-Fi. Toute la configuration se fait sur le téléphone, et chaque étape s'applique ici tout de suite.",
+  "Set up through my phone":
+      "Configurer avec mon téléphone",
+  "Set up through your phone":
+      "Configurer avec votre téléphone",
+  "Setup through your phone uses the Play on TV switch, which is off on this device.":
+      "La configuration avec votre téléphone utilise l'option Lire sur la télé, qui est désactivée sur cet appareil.",
+  "Something went wrong. Try again.":
+      "Une erreur s'est produite. Réessayez.",
+  "The PIN is 4 digits.":
+      "Le code PIN comporte 4 chiffres.",
+  "The TV and this page change at once.":
+      "La télé et cette page changent en même temps.",
+  "The TV did not answer. Try again.":
+      "La télé n'a pas répondu. Réessayez.",
+  "The TV's PIN":
+      "Le code PIN de la télé",
+  "The child's name":
+      "Le nom de l'enfant",
+  "The leagues you follow: live scores and the channel for each game.":
+      "Les ligues que vous suivez : scores en direct et la chaîne de chaque match.",
+  "The setup is closed on {tv}. Pick Set up through my phone on its first setup page to go on.":
+      "La configuration est fermée sur {tv}. Choisissez Configurer avec mon téléphone sur sa première page de configuration pour continuer.",
+  "Type a name.":
+      "Saisissez un nom.",
+  "Use the remote instead":
+      "Utiliser plutôt la télécommande",
+  "What VesperTV shows when it starts.":
+      "Ce que VesperTV affiche au démarrage.",
+  "What the kids profile can watch is picked on the TV: Settings > Profiles.":
+      "Ce que le profil enfant peut regarder se choisit sur la télé : Paramètres > Profils.",
+  "What your provider gave you: an Xtream Codes login or an M3U link. VesperTV comes with no channels.":
+      "Ce que votre fournisseur vous a remis : des identifiants Xtream Codes ou un lien M3U. VesperTV n'inclut aucune chaîne.",
+  "Your name":
+      "Votre nom",
+  "Your phone":
+      "Votre téléphone",
+  "skipped":
+      "ignoré",
+  "{phone} is setting up this TV. Each step shows here.":
+      "{phone} configure cette télé. Chaque étape s'affiche ici.",
+  // News (lib/services/news/).
+  "Adds a News tab: headlines from public news feeds for your country and region (Settings > News).":
+      "Ajoute un onglet Nouvelles : les manchettes des fils de nouvelles publics de votre pays et région (Réglages > Nouvelles).",
+  "Adds a News tab: headlines, summaries and pictures from public news feeds (no full articles). OK on a story shows a code to read it on your phone and the live channels from your playlists that carry it.":
+      "Ajoute un onglet Nouvelles : manchettes, résumés et images des fils de nouvelles publics (pas d'articles complets). OK sur une nouvelle montre un code pour la lire sur votre téléphone et les chaînes en direct de vos listes qui en parlent.",
+  "Adds your state, province or region's local news. A region with no outlet of its own reads Google News for that place.":
+      "Ajoute les nouvelles locales de votre état, province ou région. Une région sans média à elle lit Google Actualités pour cet endroit.",
+  "BREAKING":
+      "DERNIÈRE HEURE",
+  "Breaking news":
+      "Dernière heure",
+  "Climate":
+      "Climat",
+  "Economy":
+      "Économie",
+  "Entertainment":
+      "Divertissement",
+  "Gaming":
+      "Jeux vidéo",
+  "Headlines from public news feeds, by country and region.":
+      "Les manchettes des fils de nouvelles publics, par pays et région.",
+  "Health":
+      "Santé",
+  "Play/Pause: read it or watch it live":
+      "Lecture/Pause : la lire ou la regarder en direct",
+  "National":
+      "National",
+  "News tab":
+      "Onglet Nouvelles",
+  "No channel for this story in your playlists.":
+      "Aucune chaîne pour cette nouvelle dans vos listes.",
+  "No stories here right now.":
+      "Aucune nouvelle ici pour le moment.",
+  "Not on a Kids profile":
+      "Pas sur un profil Enfants",
+  "OK: read the story · Hold OK: hide this outlet · Outlets and region: Settings > News":
+      "OK : lire la nouvelle · OK maintenu : masquer ce média · Médias et région : Réglages > Nouvelles",
+  "Outlets":
+      "Médias",
+  "Politics":
+      "Politique",
+  "Region":
+      "Région",
+  "Scan to read the whole story on your phone":
+      "Scannez pour lire la nouvelle complète sur votre téléphone",
+  "Science":
+      "Science",
+  "Tech":
+      "Techno",
+  "This device's country":
+      "Le pays de cet appareil",
+  "Top stories":
+      "À la une",
+  "Topics":
+      "Sujets",
+  "Where":
+      "Où",
+  "While VesperTV is open, a small pop-up at the top left when three or more of your outlets put the same story at the top within half an hour. It never takes the remote.":
+      "Pendant que VesperTV est ouvert, une petite fenêtre en haut à gauche quand trois de vos médias ou plus mettent la même nouvelle en tête en moins d'une demi-heure. Elle ne prend jamais la télécommande.",
+  "Whole country":
+      "Tout le pays",
+  "just now":
+      "à l'instant",
+  "{n} h ago":
+      "il y a {n} h",
+  "{n} min ago":
+      "il y a {n} min",
+  "{outlet} hidden. Settings > News brings it back.":
+      "{outlet} masqué. Réglages > Nouvelles le remet.",
+  // The App Store subscription (lib/services/app_purchase.dart).
+  "VesperTV subscription":
+      "Abonnement VesperTV",
+  "Watch your own playlists, guide, Media Hub and Sports Trak on your iPhone, iPad and Apple TV.":
+      "Regardez vos propres listes, le guide, le Media Hub et Sports Trak sur votre iPhone, iPad et Apple TV.",
+  "Loading prices…":
+      "Chargement des prix…",
+  "The App Store didn't answer. Check the network and try again.":
+      "L'App Store n'a pas répondu. Vérifiez le réseau et réessayez.",
+  "Start the free trial":
+      "Commencer l'essai gratuit",
+  "{trial}, then {renewal}.":
+      "{trial}, puis {renewal}.",
+  "Subscribe for {renewal}":
+      "S'abonner pour {renewal}",
+  "Lifetime for {price}":
+      "À vie pour {price}",
+  "Lifetime: pay once, no renewals.":
+      "À vie : un seul paiement, aucun renouvellement.",
+  "Restore Purchases":
+      "Restaurer les achats",
+  "Manage subscription":
+      "Gérer l'abonnement",
+  "Terms of Use":
+      "Conditions d'utilisation",
+  "Privacy Policy":
+      "Politique de confidentialité",
+  "Thank you! Enjoy VesperTV.":
+      "Merci! Bon visionnement avec VesperTV.",
+  "Waiting for approval. VesperTV opens up once it is approved.":
+      "En attente d'approbation. VesperTV s'ouvre dès que c'est approuvé.",
+  "Nothing to restore on this Apple Account.":
+      "Rien à restaurer sur ce compte Apple.",
+  "On Apple TV: Settings > Users and Accounts > your account > Subscriptions.":
+      "Sur l'Apple TV : Réglages > Utilisateurs et comptes > votre compte > Abonnements.",
+  "Scan to read it on your phone":
+      "Scannez pour le lire sur votre téléphone",
+  "Payment is charged to your Apple Account. The subscription renews automatically unless it is cancelled at least 24 hours before the end of the period. Manage or cancel it in your Apple Account settings.":
+      "Le paiement est facturé à votre compte Apple. L'abonnement se renouvelle automatiquement sauf s'il est annulé au moins 24 heures avant la fin de la période. Gérez-le ou annulez-le dans les réglages de votre compte Apple.",
+  "{n}-day free trial":
+      "Essai gratuit de {n} jours",
+  "{n}-week free trial":
+      "Essai gratuit de {n} semaines",
+  "{n}-month free trial":
+      "Essai gratuit de {n} mois",
+  "{n}-year free trial":
+      "Essai gratuit de {n} ans",
+  "{price} a year":
+      "{price} par année",
+  "{price} a month":
+      "{price} par mois",
+  "{price} a week":
+      "{price} par semaine",
+  "Not subscribed":
+      "Non abonné",
+  "Lifetime: thank you!":
+      "À vie : merci!",
+  "Subscribed":
+      "Abonné",
+  "Free trial until {date}":
+      "Essai gratuit jusqu'au {date}",
+  "Subscribed until {date}":
+      "Abonné jusqu'au {date}",
+  "Videos play with the VesperTV subscription. Start the free trial with Subscription below, or later from Settings > Help.":
+      "Les vidéos jouent avec l'abonnement VesperTV. Commencez l'essai gratuit avec Abonnement ci-dessous, ou plus tard dans Réglages > Aide.",
+  "Subscription":
+      "Abonnement",
+  "Purchases are turned off on this device (Screen Time).":
+      "Les achats sont désactivés sur cet appareil (Temps d'écran).",
+  "Open Settings > your name > Subscriptions.":
+      "Ouvrez Réglages > votre nom > Abonnements.",
+  "Regions in {country}":
+      "Régions : {country}",
+  "Adds this state, province or region's local news. Pick as many as you like. A region with no outlet of its own reads Google News for that place.":
+      "Ajoute les nouvelles locales de cet état, province ou région. Choisissez-en autant que vous voulez. Une région sans média à elle lit Google Actualités pour cet endroit.",
+  "Regions in other countries":
+      "Régions d'autres pays",
+  "Add a region from another country":
+      "Ajouter une région d'un autre pays",
+  "For a region across a border: its local news joins your feed, your country stays the main one.":
+      "Pour une région de l'autre côté d'une frontière : ses nouvelles locales s'ajoutent, votre pays reste le principal.",
+  "Read the full story":
+      "Lire la nouvelle complète",
+  "This story can't be shown here, scan to read it on your phone.":
+      "Cette nouvelle ne peut pas s'afficher ici, scannez pour la lire sur votre téléphone.",
+  "Read on {outlet}":
+      "Lire sur {outlet}",
+  "PiP window style":
+      "Style de la fenêtre PiP",
+  "How the player's PiP plays over other apps. Automatic: VesperTV's own window when the box allows Display over other apps, else Android's picture in picture. Google TV's home screen hides VesperTV's window: pick Android's picture in picture there.":
+      "Comment le PiP du lecteur joue par-dessus les autres applis. Automatique : la fenêtre de VesperTV quand le boîtier autorise Superposition sur d'autres applis, sinon le picture-in-picture d'Android. L'écran d'accueil de Google TV cache la fenêtre de VesperTV : choisissez alors le picture-in-picture d'Android.",
+  "VesperTV's window":
+      "La fenêtre de VesperTV",
+  "Android's picture in picture":
+      "Le picture-in-picture d'Android",
+  "This box doesn't offer it":
+      "Ce boîtier ne le propose pas",
+  "On this box: {style}.":
+      "Sur ce boîtier : {style}.",
+  "No PiP":
+      "Pas de PiP",
+  "Profiles on this device":
+      "Profils sur cet appareil",
+  "The profile in use stays on this device. Switch to another one first.":
+      "Le profil utilisé reste sur cet appareil. Passez d'abord à un autre.",
+  "At least one profile stays on this device.":
+      "Au moins un profil reste sur cet appareil.",
+  "Choose the profiles this device offers in \"Who is watching?\" and on Home. The others stay in the sync: their favourites and watch history keep syncing, and they can be shown here again at any time. A profile made on another device shows here from the next start.":
+      "Choisissez les profils que cet appareil propose dans « Qui regarde? » et sur l'Accueil. Les autres restent dans la synchro : leurs favoris et leur historique continuent de se synchroniser, et ils peuvent revenir ici à tout moment. Un profil créé sur un autre appareil apparaît ici au prochain démarrage.",
+  "Not on this device":
+      "Pas sur cet appareil",
+  "Show here":
+      "Afficher ici",
+  "It is deleted on every device in sync, also where it is not shown.":
+      "Il est supprimé sur tous les appareils synchronisés, même là où il n'est pas affiché.",
+  "Show \"{name}\" on this device?":
+      "Afficher « {name} » sur cet appareil?",
+  "This profile is not on this device. Show it here to switch to it.":
+      "Ce profil n'est pas sur cet appareil. Affichez-le ici pour y passer.",
+  "Show on this device":
+      "Afficher sur cet appareil",
+  "The profile in use stays on this device.":
+      "Le profil utilisé reste sur cet appareil.",
+  "Off: not in \"Who is watching?\" or on Home here. It keeps syncing.":
+      "Désactivé : pas dans « Qui regarde? » ni sur l'Accueil ici. Il continue de se synchroniser.",
+  "Read it":
+      "Lire à voix haute",
+  "Stop reading":
+      "Arrêter la lecture",
+  "Volume up":
+      "Volume +",
+  "Volume down":
+      "Volume -",
+  "Muted":
+      "Son coupé",
+  'Box volume':
+      "Volume du boîtier",
+  'VesperTV volume':
+      "Volume de VesperTV",
+  "VesperTV's volume: {n}%":
+      "Volume de VesperTV : {n} %",
+  "VesperTV's sound is off":
+      "Le son de VesperTV est coupé",
+  'Show on its own row': 'Afficher sur sa propre rangée',
+  'Its games of the next 7 days in {tab}, every competition':
+      'Ses matchs des 7 prochains jours dans {tab}, toutes compétitions',
+  'Touch pad': 'Pavé tactile',
+  'D-pad': 'Croix directionnelle',
+  'Swipe to move, tap for OK': 'Glissez pour bouger, touchez pour OK',
+  "This channel's protection (DRM) couldn't be opened on this device, so its picture can't play. Check that your playlist's keys for it are current; if another app plays it here, please report it with a photo of the technical details below.":
+      "La protection (DRM) de cette chaîne n'a pas pu être ouverte sur cet appareil, son image ne peut donc pas s'afficher. Vérifiez que les clés de votre playlist pour cette chaîne sont à jour; si une autre app la lit sur cet appareil, signalez-le avec une photo des détails techniques ci-dessous.",
+  'This event starts at {time}.': 'Cet événement commence à {time}.',
+  'This event starts tomorrow at {time}.': 'Cet événement commence demain à {time}.',
+  'This event starts on {date} at {time}.': 'Cet événement commence le {date} à {time}.',
+  // Update content at a set time (ContentUpdateTime).
+  'Update content at a set time': 'Mettre à jour à une heure fixe',
+  'Every playlist and the guide update at this time each day, on every device of your sync (a few minutes apart). Off: only on the schedule above.': 'Chaque liste et le guide se mettent à jour à cette heure chaque jour, sur tous les appareils de votre synchronisation (à quelques minutes d\'intervalle). Désactivé : seulement selon le calendrier ci-dessus.',
+  'No set time': 'Pas d\'heure fixe',
+  // Sync: what each device syncs, the mother ship.
+  "Its profiles show here once it has synced with this version of VesperTV.": "Ses profils s'affichent ici dès qu'il s'est synchronisé avec cette version de VesperTV.",
+  "Your playlists, their guides, channel links and content updates.": "Vos listes, leurs guides, les liens de chaînes et les mises à jour du contenu.",
+  "Favourites & groups": "Favoris et groupes",
+  "Favourites, hidden and own groups, group colours and channel order.": "Favoris, groupes masqués et personnels, couleurs des groupes et ordre des chaînes.",
+  "Where you stopped, Continue Watching, the watch list and recent searches.": "Où vous vous êtes arrêté, Continuer à regarder, la liste à voir et les recherches récentes.",
+  "The look, tabs, Home rows, the guide and every setting not listed here.": "L'apparence, les onglets, les rangées de l'accueil, le guide et tout réglage non listé ici.",
+  "Audio and subtitle choices, the player, Multiview and startup.": "Choix audio et sous-titres, le lecteur, la Multivue et le démarrage.",
+  "Media Hub sources, rows and favourites, and your TMDB key.": "Sources, rangées et favoris du Media Hub, et votre clé TMDB.",
+  "Leagues, My Teams, channel picks and alerts.": "Ligues, Mes équipes, choix de chaînes et alertes.",
+  "Your music library and V-Musik settings.": "Votre bibliothèque musicale et les réglages de V-Musik.",
+  "Locked by the mother ship.": "Verrouillé par le vaisseau mère.",
+  "Locked by the mother ship ({name}).": "Verrouillé par le vaisseau mère ({name}).",
+  "Only the mother ship can change another device.": "Seul le vaisseau mère peut modifier un autre appareil.",
+  "Sync {part} again": "Synchroniser à nouveau : {part}",
+  "This device's own {part} will be replaced by the synced one.": "Ce que cet appareil a dans « {part} » sera remplacé par la version synchronisée.",
+  "The own {part} of {device} will be replaced by the synced one.": "Ce que {device} a dans « {part} » sera remplacé par la version synchronisée.",
+  "At least one profile stays on {device}.": "Au moins un profil reste sur {device}.",
+  "Make this the mother ship": "En faire le vaisseau mère",
+  "The mother ship can change what every device syncs and lock it. Each device can still change its own unless it is locked.": "Le vaisseau mère peut modifier ce que chaque appareil synchronise et le verrouiller. Chaque appareil peut encore modifier le sien, sauf s'il est verrouillé.",
+  "What this device syncs": "Ce que cet appareil synchronise",
+  "What {device} syncs": "Ce que {device} synchronise",
+  "A part that is off keeps the device's own copy: it isn't sent to your other devices and their changes don't arrive there. Profiles, the parental PIN and sync itself always sync.": "Une partie désactivée garde la copie propre à l'appareil : elle n'est pas envoyée à vos autres appareils et leurs changements n'y arrivent pas. Les profils, le code parental et la synchronisation elle-même se synchronisent toujours.",
+  "This device is the mother ship": "Cet appareil est le vaisseau mère",
+  "Favourites, groups and history then only match playlists added the same way on each device.": "Les favoris, groupes et l'historique ne correspondent alors qu'aux listes ajoutées de la même façon sur chaque appareil.",
+  "Profiles on {device}": "Profils sur {device}",
+  "Lock this device's choices": "Verrouiller les choix de cet appareil",
+  "It can't change them itself.": "Il ne peut pas les modifier lui-même.",
+  "Mother ship": "Vaisseau mère",
+  "Keeps its own: {parts}": "Garde les siens : {parts}",
+  // Settings > Sync, its own category (2026-12-17).
+  "Sync is off":
+      "La synchronisation est désactivée",
+  "Sync is full":
+      "La synchronisation est complète",
+  "Syncing…":
+      "Synchronisation…",
+  "The last sync didn't go through":
+      "La dernière synchronisation n'a pas abouti",
+  "Waiting for the internet":
+      "En attente d'Internet",
+  "In sync · {time}":
+      "Synchronisé · {time}",
+  "Every device on this sync. Remove one you no longer use.":
+      "Tous les appareils de cette synchronisation. Retirez celui que vous n'utilisez plus.",
+  "Who uses VesperTV on this device?":
+      "Qui utilise VesperTV sur cet appareil ?",
+  "Send this device's changes and get the others' now.":
+      "Envoyer les changements de cet appareil et recevoir ceux des autres maintenant.",
+  "Add a device":
+      "Ajouter un appareil",
+  "Show a code to type or scan on the other device.":
+      "Afficher un code à saisir ou à scanner sur l'autre appareil.",
+  "What this device syncs and which profiles it shows.":
+      "Ce que cet appareil synchronise et les profils qu'il affiche.",
+  "Where the sync is stored, the recovery code, reset and stop.":
+      "L'endroit où la synchronisation est conservée, le code de récupération, la réinitialisation et l'arrêt.",
+  "Answer one question to start syncing.":
+      "Répondez à une question pour commencer la synchronisation.",
+  "Just me":
+      "Moi seulement",
+  "Only you use VesperTV here. Your setup follows you to your other devices.":
+      "Vous êtes seul à utiliser VesperTV ici. Votre configuration vous suit sur vos autres appareils.",
+  "My household":
+      "Mon foyer",
+  "Several people use VesperTV here. Everyone's profiles follow to your other devices.":
+      "Plusieurs personnes utilisent VesperTV ici. Les profils de chacun suivent sur vos autres appareils.",
+  "Turn off a part this device keeps to itself.":
+      "Désactivez une partie que cet appareil garde pour lui.",
+  "Which profiles this device shows.":
+      "Les profils affichés sur cet appareil.",
+  "Where the sync is stored":
+      "Où la synchronisation est conservée",
+  "The way back in if you lose all your devices. Keep it somewhere safe.":
+      "Le moyen de revenir si vous perdez tous vos appareils. Gardez-le en lieu sûr.",
+  "Every other device stops syncing until you add it again.":
+      "Tous les autres appareils arrêtent la synchronisation jusqu'à ce que vous les ajoutiez de nouveau.",
+  "I have a code from another device":
+      "J'ai un code d'un autre appareil",
+  "Another device already syncs: join it with its code.":
+      "Un autre appareil se synchronise déjà : rejoignez-le avec son code.",
+  "On the other device, open Settings > Sync > I have a code from another device.":
+      "Sur l'autre appareil, ouvrez Paramètres > Synchronisation > J'ai un code d'un autre appareil.",
+  "This code works for one device, once. Create a new code to add another device.":
+      "Ce code fonctionne pour un seul appareil, une seule fois. Créez un nouveau code pour ajouter un autre appareil.",
+  "Sync is on. Your recovery code is in Settings > Sync > Advanced.":
+      "La synchronisation est activée. Votre code de récupération se trouve dans Paramètres > Synchronisation > Avancé.",
+  "This device can change what every device syncs.":
+      "Cet appareil peut changer ce que chaque appareil synchronise.",
+  "Keep your playlists, favourites, settings and where you stopped the same on every device. No account needed.":
+      "Gardez vos listes, favoris, réglages et l'endroit où vous vous êtes arrêté identiques sur chaque appareil. Aucun compte requis.",
+  "Press OK to sync now.":
+      "Appuyez sur OK pour synchroniser maintenant.",
+  "Both devices stay up to date. On the other device: Settings > Sync > Add a device, then enter its code here.":
+      "Les deux appareils restent à jour. Sur l'autre appareil : Paramètres > Synchronisation > Ajouter un appareil, puis saisissez son code ici.",
+  "Sync keeps your playlists, favourites, settings and where you stopped the same on every device you link. Add one later with its code in Settings > Sync.":
+      "La synchronisation garde vos listes, favoris, réglages et l'endroit où vous vous êtes arrêté identiques sur chaque appareil associé. Ajoutez-en un plus tard avec son code dans Paramètres > Synchronisation.",
+  // Settings > Sync > Profiles (2026-12-17).
+  "a device":
+      "un appareil",
+  "Update VesperTV on {names} first":
+      "Mettez d'abord VesperTV à jour sur {names}",
+  "Syncs with the household":
+      "Se synchronise avec le foyer",
+  "Its own sync · not synced yet on this device":
+      "Sa propre synchronisation · pas encore synchronisé sur cet appareil",
+  "Its own sync · {time}":
+      "Sa propre synchronisation · {time}",
+  "Its own sync":
+      "Sa propre synchronisation",
+  "Its own sync · on 1 device":
+      "Sa propre synchronisation · sur 1 appareil",
+  "Its own sync · on {n} devices":
+      "Sa propre synchronisation · sur {n} appareils",
+  "Each person's favourites, history and look, and the devices they use.":
+      "Les favoris, l'historique et l'apparence de chaque personne, et les appareils qu'elle utilise.",
+  "Sync {name} with the household again":
+      "Synchroniser de nouveau {name} avec le foyer",
+  "{name}'s favourites, history and look go back into the household's sync. Their own sync ends on every device.":
+      "Les favoris, l'historique et l'apparence de {name} reviennent dans la synchronisation du foyer. Sa propre synchronisation prend fin sur chaque appareil.",
+  "Give {name} their own sync":
+      "Donner à {name} sa propre synchronisation",
+  "{name}'s favourites, history and look will sync on their own. {name}'s devices join it by themselves.":
+      "Les favoris, l'historique et l'apparence de {name} se synchroniseront à part. Les appareils de {name} la rejoignent d'eux-mêmes.",
+  "The devices {name} uses, and what each one syncs for them.":
+      "Les appareils qu'utilise {name}, et ce que chacun synchronise pour cette personne.",
+  "Their settings go back into the household's sync.":
+      "Ses réglages reviennent dans la synchronisation du foyer.",
+  "Their favourites, history and look sync on their own.":
+      "Ses favoris, son historique et son apparence se synchronisent à part.",
+  "{name}'s devices":
+      "Appareils de {name}",
+  "The devices that show {name}. OK on one: what it syncs for {name}.":
+      "Les appareils qui affichent {name}. OK sur l'un d'eux : ce qu'il synchronise pour {name}.",
+  "this device":
+      "cet appareil",
+  "Off for everyone on this device":
+      "Désactivé pour tout le monde sur cet appareil",
+  "Change this on that device, or from the mother ship":
+      "Modifiez-le sur cet appareil-là, ou depuis le vaisseau mère",
+  "{name}'s own {part} on {device} will be replaced by the synced one.":
+      "{part} de {name} sur {device} sera remplacé par la version synchronisée.",
+  "Remove {name} from this device":
+      "Retirer {name} de cet appareil",
+  "Remove {name} from {device}":
+      "Retirer {name} de {device}",
+  "{name} no longer shows on {device}. Their settings stay in the sync and on their other devices.":
+      "{name} ne s'affiche plus sur {device}. Ses réglages restent dans la synchronisation et sur ses autres appareils.",
+  "{name} on {device}":
+      "{name} sur {device}",
+  "A part that is off keeps {name}'s own copy on {device}: it isn't sent to {name}'s other devices and their changes don't arrive there.":
+      "Une partie désactivée garde la copie de {name} sur {device} : elle n'est pas envoyée aux autres appareils de {name} et leurs changements n'y arrivent pas.",
+  // Settings > Sync > Profiles: sharing (2026-12-17).
+  "Shared profile":
+      "Profil partagé",
+  "Shared from another home":
+      "Partagé depuis un autre foyer",
+  "Change {name}'s key":
+      "Changer la clé de {name}",
+  "Every TV {name} was shared to stops getting {name}'s favourites and history. {name}'s own devices keep working.":
+      "Chaque téléviseur avec lequel {name} a été partagé ne reçoit plus les favoris et l'historique de {name}. Les appareils de {name} continuent de fonctionner.",
+  "Remove from this TV":
+      "Retirer de ce téléviseur",
+  "{name} leaves this TV. Nothing changes in {name}'s own home.":
+      "{name} quitte ce téléviseur. Rien ne change dans le foyer de {name}.",
+  "Its settings here go with it. Nothing changes in its own home.":
+      "Ses réglages ici partent avec lui. Rien ne change dans son foyer.",
+  "Share on another TV":
+      "Partager sur un autre téléviseur",
+  "Show a code for a TV in another home: only {name} goes there.":
+      "Afficher un code pour un téléviseur d'un autre foyer : seul {name} y va.",
+  "Stops sharing with every other home's TV at once.":
+      "Arrête d'un coup le partage avec les téléviseurs des autres foyers.",
+  "Remove {name} from that TV":
+      "Retirer {name} de ce téléviseur-là",
+  "That TV stops getting {name}'s favourites and history. Sharing again needs a new code.":
+      "Ce téléviseur ne reçoit plus les favoris et l'historique de {name}. Pour partager de nouveau, il faut un nouveau code.",
+  "Shared to another home":
+      "Partagé avec un autre foyer",
+  "Add a profile from another home":
+      "Ajouter un profil d'un autre foyer",
+  "Someone shared their profile with this TV: type its code.":
+      "Quelqu'un a partagé son profil avec ce téléviseur : saisissez son code.",
+  "On the other TV: Settings > Sync > Add a profile from another home, then type this code.":
+      "Sur l'autre téléviseur : Paramètres > Synchronisation > Ajouter un profil d'un autre foyer, puis saisissez ce code.",
+  "Switch to {name}":
+      "Passer à {name}",
+  "{name} is on this TV now.":
+      "{name} est maintenant sur ce téléviseur.",
+  "That profile is already on {max} devices. Remove it from one of them first.":
+      "Ce profil est déjà sur {max} appareils. Retirez-le d'abord de l'un d'eux.",
+  "Your sync is at its limit of {max} devices. Remove one in Devices to make room.":
+      "Votre synchronisation a atteint sa limite de {max} appareils. Retirez-en un dans Appareils pour faire de la place.",
+  "That code is wrong or has expired. Ask for a new one on the other TV.":
+      "Ce code est erroné ou a expiré. Demandez-en un nouveau sur l'autre téléviseur.",
+  "Add the profile":
+      "Ajouter le profil",
+  // Settings > Sync > Profiles: Kids PIN and guardians (2026-12-17).
+  "Remove {name}'s PIN":
+      "Supprimer le code de {name}",
+  "Leaving {name} then asks this home's PIN only.":
+      "Quitter {name} demandera alors seulement le code de ce foyer.",
+  "Give {name} a PIN first: that home doesn't know yours.":
+      "Donnez d'abord un code à {name} : ce foyer ne connaît pas le vôtre.",
+  "Change {name}'s PIN":
+      "Changer le code de {name}",
+  "Give {name} their own PIN":
+      "Donner à {name} son propre code",
+  "Asked when leaving {name}, on every TV. This home's PIN works too.":
+      "Demandé pour quitter {name}, sur chaque téléviseur. Le code de ce foyer fonctionne aussi.",
+  "Guardians":
+      "Tuteurs",
+  "a profile":
+      "un profil",
+  "None yet":
+      "Aucun pour l'instant",
+  "Remove {name} as a guardian":
+      "Retirer {name} des tuteurs",
+  "{name} then needs the PIN to open {kid}'s page.":
+      "{name} aura alors besoin du code pour ouvrir la page de {kid}.",
+  "A guardian can change what {name} may see, {name}'s PIN and key, on any TV, without the PIN.":
+      "Un tuteur peut changer ce que {name} peut voir, le code et la clé de {name}, sur n'importe quel téléviseur, sans le code.",
+  "OK: remove":
+      "OK : retirer",
+  "Add a guardian":
+      "Ajouter un tuteur",
+  "Who looks after {name}?":
+      "Qui s'occupe de {name} ?",
+  // Settings > Sync > Profiles: an old device in the way (2026-12-17).
+  "Open Sync > Devices":
+      "Ouvrir Synchronisation > Appareils",
+  // A playlist that belongs to one profile (2026-12-17).
+  "Everyone in this home":
+      "Tout le monde dans ce foyer",
+  "Just me ({name})":
+      "Moi seulement ({name})",
+  "Belongs to":
+      "Appartient à",
+  "Who is this playlist for?":
+      "Pour qui est cette liste ?",
+  "A playlist for one person shows only on their profile, and goes with them to their other devices.":
+      "Une liste pour une seule personne n'apparaît que sur son profil, et la suit sur ses autres appareils.",
+  // Sync words for a person alone (2026-12-17).
+  "Syncs with your devices":
+      "Se synchronise avec vos appareils",
+  "Sync {name} with the others again":
+      "Synchroniser de nouveau {name} avec les autres",
+  "{name}'s favourites, history and look go back into the main sync. Their own sync ends on every device.":
+      "Les favoris, l'historique et l'apparence de {name} reviennent dans la synchronisation principale. Sa propre synchronisation prend fin sur chaque appareil.",
+  "Their settings go back into the main sync.":
+      "Ses réglages reviennent dans la synchronisation principale.",
+  // AI apps add sources (add_source) and keep only some countries.
+  'An AI app wants to add the playlist {name} ({host}).': 'Une app d\'IA veut ajouter la liste {name} ({host}).',
+  'An AI app wants to add the media server {host}.': 'Une app d\'IA veut ajouter le serveur multimédia {host}.',
+  'An AI app wants to sign in to Plex on this TV.': 'Une app d\'IA veut se connecter à Plex sur cette télé.',
+  'An AI app wants to add {count} Media Hub add-ons.': 'Une app d\'IA veut ajouter {count} extensions au Media Hub.',
+  'An AI app wants to hide {count} groups of {playlist}.': 'Une app d\'IA veut masquer {count} groupes de {playlist}.',
+  // Settings > Appearance > Live TV > Search in hidden groups (2026-12-17).
+  "Search in hidden groups": "Chercher dans les groupes masqués",
+  "Search also finds the channels, movies and shows of the groups you hid. Channels you hid one by one and groups locked with the PIN stay out. Never on a Kids profile. Saved for this viewer.":
+      "La recherche trouve aussi les chaînes, films et séries des groupes que vous avez masqués. Les chaînes masquées une à une et les groupes verrouillés par le NIP restent exclus. Jamais sur un profil Enfants. Enregistré pour ce profil.",
+  // The Sync page: tabs and cards, How sync works (2026-12-18).
+  "Five short slides, for someone new to sync.":
+      "Cinq courtes diapositives, pour découvrir la synchronisation.",
+  "Start syncing":
+      "Commencer la synchronisation",
+  "New to sync? See how it works":
+      "Nouveau ? Voyez comment ça marche",
+  "Your sync":
+      "Votre synchronisation",
+  "1 device":
+      "1 appareil",
+  "{n} devices":
+      "{n} appareils",
+  "1 profile":
+      "1 profil",
+  "Computer":
+      "Ordinateur",
+  "Device":
+      "Appareil",
+  "VesperTV {version}":
+      "VesperTV {version}",
+  "Needs the newer VesperTV for profile syncs":
+      "Il faut la nouvelle version de VesperTV pour la synchronisation des profils",
+  "What it syncs":
+      "Ce qu'il synchronise",
+  "No device limit.":
+      "Aucune limite d'appareils.",
+  "With your devices":
+      "Avec vos appareils",
+  "With the household":
+      "Avec le foyer",
+  "It syncs with the home that shared it.":
+      "Il se synchronise avec le foyer qui l'a partagé.",
+  "Their favourites, history and look sync on their own, to the devices that show this profile.":
+      "Ses favoris, son historique et son apparence se synchronisent à part, vers les appareils qui affichent ce profil.",
+  "Their favourites, history and look sync to all your devices.":
+      "Ses favoris, son historique et son apparence se synchronisent sur tous vos appareils.",
+  "Their favourites, history and look sync with the rest of the household.":
+      "Ses favoris, son historique et son apparence se synchronisent avec le reste du foyer.",
+  "On {devices}":
+      "Sur {devices}",
+  "Change how {name} syncs":
+      "Changer la synchronisation de {name}",
+  "Where it's kept":
+      "Où elle est gardée",
+  "Recovery":
+      "Récupération",
+  "How sync works":
+      "Comment marche la synchronisation",
+  "One setup on every device":
+      "Une seule configuration sur chaque appareil",
+  "Your playlists, favourites and where you stopped watching are the same on each of your devices.":
+      "Vos listes, vos favoris et l'endroit où vous vous êtes arrêté sont les mêmes sur chacun de vos appareils.",
+  "Adding a device":
+      "Ajouter un appareil",
+  "On a device that already syncs, choose Add a device. On the new one, choose I have a code, then type it or scan it.":
+      "Sur un appareil déjà synchronisé, choisissez Ajouter un appareil. Sur le nouveau, choisissez J'ai un code, puis tapez-le ou scannez-le.",
+  "A device can keep parts to itself":
+      "Un appareil peut garder des choses pour lui",
+  "For example, a phone can keep its own look and still get your playlists and favourites.":
+      "Par exemple, un téléphone peut garder sa propre apparence et recevoir quand même vos listes et vos favoris.",
+  "A profile syncs with the household, gets its own sync, or is shared with another home.":
+      "Un profil se synchronise avec le foyer, a sa propre synchronisation, ou est partagé avec un autre foyer.",
+  "Private":
+      "Privé",
+  "Everything is locked on your devices before it leaves, and the server only keeps it locked. No account. It is kept on VesperTV's server (up to {max} devices) or on your own Tuliprox or Dispatcharr.":
+      "Tout est verrouillé sur vos appareils avant de partir, et le serveur ne garde que la version verrouillée. Aucun compte. C'est gardé sur le serveur de VesperTV (jusqu'à {max} appareils) ou sur votre propre Tuliprox ou Dispatcharr.",
+  // Sync: the profile path in the Profiles tab, why sharing waits (2026-12-18).
+  "Type the 16-digit code shown on the other home's TV (its Settings > Sync > the Profiles tab > Change how … syncs > Share on another TV).":
+      "Saisissez le code à 16 chiffres affiché sur le téléviseur de l'autre foyer (Paramètres > Synchronisation > onglet Profils > Changer la synchronisation de … > Partager sur un autre téléviseur).",
+  "Sharing and their own sync wait for: {device} (needs the newer VesperTV). Update it or remove it in Devices.":
+      "Le partage et la synchronisation à part attendent : {device} (il faut la nouvelle version de VesperTV). Mettez-le à jour ou retirez-le dans Appareils.",
+  "Sharing and their own sync wait for: {devices} (they need the newer VesperTV). Update them or remove them in Devices.":
+      "Le partage et la synchronisation à part attendent : {devices} (il leur faut la nouvelle version de VesperTV). Mettez-les à jour ou retirez-les dans Appareils.",
+  // Settings > Backup & devices > Storage.
+  "Clearing posters & pictures…":
+      "Suppression des affiches et images…",
+  "Posters & pictures cleared.":
+      "Affiches et images supprimées.",
+  "No turned-off playlist keeps a catalog here.":
+      "Aucune liste désactivée ne garde de catalogue ici.",
+  "Free space from turned-off playlists?":
+      "Libérer l'espace des listes désactivées ?",
+  "The movies, shows and channel lists of playlists that are turned off (about {size}) are deleted. Turn one back on and it downloads them again at its next content update.":
+      "Les films, séries et listes de chaînes des listes désactivées (environ {size}) sont supprimés. Réactivez-en une et elle les télécharge à nouveau à sa prochaine mise à jour du contenu.",
+  "Free space":
+      "Libérer l'espace",
+  "Freeing space…":
+      "Libération de l'espace…",
+  "Turned-off playlists cleared.":
+      "Listes désactivées vidées.",
+  "Compacting the databases…":
+      "Compactage des bases de données…",
+  "Not enough free space to compact. Free some space first.":
+      "Pas assez d'espace libre pour compacter. Libérez d'abord de l'espace.",
+  "The catalog is too big to compact safely on this device. Free space from turned-off playlists instead.":
+      "Le catalogue est trop gros pour être compacté sans risque sur cet appareil. Libérez plutôt l'espace des listes désactivées.",
+  "The databases are already compact.":
+      "Les bases de données sont déjà compactes.",
+  "{size} saved.":
+      "{size} libérés.",
+  "This device is low on space. The options below can help.":
+      "Cet appareil manque d'espace. Les options ci-dessous peuvent aider.",
+  "VesperTV uses {size}.":
+      "VesperTV utilise {size}.",
+  "VesperTV uses {size}. Free on this device: {free}.":
+      "VesperTV utilise {size}. Libre sur cet appareil : {free}.",
+  "Movies & shows catalog":
+      "Catalogue des films et séries",
+  "Posters & pictures":
+      "Affiches et images",
+  "Channel lists":
+      "Listes de chaînes",
+  "Live pause copy (while a channel plays)":
+      "Copie de la pause du direct (pendant qu'une chaîne joue)",
+  "Clear posters & pictures":
+      "Supprimer les affiches et images",
+  "{size}. They download again as they show.":
+      "{size}. Elles se téléchargent à nouveau quand elles s'affichent.",
+  "Free space from turned-off playlists":
+      "Libérer l'espace des listes désactivées",
+  "About {size}. Asks first; their catalog downloads again if you turn one back on.":
+      "Environ {size}. Demande d'abord ; leur catalogue se télécharge à nouveau si vous en réactivez une.",
+  "Compact the databases now":
+      "Compacter les bases de données",
+  "Rebuilds the catalog and guide files without their free space ({size} free inside them). On a big catalog it can take a minute or two.":
+      "Reconstruit les fichiers du catalogue et du guide sans leur espace libre ({size} libres à l'intérieur). Sur un gros catalogue, cela peut prendre une minute ou deux.",
+  "For small devices (off unless you turn them on)":
+      "Pour les petits appareils (désactivés sauf si vous les activez)",
+  "Smaller picture cache (about 60 MB)":
+      "Cache d'images réduit (environ 60 Mo)",
+  "Saves up to {size}. Posters you haven't seen in a while download again when they show, so a row can show empty cards for a moment.":
+      "Libère jusqu'à {size}. Les affiches que vous n'avez pas vues depuis un moment se téléchargent à nouveau quand elles s'affichent : une rangée peut montrer des cartes vides un instant.",
+  "Compact automatically when idle":
+      "Compacter automatiquement au repos",
+  "Keeps the catalog and guide files small. It runs only when VesperTV isn't in use, and only when it takes a few seconds; a longer one is left to Compact the databases now.":
+      "Garde les fichiers du catalogue et du guide petits. Ne s'exécute que quand VesperTV n'est pas utilisé, et seulement si cela prend quelques secondes ; un compactage plus long est laissé à Compacter les bases de données.",
+  "Shorter TV guide":
+      "Guide TV plus court",
+  "Catch-up channels keep only the last 2 hours of the guide. Their past programmes come back after the next guide update when you turn this off.":
+      "Les chaînes de rattrapage ne gardent que les 2 dernières heures du guide. Leurs émissions passées reviennent après la prochaine mise à jour du guide quand vous désactivez ceci.",
+  "Saves about {size}. Catch-up channels keep only the last 2 hours of the guide, so their past programmes show no names. For people who don't use catch-up.":
+      "Libère environ {size}. Les chaînes de rattrapage ne gardent que les 2 dernières heures du guide : leurs émissions passées n'ont plus de nom. Pour ceux qui n'utilisent pas le rattrapage.",
+  "This device is low on space. {path} can help.":
+      "Cet appareil manque d'espace. {path} peut aider.",
+  "What VesperTV keeps on this device, and room to free":
+      "Ce que VesperTV garde sur cet appareil, et l'espace à libérer",
+  // Own Movies / TV Shows groups, the streaming-service sort.
+  "An AI app wants to add {count} titles to your group {group}.":
+      "Une app d'IA veut ajouter {count} titres à votre groupe {group}.",
+  "An AI app wants to remove {count} titles from your group {group}.":
+      "Une app d'IA veut retirer {count} titres de votre groupe {group}.",
+  "An AI app wants to sort {count} titles into groups by streaming service.":
+      "Une app d'IA veut classer {count} titres dans des groupes par service de streaming.",
+  "An AI app wants to hide the provider's categories in {tab}.":
+      "Une app d'IA veut masquer les catégories du fournisseur dans {tab}.",
+  "Sorting titles · {n} of {total}":
+      "Tri des titres · {n} sur {total}",
+  "Other services":
+      "Autres services",
+  "Not on a streaming service":
+      "Sur aucun service de streaming",
+  "Show the provider's categories again":
+      "Afficher à nouveau les catégories du fournisseur",
+  "Stop sorting titles":
+      "Arrêter le tri des titres",
+  "{group} deleted. Its titles stay in their categories.":
+      "{group} supprimé. Ses titres restent dans leurs catégories.",
+  "Where-to-watch data by JustWatch (via TMDB), not affiliated with VesperTV.":
+      "Données « où regarder » de JustWatch (via TMDB), non affilié à VesperTV.",
+  // Settings > Help > Reset VesperTV (2026-12-18).
+  "Your backups and your other devices on the sync stay.":
+      "Vos sauvegardes et vos autres appareils synchronisés restent.",
+  "Reset VesperTV":
+      "Réinitialiser VesperTV",
+  "Erase this device and start like a fresh install":
+      "Effacer cet appareil et repartir comme une nouvelle installation",
+  "Reset VesperTV isn't available on a Kids profile.":
+      "La réinitialisation de VesperTV n'est pas disponible sur un profil Enfants.",
+  "Reset VesperTV is off while someone helps you through Remote assistance.":
+      "La réinitialisation de VesperTV est désactivée pendant que quelqu'un vous aide par l'assistance à distance.",
+  "Couldn't erase VesperTV. Nothing was changed.":
+      "Impossible d'effacer VesperTV. Rien n'a été modifié.",
+  "Settings, playlists, profiles and their photos":
+      "Paramètres, listes, profils et leurs photos",
+  "The TV guide and the movie and show catalogs":
+      "Le guide TV et les catalogues de films et de séries",
+  "Media Hub sources and every sign-in: Trakt, Simkl, Dispatcharr, Tuliprox, V-Musik, WireGuard":
+      "Les sources du Media Hub et toutes les connexions : Trakt, Simkl, Dispatcharr, Tuliprox, V-Musik, WireGuard",
+  "Recordings and downloads on this device, also those in VesperTV's folder on a USB drive or SD card":
+      "Les enregistrements et téléchargements sur cet appareil, aussi ceux du dossier de VesperTV sur une clé USB ou une carte SD",
+  "Recordings and downloads kept in VesperTV's own storage":
+      "Les enregistrements et téléchargements gardés dans le stockage de VesperTV",
+  "Saved pictures, caches and the log":
+      "Les images enregistrées, les caches et le journal",
+  "Your backups ({place})":
+      "Vos sauvegardes ({place})",
+  "Files on a network folder":
+      "Les fichiers sur un dossier réseau",
+  "Files on a USB drive or SD card":
+      "Les fichiers sur une clé USB ou une carte SD",
+  "Your other devices on the sync":
+      "Vos autres appareils synchronisés",
+  "Close VesperTV and open it again. It starts like a fresh install.":
+      "Fermez VesperTV et rouvrez-le. Il démarre comme une nouvelle installation.",
+  "Erases everything VesperTV keeps on this device. It then starts like a fresh install.":
+      "Efface tout ce que VesperTV garde sur cet appareil. Il démarre ensuite comme une nouvelle installation.",
+  "What goes":
+      "Ce qui part",
+  "What stays":
+      "Ce qui reste",
+  "Make a backup first":
+      "Faire d'abord une sauvegarde",
+  "Opens Backup & restore":
+      "Ouvre Sauvegarde et restauration",
+  "Also take this device off the sync":
+      "Retirer aussi cet appareil de la synchronisation",
+  "Frees its place for another device. Your other devices keep everything.":
+      "Libère sa place pour un autre appareil. Vos autres appareils gardent tout.",
+  "Erasing...":
+      "Effacement...",
+  "Erase and start fresh":
+      "Effacer et repartir à zéro",
+  "VesperTV starts again on its own.":
+      "VesperTV redémarre tout seul.",
+  "VesperTV closes. Open it again to start fresh.":
+      "VesperTV se ferme. Rouvrez-le pour repartir à zéro.",
+  "Then close VesperTV and open it again.":
+      "Fermez ensuite VesperTV et rouvrez-le.",
+  "Erase everything on this device?":
+      "Tout effacer sur cet appareil ?",
+  "This can't be undone.":
+      "Cette action est irréversible.",
+  "Erase":
+      "Effacer",
+  // Settings > Appearance > Look > Deep blue (2026-12-18).
+  "Deep blue":
+      "Bleu nuit",
+  "The original look on a deep night-sky blue with golden stars, and now and then a shooting star. Turns Frost theme and OLED black off. Just for this profile.":
+      "L'apparence d'origine sur un bleu de ciel nocturne avec des étoiles dorées et, de temps en temps, une étoile filante. Désactive Thème givré et Noir OLED. Pour ce profil seulement.",
+  "ESPN refused the VPN helper too: in your VPN app, leave VesperTV VPN helper out of the VPN (split tunneling).":
+      "ESPN a aussi refusé l’assistant VPN : dans votre app VPN, laissez VesperTV VPN helper hors du VPN (tunnel fractionné).",
+  "ESPN refused this connection. VPNs are often blocked: try another VPN server, turn the VPN off, or add the VPN helper (Settings > Sports Trak) and leave it out of the VPN.":
+      "ESPN a refusé cette connexion. Les VPN sont souvent bloqués : essayez un autre serveur VPN, désactivez le VPN, ou ajoutez l’assistant VPN (Paramètres > Sports Trak) et laissez-le hors du VPN.",
+  "Your VPN's address is blocked by the scores service. Add the free VesperTV VPN helper: it asks for the scores on your own connection, while VesperTV and your channels stay in the VPN. Then leave it out of the VPN in your VPN app.":
+      "L’adresse de votre VPN est bloquée par le service des scores. Ajoutez l’assistant VPN VesperTV gratuit : il demande les scores sur votre propre connexion, pendant que VesperTV et vos chaînes restent dans le VPN. Laissez-le ensuite hors du VPN dans votre app VPN.",
+  "Your VPN's address is blocked by the music service. Add the free VesperTV VPN helper: it looks songs up on your own connection, while VesperTV and your music stay in the VPN. Then leave it out of the VPN in your VPN app.":
+      "L’adresse de votre VPN est bloquée par le service de musique. Ajoutez l’assistant VPN VesperTV gratuit : il cherche les chansons sur votre propre connexion, pendant que VesperTV et votre musique restent dans le VPN. Laissez-le ensuite hors du VPN dans votre app VPN.",
+  "Your VPN helper only does scores. Update it so V-Musik can look songs up through it too.":
+      "Votre assistant VPN ne fait que les scores. Mettez-le à jour pour que V-Musik cherche aussi les chansons par lui.",
+  "The VPN helper is installed but still inside the VPN. In your VPN app, leave VesperTV VPN helper out of the VPN: look for split tunneling, apps to bypass or exclude apps.":
+      "L’assistant VPN est installé mais encore dans le VPN. Dans votre app VPN, laissez VesperTV VPN helper hors du VPN : cherchez tunnel fractionné, apps à contourner ou exclure des apps.",
+  "Add the VPN helper":
+      "Ajouter l’assistant VPN",
+  "Update the VPN helper":
+      "Mettre à jour l’assistant VPN",
+  "Open VPN settings":
+      "Ouvrir les paramètres VPN",
+  "Open your VPN app and look for split tunneling (apps to bypass).":
+      "Ouvrez votre app VPN et cherchez le tunnel fractionné (apps à contourner).",
+  "Music refused on this VPN":
+      "Musique refusée sur ce VPN",
+  "VPN helper installed":
+      "Assistant VPN installé",
+  "ESPN, where Sports Trak gets its scores, and V-Musik's song lookups refuse most VPN servers. The free VesperTV VPN helper is a small separate app: leave it out of your VPN (split tunneling) and those requests skip the VPN, while VesperTV, your channels and your music stay in it. It only does that, only for VesperTV.":
+      "ESPN, d’où Sports Trak tire ses scores, et les recherches de chansons de V-Musik refusent la plupart des serveurs VPN. L’assistant VPN VesperTV gratuit est une petite app à part : laissez-le hors de votre VPN (tunnel fractionné) et ces requêtes contournent le VPN, pendant que VesperTV, vos chaînes et votre musique y restent. Il ne fait que ça, seulement pour VesperTV.",
+  "The VPN helper is installed. In your VPN app, leave VesperTV VPN helper out of the VPN (split tunneling).":
+      "L’assistant VPN est installé. Dans votre app VPN, laissez VesperTV VPN helper hors du VPN (tunnel fractionné).",
+  "A QR code for a phone on the same Wi-Fi: live charts of the stream playing on this TV (download speed against what it needs, buffer, freezes, reconnects, source switches), the last 5, 15 or 60 minutes. The player's Stream info shows the same code.":
+      "Un code QR pour un téléphone sur le même Wi-Fi : des graphiques en direct du flux qui joue sur cette TV (vitesse de téléchargement face à ce qu’il demande, mémoire tampon, gels, reconnexions, changements de source), sur les 5, 15 ou 60 dernières minutes. Les infos du flux du lecteur montrent le même code.",
+  "Channel":
+      "Chaîne",
+  "Connections in use":
+      "Connexions utilisées",
+  "Delivery vs real time":
+      "Livraison vs temps réel",
+  "Frozen picture":
+      "Image figée",
+  "Live charts of the stream playing here":
+      "Graphiques en direct du flux qui joue ici",
+  "Live charts on your phone (same Wi-Fi)":
+      "Graphiques en direct sur votre téléphone (même Wi-Fi)",
+  "Longest wait for data (60 s)":
+      "Plus longue attente de données (60 s)",
+  "Nothing is playing on the TV.":
+      "Rien ne joue sur la TV.",
+  "Nothing yet.":
+      "Rien pour l’instant.",
+  "Picture changed":
+      "Image changée",
+  "Rebuffer":
+      "Mise en mémoire tampon",
+  "Reconnect":
+      "Reconnexion",
+  "Restart loop":
+      "Boucle de redémarrage",
+  "Scan the code with a phone on the same Wi-Fi: it shows the stream playing on this TV, live: download speed against what the stream needs, the buffer, waits, freezes, reconnects and source switches, over the last 5, 15 or 60 minutes. Nothing leaves your home network, and it stops by itself 15 minutes after the phone closes it.":
+      "Scannez le code avec un téléphone sur le même Wi-Fi : il montre le flux qui joue sur cette TV, en direct : la vitesse de téléchargement face à ce que le flux demande, la mémoire tampon, les attentes, les gels, les reconnexions et les changements de source, sur les 5, 15 ou 60 dernières minutes. Rien ne quitte votre réseau, et il s’arrête tout seul 15 minutes après que le téléphone le ferme.",
+  "Screen":
+      "Écran",
+  "Source switch":
+      "Changement de source",
+  "Source switch in the stream":
+      "Changement de source dans le flux",
+  "Stop the dashboard":
+      "Arrêter le tableau de bord",
+  "Stream dashboard":
+      "Tableau de bord du flux",
+  "Stream dashboard on your phone":
+      "Tableau de bord du flux sur votre téléphone",
+  "The TV stopped the dashboard. Open it again on the TV.":
+      "La TV a arrêté le tableau de bord. Rouvrez-le sur la TV.",
+  "Time jump":
+      "Saut dans le temps",
+  "Waiting for the TV…":
+      "En attente de la TV…",
+  "What happened":
+      "Ce qui s’est passé",
+  "Average":
+      "Moyenne",
+  "Highest":
+      "Maximum",
+  "Lowest":
+      "Minimum",
+  "Compare":
+      "Comparer",
+  "Live charts":
+      "Graphiques en direct",
+  "Longest wait for data":
+      "Plus longue attente de données",
+  "Played for {time}":
+      "Lu pendant {time}",
+  "Switch to another source of this channel to compare them here.":
+      "Passez à une autre source de cette chaîne pour les comparer ici.",
+  "Bits per pixel":
+      "Bits par pixel",
+  "Copy {n}":
+      "Copie {n}",
+  "Data per pixel per frame: higher = less compressed. Compare it between copies with the same frame rate, or read it with fps.":
+      "Données par pixel et par image : plus haut = moins compressé. Comparez-le entre copies à la même fréquence d’images, ou lisez-le avec les fps.",
+  "{n} min":
+      "{n} min",
+  "Add {name} to":
+      "Ajouter {name} à",
+  "Added to {group}":
+      "Ajouté à {group}",
+  "Already in {group}":
+      "Déjà dans {group}",
+  "Your own groups are full: remove some titles first.":
+      "Vos propres groupes sont pleins : retirez d'abord des titres.",
+  "{group} created. Hold OK on a movie or show > Add to group… to add titles.":
+      "{group} créé. Maintenez OK sur un film ou une série > Ajouter à un groupe… pour y ajouter des titres.",
+  "These channels can't be moved here.":
+      "Ces chaînes ne peuvent pas être déplacées ici.",
+  "Favourites are sorted A–Z: pick Revert to original order to move.":
+      "Les favoris sont triés de A à Z : choisissez Rétablir l’ordre initial pour déplacer.",
+  "The ticked channels aren't in this group.":
+      "Les chaînes cochées ne sont pas dans ce groupe.",
+  "Move {count} channels to":
+      "Déplacer {count} chaînes vers",
+  "{count} moved to {group}":
+      "{count} déplacées vers {group}",
+  "Hide these groups":
+      "Masquer ces groupes",
+  "{count} groups hidden":
+      "{count} groupes masqués",
+  "Groups are sorted A–Z: switch to Provider order to move.":
+      "Les groupes sont triés de A à Z : passez à Ordre du fournisseur pour déplacer.",
+  "Switch {tv} to your profile first, then try again.":
+      "Mettez d'abord {tv} sur votre profil, puis réessayez.",
+  "{phone} wants to play for {profile}. Switch to {profile} first.":
+      "{phone} veut lire quelque chose pour {profile}. Passez d'abord sur {profile}.",
+  "another profile":
+      "un autre profil",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

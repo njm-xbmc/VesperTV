@@ -236,7 +236,11 @@ hub uses catalogs such as cinemata can't this be used instead of having a user a
   playlists' New movies / New TV shows rows (`whatsNewVod` / `whatsNewSeries`), from the owner's "There is already what's
   new rows in home ... we may have over complicated things with the Trakt": that was a question, not a decision, and those
   rows hold old films a provider added recently (1990s titles on the owner's box). Reverted in 1088: Home keeps Trakt's list.
-- Tests: test/hub_digital_releases_test.dart (7), hub_spotlight_test.dart (5: slides, keys, auto-advance, the Media
+- **The slideshow's pick** (owner, 2026-12-16: the same titles for ~2 weeks, the month's biggest on top for all
+  their 30 days): `HubDigitalReleases.slidesOf` (`ArchiveService.whatsNewSlides`) = of the 20 best known in the row's
+  order, the 10 with the newest day, shuffled once a day (seed = date + type). Rows unchanged. Both screens ask again
+  the next day (a page kept in memory).
+- Tests: test/hub_digital_releases_test.dart, hub_spotlight_test.dart (5: slides, keys, auto-advance, the Media
   Hub flow), home_whats_new_test.dart (2).
 
 ### What's New on phones + the slideshow switch (Claude, 2026-12-01)

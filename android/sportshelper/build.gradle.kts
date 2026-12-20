@@ -32,8 +32,8 @@ android {
         minSdk = 24
         targetSdk = 36
         // Bump on any change (VesperTV reads it: SportsHelper.status).
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "2.0"
     }
 
     signingConfigs {

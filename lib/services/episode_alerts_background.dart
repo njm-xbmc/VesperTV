@@ -117,7 +117,7 @@ class EpisodeBackgroundRunner {
     }
     var total = 0, due = 0, fresh = 0, errors = 0;
     final notified = <(String, int, int)>{};
-    for (final viewer in storage.getViewerProfiles()) {
+    for (final viewer in storage.getViewerProfilesHere()) {
       if (!await canRun()) {
         return EpisodeBackgroundResult('skipped(foreground)',
             shows: total, fresh: fresh);

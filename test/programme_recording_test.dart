@@ -64,7 +64,7 @@ void main() {
     await directory.delete(recursive: true);
   });
   test(
-      'native alarm gets exact programme times/URL/storage; persistence and dedupe survive restart',
+      'native alarm gets programme times with the margins/URL/storage; persistence and dedupe survive restart',
       () async {
     final p = programme(time.add(const Duration(minutes: 20)));
     final entry = await service.recordProgramme(programmeChannel, p);
@@ -72,8 +72,15 @@ void main() {
         .where((c) => c.method == 'schedule')
         .last
         .arguments['items'] as String) as List;
-    expect(schedule.single['startAt'], p.start.millisecondsSinceEpoch);
-    expect(schedule.single['endAt'], p.stop.millisecondsSinceEpoch);
+    expect(
+        schedule.single['startAt'],
+        p.start
+            .subtract(const Duration(minutes: 5))
+            .millisecondsSinceEpoch);
+    expect(schedule.single['endAt'],
+        p.stop.add(const Duration(minutes: 30)).millisecondsSinceEpoch);
+    expect(entry.gameStart, p.start.toLocal());
+    expect(entry.gameEnd, p.stop.toLocal());
     expect(schedule.single['url'], programmeChannel.url);
     expect(schedule.single['path'], startsWith(directory.path));
     expect(entry.isChannel, isTrue);

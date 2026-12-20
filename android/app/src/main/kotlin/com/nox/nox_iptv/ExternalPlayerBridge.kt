@@ -53,6 +53,15 @@ class ExternalPlayerBridge(private val activity: Activity) {
     /** The app picked in Settings for it; null = Android's chooser. */
     private var pendingPackage: String? = null
 
+    /**
+     * The other app's answer when VesperTV's process was gone while it played (Shield: Vimu, a
+     * big film, Android took VesperTV's memory): Android starts VesperTV again and hands the
+     * answer to the new activity, before Dart is up. Dart asks for it once ("coldResult") with
+     * its own note of the hand-off (which app, which title). Kal-el23 (Discord, Shield + Vimu):
+     * "it always goes back to who's watching" and nothing was marked watched.
+     */
+    private var cold: Triple<Int, String?, Map<String, Any?>>? = null
+
     /** VLC's place, read from its media session while it plays (VLC sends no result). */
     private var vlcWatch: VlcProgressWatch? = null
 
@@ -65,6 +74,13 @@ class ExternalPlayerBridge(private val activity: Activity) {
                 else result.success(null)
             }
             "open" -> open(call, result)
+            "coldResult" -> {
+                val answer = cold
+                cold = null
+                result.success(answer?.let { (code, action, extras) ->
+                    ExternalPlayerExtras.result(code, action, extras, call.argument<String>("package"))
+                })
+            }
             else -> result.notImplemented()
         }
     }
@@ -220,8 +236,6 @@ class ExternalPlayerBridge(private val activity: Activity) {
 
     fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
         if (requestCode != PLAY_REQUEST) return false
-        val result = pending ?: return true
-        pending = null
         // Another app's bundle: one it can't give us must not end VesperTV.
         @Suppress("DEPRECATION")
         val extras = try {
@@ -230,6 +244,14 @@ class ExternalPlayerBridge(private val activity: Activity) {
             Log.w(TAG, "answer unreadable: ${e.javaClass.simpleName}")
             null
         } ?: emptyMap()
+        val result = pending
+        if (result == null) {
+            // No hand-off open in this process: it died while the other app played.
+            Log.i(TAG, "answer after a cold start (code $resultCode)")
+            cold = Triple(resultCode, data?.action, extras)
+            return true
+        }
+        pending = null
         result.success(ExternalPlayerExtras.result(resultCode, data?.action, extras, pendingPackage))
         return true
     }

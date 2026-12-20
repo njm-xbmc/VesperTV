@@ -82,12 +82,43 @@ class StreamDrm {
   /// Request-lineage tag: like [headerKey], never sent to a server.
   static const _lineageKey = 'x-rq-origin-M4tP9z';
 
+  /// The stream's format the playlist declares
+  /// (`#KODIPROP:inputstream.adaptive.manifest_type=mpd|dash|hls`): `dash`
+  /// or `hls`. Like [headerKey], kept in the channel's headers and never
+  /// sent to a server (`streamController` takes it out and opens the link
+  /// as that format; [withoutDrm] drops it for everything else).
+  static const formatKey = 'X-VesperTV-Format';
+
+  /// `dash` / `hls` from a Kodi `manifest_type` value, else null.
+  static String? formatFromManifestType(String? value) =>
+      switch (value?.trim().toLowerCase()) {
+        'mpd' || 'dash' => 'dash',
+        'hls' || 'm3u8' => 'hls',
+        _ => null,
+      };
+
+  /// The declared format in [headers] ([formatKey]), or null.
+  static String? formatOf(Map<String, String> headers) =>
+      switch (headers[formatKey]) {
+        'dash' => 'dash',
+        'hls' => 'hls',
+        _ => null,
+      };
+
+  static Map<String, String> withoutFormat(Map<String, String> headers) =>
+      headers.containsKey(formatKey)
+          ? ({...headers}..remove(formatKey))
+          : headers;
+
   /// [headers] for a player or a request that can't use the DRM.
   static Map<String, String> withoutDrm(Map<String, String> headers) =>
-      headers.containsKey(headerKey) || headers.containsKey(_lineageKey)
+      headers.containsKey(headerKey) ||
+              headers.containsKey(_lineageKey) ||
+              headers.containsKey(formatKey)
           ? ({...headers}
             ..remove(headerKey)
-            ..remove(_lineageKey))
+            ..remove(_lineageKey)
+            ..remove(formatKey))
           : headers;
 
   /// The ClearKey license ExoPlayer's `LocalMediaDrmCallback` answers every

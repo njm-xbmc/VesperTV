@@ -185,7 +185,7 @@ void main() {
   });
 
   group("a collection's page", () {
-    testWidgets('the card widens at 0.5 s and plays its trailer at 1 s',
+    testWidgets('the card widens at 1.2 s with its trailer playing',
         (tester) async {
       final service = await _open(
           tester, const HubFolderScreen(folder: _folder, collection: 'TV'),
@@ -195,13 +195,14 @@ void main() {
       await tester.pump(const Duration(milliseconds: 350));
       expect(asked, ['tt201']);
       expect(_focusedCard(tester)?.wideWidth, isNull);
-      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump(const Duration(milliseconds: 750));
+      await tester.pump();
+      expect(_focusedCard(tester)?.wideWidth, isNull,
+          reason: 'a poster while the remote may still be moving');
+      expect(find.byType(CardTrailer), findsNothing);
+      await tester.pump(const Duration(milliseconds: 110));
       await tester.pump();
       expect(_focusedCard(tester)?.wideWidth, isNotNull);
-      expect(find.byType(CardTrailer), findsNothing,
-          reason: 'the player waits for 1 s on the card');
-      await tester.pump(const Duration(milliseconds: 460));
-      await tester.pump();
       expect(tester.widget<CardTrailer>(find.byType(CardTrailer)).uri,
           _file('tt201'));
       await tester.pump();
@@ -246,7 +247,7 @@ void main() {
           tester, const HubFolderScreen(folder: _folder, collection: 'TV'),
           cardTrailers: true);
       await _key(tester, LogicalKeyboardKey.arrowRight);
-      await tester.pump(const Duration(milliseconds: 1100));
+      await tester.pump(const Duration(milliseconds: 1300));
       await tester.pump();
       expect(find.byType(CardTrailer), findsOneWidget);
       Navigator.of(tester.element(find.byType(HubFolderScreen))).push(
@@ -274,8 +275,10 @@ void main() {
       expect(card?.wideStyle, isTrue);
       await tester.pump(const Duration(milliseconds: 350));
       expect(asked, ['tt201']);
-      expect(find.byType(CardTrailer), findsNothing);
-      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pump(const Duration(milliseconds: 750));
+      expect(find.byType(CardTrailer), findsNothing,
+          reason: 'the same 1.2 s rest as the rows');
+      await tester.pump(const Duration(milliseconds: 110));
       await tester.pump();
       expect(tester.widget<CardTrailer>(find.byType(CardTrailer)).uri,
           _file('tt201'));
@@ -284,10 +287,10 @@ void main() {
       await _initialize(tester, video);
       expect(video.calls, containsAllInOrder(['volume:1.0', 'play']));
 
-      // The next card: this one stops, that one starts after its 1 s.
+      // The next card: this one stops, that one starts after its 1.2 s.
       await _key(tester, LogicalKeyboardKey.arrowRight);
       expect(find.byType(CardTrailer), findsNothing);
-      await tester.pump(const Duration(milliseconds: 1100));
+      await tester.pump(const Duration(milliseconds: 1300));
       await tester.pump();
       expect(tester.widget<CardTrailer>(find.byType(CardTrailer)).uri,
           _file('tt202'));

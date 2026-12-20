@@ -45,7 +45,7 @@ class FromAnotherDeviceScreen extends StatelessWidget {
               icon: Icons.sync,
               title: tr('Sync'),
               subtitle: tr(
-                  'Both devices stay up to date. On the other device: Settings > Backup & devices > Sync > Link a device, then enter its code here.'),
+                  'Both devices stay up to date. On the other device: Settings > Sync > Add a device, then enter its code here.'),
               onTap: () => openSyncJoin(Navigator.of(context)),
             ),
             TvMenuTile(

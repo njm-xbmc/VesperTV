@@ -60,6 +60,8 @@ String playOnTvResultText(PlayOnTvResult result, String tv) {
     PlayOnTvResult.update => tr('Update VesperTV on this TV'),
     PlayOnTvResult.notready =>
       tr('Pick a profile on the TV first, then try again.'),
+    PlayOnTvResult.otherprofile =>
+      tr('Switch {tv} to your profile first, then try again.', args),
     PlayOnTvResult.busy ||
     PlayOnTvResult.failed =>
       tr("Couldn't play on {tv}", args),

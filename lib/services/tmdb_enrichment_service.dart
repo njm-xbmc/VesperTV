@@ -294,7 +294,13 @@ class TmdbEnrichmentService {
   static final RegExp _trailingBracketTag = RegExp(r'\s*\[[^\]]*\]\s*$');
   static final RegExp _trailingYear = RegExp(r'\s*\((\d{4})\)\s*$');
 
-  ({String title, int? year}) _cleanTitleForSearch(String raw) {
+  ({String title, int? year}) _cleanTitleForSearch(String raw) =>
+      searchTitleOf(raw);
+
+  /// [raw] as TMDB is searched for it: bracket tags, a trailing "(2024)"
+  /// (returned as the year) and a leading provider tag ("EN - ") off. Also
+  /// for the streaming sort's titles without a TMDB id (WatchProviders).
+  static ({String title, int? year}) searchTitleOf(String raw) {
     var title = raw;
     while (true) {
       final stripped = title.replaceFirst(_trailingBracketTag, '');

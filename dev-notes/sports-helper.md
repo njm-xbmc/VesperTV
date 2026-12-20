@@ -42,3 +42,34 @@ TOS"), then "The helper and ... let people use external players" (the external p
   `build/sportshelper/outputs/apk/release/`; verify the signature (CLAUDE.md §5), copy over the docs file, bump
   `versionCode` in its build.gradle.kts on any change.
 - Not tested on a device with a VPN yet.
+
+## Version 2: "VesperTV VPN helper" + V-Musik (2026-12-19, `claude/vpn-helper`)
+Owner: "improve our helper or make it more obvious for users to install when the connection gets refused ... Also V-Musik
+would need a similar helper. Many people get refused there too."
+- Same package / URL (`docs/addons/VesperTV-sports-helper.apk`), so installed copies update; label + info text "VesperTV
+  VPN helper"; versionCode 2.
+- **Song pieces stay out of the helper** (measured 2026-12-19, owner-approved plan): resolveAudio = player API
+  (`www.youtube.com/youtubei/v1/player`, POST) -> `hlsManifestUrl` (manifest.googlevideo.com) -> media playlist -> pieces
+  on `rrN---sn-….googlevideo.com`. Every link carries `ip=<asker>` in `sparams`, but a piece resolved on the PC and fetched
+  from the VPS got a 302 to another edge and then 200 (same 86 KB): a different address is redirected, not refused. The bot
+  check ("not a bot") is on the player API only. So the helper does the player API, `/sw.js_data` (visitor id) and the
+  manifests; the player fetches pieces on VesperTV's own connection (inside the VPN). Not proven against a real VPN exit:
+  a piece 403 after a helper lookup logs `VpnHelper: song piece refused after a helper lookup` (MusicPlayer._failed; the
+  first failure re-resolves through forgetMusicAudio as before).
+- Helper: `FetchProvider.call("music", extras)` (url, method GET/POST, headers Bundle, body bytes) -> {status, body}; rules
+  `HelperRules.allowedMusic` = POST `/youtubei/v1/player` and GET `/sw.js_data` on www.youtube.com, GET on
+  manifest.googlevideo.com, nothing else (never `videoplayback`, never `/browse` etc.); headers passed only from
+  `HelperRules.HEADERS` (no cookie / authorization: a signed-in V-Musik account never goes through the helper); POST <= 64
+  KB, answer <= 900 KB (Binder). `HelperRulesTest` (+2).
+- App: `SportsHelperLink.kt` `music` (contentResolver.call), `vpn` (active network TRANSPORT_VPN), `openVpnSettings`
+  (Settings.ACTION_VPN_SETTINGS, false when the device has none). Dart: `SportsHelper.installedForMusic` (version >= 2),
+  `vpnOn`, `openVpnSettings`, `routesMusic`, `fetchMusic`, `lastMusicViaHelper`; `VpnHelperMusicClient` wraps
+  YouTubeStreams' client (trailers' player calls go through it too), any failure = asked directly with the same body.
+- Prompt (`widgets/vpn_helper_prompt.dart`): `VpnHelper.needFor` = install (no helper, VPN on) / update (music, version 1)
+  / leaveOut (installed and the request went through it, or VPN on) / none (no VPN = the old text). Sports Trak: the empty
+  page with `SportsService.lastRefused` shows the text + one chip (the `nextgame` focus slot: Add the VPN helper / Open VPN
+  settings), checked again on resume (AppLifecycleListener: refresh, retryIfRefused, reload). V-Musik:
+  `MusicPlayer.vpnHelperPrompt` (main.dart, Android, never kAppStoreBinary) = a dialog after a bot check, else the old
+  notice. Texts say "the music service", never the service's name.
+- Tests: vpn_helper_test (8), sports_helper_test (+1, lastRefused).
+- Not tested on a device with a VPN; the helper's `call` path not run on Android (only compiled).

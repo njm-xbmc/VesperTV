@@ -39,20 +39,25 @@ const _numpadKeys = [
 /// they're not the kid (leaving the profile, opening Settings). With
 /// [timeout] the pad closes as a cancel when nobody answers (Vesper AI asks
 /// from another room's phone).
-Future<bool> promptForPin(BuildContext context, {Duration? timeout}) =>
-    _pushPinPad(context, _PinPadMode.verify, timeout);
+///
+/// [pin]: which PIN (a Kids profile's own, `ParentalPin(storage, viewerId:)`);
+/// none = the app's (the household's, or the Kids profile in use's own).
+Future<bool> promptForPin(BuildContext context,
+        {Duration? timeout, ParentalPin? pin}) =>
+    _pushPinPad(context, _PinPadMode.verify, timeout, pin);
 
 /// Walks through "enter a new PIN, enter it again to confirm" (a mismatch
 /// restarts rather than erroring) and saves it. Returns true only if a PIN
 /// was actually set; false on cancel at either step.
-Future<bool> setupPinFlow(BuildContext context, {Duration? timeout}) =>
-    _pushPinPad(context, _PinPadMode.setup, timeout);
+Future<bool> setupPinFlow(BuildContext context,
+        {Duration? timeout, ParentalPin? pin}) =>
+    _pushPinPad(context, _PinPadMode.setup, timeout, pin);
 
-Future<bool> _pushPinPad(
-    BuildContext context, _PinPadMode mode, Duration? timeout) async {
+Future<bool> _pushPinPad(BuildContext context, _PinPadMode mode,
+    Duration? timeout, ParentalPin? pin) async {
   final navigator = Navigator.of(context);
-  final route =
-      MaterialPageRoute<bool>(builder: (_) => _PinPadScreen(mode: mode));
+  final route = MaterialPageRoute<bool>(
+      builder: (_) => _PinPadScreen(mode: mode, pin: pin));
   final timer = timeout == null
       ? null
       : Timer(timeout, () {
@@ -80,14 +85,17 @@ enum _PinPadMode { verify, setup }
 /// keys are also bound directly, so a remote with a number pad (Formuler)
 /// can type a PIN without ever moving focus around the grid at all.
 class _PinPadScreen extends StatefulWidget {
-  const _PinPadScreen({required this.mode});
+  const _PinPadScreen({required this.mode, this.pin});
   final _PinPadMode mode;
+  final ParentalPin? pin;
 
   @override
   State<_PinPadScreen> createState() => _PinPadScreenState();
 }
 
 class _PinPadScreenState extends State<_PinPadScreen> {
+  ParentalPin get _pin => widget.pin ?? context.read<ParentalPin>();
+
   // Keys laid out as 1 2 3 / 4 5 6 / 7 8 9 / ⌫ 0 ✕ — [_keyLabels]/
   // [_keyValues] share this same 4x3 shape so row/column arithmetic in
   // [_moveFocus] and the lookup in [_focusNodeFor] line up by index.
@@ -128,12 +136,12 @@ class _PinPadScreenState extends State<_PinPadScreen> {
   }
 
   void _checkLockout() {
-    final remaining = context.read<ParentalPin>().lockedForRemaining;
+    final remaining = _pin.lockedForRemaining;
     setState(() => _lockedFor = remaining);
     if (remaining == null) return;
     _lockoutTicker?.cancel();
     _lockoutTicker = Timer.periodic(const Duration(seconds: 1), (_) {
-      final left = context.read<ParentalPin>().lockedForRemaining;
+      final left = _pin.lockedForRemaining;
       if (!mounted) return;
       setState(() => _lockedFor = left);
       if (left == null) _lockoutTicker?.cancel();
@@ -174,7 +182,7 @@ class _PinPadScreenState extends State<_PinPadScreen> {
   Future<void> _submit() async {
     final entered = _buffer;
     if (widget.mode == _PinPadMode.verify) {
-      final ok = await context.read<ParentalPin>().verify(entered);
+      final ok = await _pin.verify(entered);
       if (!mounted) return;
       if (ok) {
         Navigator.of(context).pop(true);
@@ -206,7 +214,7 @@ class _PinPadScreenState extends State<_PinPadScreen> {
       });
       return;
     }
-    await context.read<ParentalPin>().setPin(entered);
+    await _pin.setPin(entered);
     if (!mounted) return;
     Navigator.of(context).pop(true);
   }

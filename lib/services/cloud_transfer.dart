@@ -6,6 +6,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:http/http.dart' as http;
 
 import 'device_transfer.dart' show TransferError, TransferException;
@@ -152,8 +153,10 @@ Future<CloudTransfer> uploadCloudTransfer(
       return CloudTransfer(code, DateTime.now().add(lifetime));
     case 413:
     case 507:
+      _refused('upload', res.statusCode);
       throw const TransferException(TransferError.tooBig);
     default:
+      _refused('upload', res.statusCode);
       throw const TransferException(TransferError.unreachable);
   }
 }
@@ -170,9 +173,11 @@ Future<Map<String, Object?>> downloadCloudTransfer(String code,
   final res =
       await _call(() => http.get(_uri(keys.id), headers: kRelayAppHeaders));
   if (res.statusCode == 404) {
+    _refused('download', res.statusCode);
     throw const TransferException(TransferError.notFound);
   }
   if (res.statusCode != 200) {
+    _refused('download', res.statusCode);
     throw const TransferException(TransferError.unreachable);
   }
   final blob = res.bodyBytes;
@@ -188,7 +193,10 @@ Future<Map<String, Object?>> downloadCloudTransfer(String code,
       return null;
     }
   });
-  if (data == null) throw const TransferException(TransferError.invalid);
+  if (data == null) {
+    debugPrint('Transfer: what that code holds could not be opened');
+    throw const TransferException(TransferError.invalid);
+  }
   return data;
 }
 
@@ -199,6 +207,7 @@ Future<void> deleteCloudTransfer(String code) async {
   final res = await _call(() => http.delete(_uri(keys.id),
       headers: {...kRelayAppHeaders, 'X-Vault-Token': keys.token}));
   if (res.statusCode != 204 && res.statusCode != 404) {
+    _refused('delete', res.statusCode);
     throw const TransferException(TransferError.unreachable);
   }
 }
@@ -214,16 +223,36 @@ Future<http.Response> _call(Future<http.Response> Function() send) async {
   try {
     final res = await send().timeout(_timeout);
     if (res.statusCode == 429) {
+      _refused('request', res.statusCode);
       throw const TransferException(TransferError.unreachable);
     }
     return res;
   } on TransferException {
     rethrow;
-  } catch (_) {
-    // SocketException, ClientException, TimeoutException, TLS errors.
+  } catch (e) {
+    debugPrint('Transfer: ${_uri('').host} not reached '
+        '(${describeNetworkFailure(e, _timeout)})');
     throw const TransferException(TransferError.unreachable);
   }
 }
+
+/// The Send log's line for an answer that wasn't the one hoped for (never
+/// the code).
+void _refused(String what, int status) =>
+    debugPrint('Transfer: $what answered HTTP $status');
+
+/// Why a request to the relay (or a sync server) failed, for the Send log:
+/// most are the device's own network or clock and certificates.
+String describeNetworkFailure(Object e, Duration timeout) => switch (e) {
+      HandshakeException(:final osError?) => 'secure connection: '
+          '${osError.message.trim().replaceAll(RegExp(r'\s+'), ' ')}',
+      HandshakeException(:final message) => 'secure connection: $message',
+      SocketException(:final osError?) => 'network: ${osError.message}',
+      SocketException(:final message) => 'network: $message',
+      http.ClientException(:final message) => 'connection: $message',
+      TimeoutException() => 'no answer in ${timeout.inSeconds} s',
+      _ => '${e.runtimeType}',
+    };
 
 /// `[version][nonce 12][ciphertext][tag 16]`, the id bound in as AAD.
 /// Shared with cloud sync's snapshots.

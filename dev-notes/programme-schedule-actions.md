@@ -31,8 +31,10 @@ these reminders; there are no background OS reminder notifications.
 ## Recordings
 
 `RecordingService.recordProgramme` uses the existing Android RecorderScheduler
-and RecorderService, unchanged natively. Start/end are the exact EPG window,
-without Sports' early/overtime margins. Entries are plain channel recordings,
+and RecorderService. Since 2026-12-14 the EPG window gets the same Start early /
+Keep recording margins as Sports Trak games (a Reddit user lost the end of a
+show; it was the exact window before): see "Margins" below. Entries are plain
+channel recordings,
 with a persisted programmeKey for deduplication and cancellation, and show in
 the existing Recordings tab. Restart/boot behavior remains the native alarm path.
 The box must remain powered; Android force-stop/unsupported streams/provider
@@ -53,6 +55,30 @@ recorder tap once ready. Playback generation, viewer and foreground guards keep
 a later stop/channel choice from being undone. This does not tune a different
 channel, alter catch-up, or change the patched player. Watching other channels
 still needs sufficient provider connections, as with existing Sports recording.
+
+## Margins (2026-12-14)
+
+Settings > Recordings & downloads > Start early (0-15, default 5) / Keep recording
+(0-90, default 30) apply to everything with an end of its own: games, guide
+programmes, series airings, and Record on a show already on (starts at once, the
+minutes after only). Not to Record until I stop it or a channel without a guide.
+
+- `RecordingEntry.gameStart` / `gameEnd` = the programme's own times (title, file
+  name, `programmeKey`, series moves and skip repeats use those). `startAt` /
+  `endAt` = what is recorded, worked out by `RecordingService._planMargins` on every
+  save that changes the list or the settings, so scheduled ones follow too.
+- Own times come first, per playlist with its connection count (`connectionsOf`,
+  unknown = 1): starting early never cuts into another recording, the minutes after
+  end 3 s before the next one starts. Extra minutes are ignored by
+  `programmeConflict`, so they never refuse a recording.
+- A running recording's new end goes to the recorder first (`ends` on
+  `vespertv/recorder`, `Recording.moveEnd`), then the schedule; a recording that
+  starts also ends any on its account whose time is up (a stalled read noticed its
+  end only at the read timeout).
+- Within 3 s of its start a recording isn't moved any more (the alarm fires).
+- Saved by 1.0.76 or older: `gameEnd` is filled in on the next start, then planned.
+
+Tests: test/recording_margins_test.dart.
 
 ## Verification and test
 

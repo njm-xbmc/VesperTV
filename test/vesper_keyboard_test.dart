@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/services/app_preferences.dart';
+import 'package:nox_iptv/services/device_defaults.dart';
 import 'package:nox_iptv/services/storage_service.dart';
+import 'package:nox_iptv/services/vesper_ai/voice_input.dart';
 import 'package:nox_iptv/widgets/tv_text_field_gate.dart';
 import 'package:nox_iptv/widgets/vesper_keyboard.dart';
 import 'package:provider/provider.dart';
@@ -362,6 +364,58 @@ void main() {
     await expectNotStuck(tester, field);
   });
 
+  testWidgets(
+      "Done on a field that closes its own panel returns the text (Media Hub "
+      'search, box 1323)', (tester) async {
+    await tester.pumpWidget(const SizedBox());
+    SharedPreferences.setMockInitialValues({});
+    final storage = StorageService();
+    await storage.init();
+    prefs = AppPreferences(storage)..isTelevision = true;
+    prefs.setTvKeyboard(true);
+    final node = FocusNode(debugLabel: 'search');
+    String? result = 'none';
+    await tester.pumpWidget(ChangeNotifierProvider.value(
+      value: prefs,
+      child: MaterialApp(
+        home: Builder(
+            builder: (context) => Scaffold(
+                  body: TextButton(
+                      onPressed: () async {
+                        result = await showDialog<String>(
+                            context: context,
+                            builder: (dialog) => Dialog(
+                                  child: TvTextFieldGate(
+                                    focusNode: node,
+                                    builder: (context, readOnly) => TextField(
+                                      focusNode: node,
+                                      readOnly: readOnly,
+                                      textInputAction: TextInputAction.search,
+                                      onSubmitted: (v) =>
+                                          Navigator.of(dialog).pop(v),
+                                    ),
+                                  ),
+                                ));
+                      },
+                      child: const Text('open')),
+                )),
+      ),
+    ));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    node.requestFocus();
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    expect(VesperKeyboard.isOpen, isTrue);
+    await type(tester, 'war');
+    await press(tester, 'done');
+    await tester.pumpAndSettle();
+    expect(result, 'war');
+    expect(find.byType(Dialog), findsNothing);
+    expect(VesperKeyboard.isOpen, isFalse);
+  });
+
   testWidgets('Back key closes only the keyboard; the next Back is the page',
       (tester) async {
     await open(tester, own: true);
@@ -501,21 +555,52 @@ void main() {
   });
 
   group('the offer', () {
+    /// Google TV's Gboard as the gate sees it: up from TextInput.show until
+    /// a second TextInput.hide after the input connection closed (+568: the
+    /// hide that comes as the connection closes alone left it up).
+    bool gboardUp(WidgetTester tester) {
+      final log = tester.testTextInput.log.map((c) => c.method).toList();
+      final shown = log.lastIndexOf('TextInput.show');
+      if (shown < 0) return false;
+      final closed = log.lastIndexOf('TextInput.clearClient');
+      if (closed < shown) return true;
+      return log.sublist(closed).where((m) => m == 'TextInput.hide').length < 2;
+    }
+
+    /// [total] in small steps, a frame each: timers and frames both run.
+    Future<void> wait(WidgetTester tester, Duration total) async {
+      for (var t = Duration.zero;
+          t < total;
+          t += const Duration(milliseconds: 100)) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    /// The TV keyboard came up after OK, then two separate presses that do
+    /// nothing in it (it isn't taking the remote).
     Future<void> stuck(WidgetTester tester) async {
+      await wait(tester, TvTextFieldGate.openingGrace);
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-      await tester.pumpAndSettle();
+      await wait(tester, const Duration(milliseconds: 500));
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    }
+
+    /// The offer's quiet wait, the keyboard closing, the dialog opening.
+    Future<void> settle(WidgetTester tester) async {
+      await wait(tester, const Duration(seconds: 3));
       await tester.pumpAndSettle();
     }
 
     final offer = find.text("The TV's keyboard isn't taking the remote.");
 
+    setUp(() => TvTextFieldGate.debugFireOs = false);
+
     testWidgets('2 keys with the TV keyboard up: Use = VesperTV keyboard',
         (tester) async {
-      TvTextFieldGate.debugFireOs = false;
-      TvTextFieldGate.debugKeyboardShown = () async => true;
+      TvTextFieldGate.debugKeyboardShown = () async => gboardUp(tester);
       await open(tester, own: false);
       await stuck(tester);
+      await settle(tester);
       expect(offer, findsOneWidget);
       // OK on Use (autofocused).
       await tester.sendKeyEvent(LogicalKeyboardKey.select);
@@ -532,43 +617,240 @@ void main() {
 
     testWidgets('a TV keyboard that types is never offered against',
         (tester) async {
-      TvTextFieldGate.debugFireOs = false;
-      TvTextFieldGate.debugKeyboardShown = () async => true;
+      TvTextFieldGate.debugKeyboardShown = () async => gboardUp(tester);
       await open(tester, own: false);
       // It forwards cursor arrows to the app, and it types.
       tester.testTextInput.enterText('es');
       await tester.pumpAndSettle();
       await stuck(tester);
+      await settle(tester);
       expect(offer, findsNothing);
       expect(TvTextFieldGate.isEditing(field), isTrue);
     });
 
     testWidgets('one key is not enough', (tester) async {
-      TvTextFieldGate.debugFireOs = false;
-      TvTextFieldGate.debugKeyboardShown = () async => true;
+      TvTextFieldGate.debugKeyboardShown = () async => gboardUp(tester);
       await open(tester, own: false);
+      await wait(tester, TvTextFieldGate.openingGrace);
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-      await tester.pumpAndSettle();
+      await settle(tester);
       expect(offer, findsNothing);
       expect(TvTextFieldGate.isEditing(field), isTrue);
     });
 
-    testWidgets('Keep: not offered again this run', (tester) async {
-      TvTextFieldGate.debugFireOs = false;
-      TvTextFieldGate.debugKeyboardShown = () async => true;
+    testWidgets("keys in the TV keyboard's first moment say nothing",
+        (tester) async {
+      TvTextFieldGate.debugKeyboardShown = () async => gboardUp(tester);
+      await open(tester, own: false);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await wait(tester, const Duration(milliseconds: 500));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await settle(tester);
+      expect(offer, findsNothing);
+    });
+
+    // Order A: a stuck / held Left first (Evilmaggot, onn 4K Pro,
+    // 2026-12-14). None of these streams may open the offer.
+    group('a held or stuck key never opens it', () {
+      Future<void> afterGrace(WidgetTester tester) async {
+        TvTextFieldGate.debugKeyboardShown = () async => gboardUp(tester);
+        await open(tester, own: false);
+        await wait(tester, TvTextFieldGate.openingGrace);
+      }
+
+      testWidgets('repeats without a release', (tester) async {
+        await afterGrace(tester);
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowLeft);
+        for (var i = 0; i < 60; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+          await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowLeft);
+        }
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowLeft);
+        await settle(tester);
+        expect(offer, findsNothing);
+        expect(TvTextFieldGate.isEditing(field), isTrue);
+      });
+
+      testWidgets('a hold sent as presses (a release made up before each)',
+          (tester) async {
+        await afterGrace(tester);
+        for (var i = 0; i < 40; i++) {
+          await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowLeft);
+          await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowLeft);
+          await tester.pump(const Duration(milliseconds: 40));
+          expect(offer, findsNothing, reason: 'press $i');
+        }
+        await settle(tester);
+        expect(offer, findsNothing);
+      });
+
+      testWidgets('new presses in a row, 200 ms apart', (tester) async {
+        await afterGrace(tester);
+        for (var i = 0; i < 25; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+          await tester.pump(const Duration(milliseconds: 200));
+          expect(offer, findsNothing, reason: 'press $i');
+        }
+        await settle(tester);
+        expect(offer, findsNothing);
+      });
+
+      testWidgets('separate presses: it waits until they stop', (tester) async {
+        await afterGrace(tester);
+        for (var i = 0; i < 12; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+          await wait(tester, const Duration(milliseconds: 500));
+          expect(offer, findsNothing, reason: 'press $i');
+        }
+        await settle(tester);
+        expect(offer, findsOneWidget, reason: 'once the remote is quiet');
+      });
+
+      testWidgets('a hold starting while it waits drops it', (tester) async {
+        await afterGrace(tester);
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await wait(tester, const Duration(milliseconds: 500));
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowLeft);
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowLeft);
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowLeft);
+        await settle(tester);
+        expect(offer, findsNothing);
+      });
+    });
+
+    // Order B: the offer first, with the TV keyboard still up.
+    testWidgets('it opens only once the TV keyboard is gone', (tester) async {
+      TvTextFieldGate.debugKeyboardShown = () async => gboardUp(tester);
       await open(tester, own: false);
       await stuck(tester);
-      // Back on the offer = Keep.
+      var upWhileOffered = false;
+      for (var i = 0; i < 40 && offer.evaluate().isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        if (offer.evaluate().isNotEmpty) upWhileOffered = gboardUp(tester);
+      }
+      expect(offer, findsOneWidget);
+      expect(upWhileOffered, isFalse,
+          reason: 'a dialog under the TV keyboard has no remote');
+    });
+
+    testWidgets('a TV keyboard that never closes: no offer, remote works',
+        (tester) async {
+      TvTextFieldGate.debugKeyboardShown = () async =>
+          tester.testTextInput.log.any((c) => c.method == 'TextInput.show');
+      await open(tester, own: false);
+      await stuck(tester);
+      await settle(tester);
+      expect(offer, findsNothing);
+      expect(TvTextFieldGate.isEditing(field), isFalse);
+      await expectNotStuck(tester, field);
+    });
+
+    testWidgets('the rest of a held press never reaches it', (tester) async {
+      TvTextFieldGate.debugKeyboardShown = () async => gboardUp(tester);
+      await open(tester, own: false);
+      await stuck(tester);
+      await wait(tester, const Duration(milliseconds: 400));
+      // Down (Use to Keep) goes down and its release is lost: no repeats yet.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
+      await settle(tester);
+      expect(offer, findsOneWidget);
+      // The remote catches up: repeats, then the release.
+      for (var i = 0; i < 10; i++) {
+        await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump(const Duration(milliseconds: 200));
+      // Still on Use: OK takes it.
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+      expect(prefs.tvKeyboard, isTrue);
+      expect(VesperKeyboard.isOpen, isTrue);
+    });
+
+    testWidgets('Back gets out of it during a Left flood', (tester) async {
+      TvTextFieldGate.debugKeyboardShown = () async => gboardUp(tester);
+      await open(tester, own: false);
+      await stuck(tester);
+      await settle(tester);
+      expect(offer, findsOneWidget);
+      for (var i = 0; i < 20; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+        await tester.pump(const Duration(milliseconds: 40));
+      }
       await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(offer, findsNothing);
+      expect(pagePops, 0, reason: 'Back closed the offer, not the page');
+      expect(prefs.tvKeyboard, isFalse);
+      expect(TvTextFieldGate.isEditing(field), isFalse);
+      expect(field.hasPrimaryFocus, isTrue);
+      await expectNotStuck(tester, field);
+    });
+
+    testWidgets('Back while it waits: typing ends, no offer', (tester) async {
+      TvTextFieldGate.debugKeyboardShown = () async => gboardUp(tester);
+      await open(tester, own: false);
+      await stuck(tester);
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      expect(offer, findsNothing);
+      expect(TvTextFieldGate.isEditing(field), isFalse);
+      await expectNotStuck(tester, field);
+    });
+
+    testWidgets('no answer: it closes itself, and stays away', (tester) async {
+      TvTextFieldGate.debugKeyboardShown = () async => gboardUp(tester);
+      await open(tester, own: false);
+      await stuck(tester);
+      await settle(tester);
+      expect(offer, findsOneWidget);
+      await tester.pump(TvTextFieldGate.offerTimeout);
+      await tester.pumpAndSettle();
+      expect(offer, findsNothing);
+      expect(prefs.tvKeyboardAsked, isTrue);
+      expect(field.hasPrimaryFocus, isTrue);
+      await expectNotStuck(tester, field);
+    });
+
+    testWidgets('Keep: never offered again on this device', (tester) async {
+      TvTextFieldGate.debugKeyboardShown = () async => gboardUp(tester);
+      await open(tester, own: false);
+      await stuck(tester);
+      await settle(tester);
+      expect(offer, findsOneWidget);
+      await tester.tap(find.text('Keep the TV keyboard'));
       await tester.pumpAndSettle();
       expect(offer, findsNothing);
       expect(pagePops, 0);
       expect(prefs.tvKeyboard, isFalse);
+      expect(prefs.tvKeyboardAsked, isTrue);
       expect(VesperKeyboard.isOpen, isFalse);
       expect(field.hasPrimaryFocus, isTrue);
+      // A new run of the app: the answer is kept.
+      TvTextFieldGate.debugResetOffer();
+      await wait(tester, const Duration(milliseconds: 500));
       await tester.sendKeyEvent(LogicalKeyboardKey.select);
       await tester.pumpAndSettle();
+      expect(TvTextFieldGate.isEditing(field), isTrue);
       await stuck(tester);
+      await settle(tester);
+      expect(offer, findsNothing);
+    });
+
+    testWidgets('a keyboard picked by hand in Settings: never offered',
+        (tester) async {
+      TvTextFieldGate.debugKeyboardShown = () async => gboardUp(tester);
+      await open(tester, own: false);
+      prefs.setTvKeyboard(false); // Settings > Device fixes: TV keyboard
+      expect(prefs.tvKeyboardAsked, isTrue);
+      await stuck(tester);
+      await settle(tester);
       expect(offer, findsNothing);
     });
 
@@ -577,26 +859,216 @@ void main() {
       TvTextFieldGate.debugKeyboardShown = () async => true;
       await open(tester, own: false);
       await stuck(tester);
+      await settle(tester);
       expect(offer, findsNothing);
     });
 
     testWidgets("never when Android can't tell", (tester) async {
-      TvTextFieldGate.debugFireOs = false;
       TvTextFieldGate.debugKeyboardShown = () async => null;
       await open(tester, own: false);
       await stuck(tester);
+      await settle(tester);
       expect(offer, findsNothing);
     });
 
     testWidgets('keyboard closed (false): no offer, typing ends as before',
         (tester) async {
-      TvTextFieldGate.debugFireOs = false;
       TvTextFieldGate.debugKeyboardShown = () async => false;
       await open(tester, own: false);
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pumpAndSettle();
       expect(offer, findsNothing);
       expect(field2.hasFocus, isTrue);
+    });
+  });
+
+  testWidgets("VesperTV's keyboard: Back gets out during a Left flood",
+      (tester) async {
+    await open(tester, own: true);
+    expect(VesperKeyboard.isOpen, isTrue);
+    for (var i = 0; i < 30; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pump(const Duration(milliseconds: 30));
+    }
+    await backKey(tester);
+    expect(VesperKeyboard.isOpen, isFalse);
+    expect(pagePops, 0, reason: 'Back closed only the keyboard');
+    expect(field.hasPrimaryFocus, isTrue);
+  });
+
+  // A Fire Stick user (2026-12-14): VesperTV's keyboard had no microphone,
+  // so the remote's voice button searched Amazon instead.
+  group('voice typing', () {
+    const voice = MethodChannel('vespertv/voice');
+    const voiceEvents = EventChannel('vespertv/voice/events');
+    late List<String> calls;
+    late bool canListen;
+    MockStreamHandlerEventSink? heard;
+
+    setUp(() {
+      calls = [];
+      canListen = true;
+      heard = null;
+      VoiceInput.debugNative = true;
+      VoiceInput.instance.debugReset();
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(voice, (call) async {
+        calls.add(call.method);
+        return switch (call.method) {
+          'available' => canListen,
+          'hasPermission' => true,
+          _ => null,
+        };
+      });
+    });
+
+    tearDown(() {
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(voice, null);
+      messenger.setMockStreamHandler(voiceEvents, null);
+      VoiceInput.debugNative = null;
+      VoiceInput.instance.debugReset();
+    });
+
+    /// Inside the test: a stream set up in setUp runs outside the test's
+    /// fake clock, so its events would never come.
+    void mockEvents() {
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockStreamHandler(
+          voiceEvents,
+          MockStreamHandler.inline(onListen: (_, sink) {
+            heard = sink;
+          }, onCancel: (_) {
+            heard = null;
+          }));
+    }
+
+    Future<void> say(WidgetTester tester, String type,
+        {String text = '', String? code}) async {
+      heard!.success({'type': type, 'text': text, 'code': code});
+      await tester.pump(const Duration(milliseconds: 10));
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+
+    Future<void> mic(WidgetTester tester) async {
+      expect(VesperKeyboard.current!.debugFocus('voice'), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a microphone key types what is said at the cursor',
+        (tester) async {
+      mockEvents();
+      await open(tester, own: true);
+      await mic(tester);
+      expect(calls, contains('start'));
+      expect(find.text('Listening...'), findsOneWidget);
+      await say(tester, 'partial', text: 'hello');
+      expect(controller.text, isEmpty, reason: 'a partial is only shown');
+      await say(tester, 'final', text: 'hello world');
+      await say(tester, 'end');
+      expect(controller.text, 'hello world');
+      expect(changes.last, 'hello world', reason: "the field's onChanged");
+      expect(find.text('Listening...'), findsNothing);
+      expect(field.hasPrimaryFocus, isTrue);
+      expect(VesperKeyboard.isOpen, isTrue);
+    });
+
+    testWidgets('after a word a space comes first', (tester) async {
+      mockEvents();
+      await open(tester, own: true);
+      await type(tester, 'ok');
+      await mic(tester);
+      await say(tester, 'final', text: ' tv ');
+      await say(tester, 'end');
+      expect(controller.text, 'ok tv');
+    });
+
+    testWidgets('pressed again: done talking', (tester) async {
+      mockEvents();
+      await open(tester, own: true);
+      await mic(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pump();
+      expect(calls, contains('stop'));
+    });
+
+    testWidgets('Back while listening: the keyboard closes, listening ends',
+        (tester) async {
+      mockEvents();
+      await open(tester, own: true);
+      await mic(tester);
+      await backKey(tester);
+      expect(VesperKeyboard.isOpen, isFalse);
+      expect(calls, contains('cancel'));
+      expect(pagePops, 0);
+      expect(field.hasPrimaryFocus, isTrue);
+    });
+
+    testWidgets('nothing heard: says so, types nothing', (tester) async {
+      mockEvents();
+      await open(tester, own: true);
+      await mic(tester);
+      await say(tester, 'error', code: 'nomatch');
+      await say(tester, 'end');
+      expect(find.text('I did not hear anything.'), findsOneWidget);
+      expect(controller.text, isEmpty);
+    });
+
+    testWidgets('no speech recognizer (Fire TV): no microphone key',
+        (tester) async {
+      canListen = false;
+      mockEvents();
+      await open(tester, own: true);
+      expect(VesperKeyboard.current!.debugFocus('voice'), isFalse);
+      expect(VesperKeyboard.current!.debugFocus('space'), isTrue);
+    });
+
+    testWidgets('Fire TV: no microphone key, whatever a recognizer says',
+        (tester) async {
+      DeviceDefaults.fingerprint =
+          const DeviceFingerprint(manufacturer: 'Amazon', model: 'AFTKM');
+      addTearDown(() => DeviceDefaults.fingerprint = const DeviceFingerprint());
+      mockEvents();
+      await open(tester, own: true);
+      expect(VesperKeyboard.current!.debugFocus('voice'), isFalse);
+      expect(calls, isNot(contains('available')));
+    });
+
+    testWidgets('a password: no microphone key', (tester) async {
+      mockEvents();
+      await open(tester, own: true, obscure: true);
+      expect(VesperKeyboard.current!.debugFocus('voice'), isFalse);
+    });
+
+    testWidgets('the offer names the microphone key where the box listens',
+        (tester) async {
+      TvTextFieldGate.debugFireOs = false;
+      TvTextFieldGate.debugKeyboardShown = () async {
+        final log = tester.testTextInput.log.map((c) => c.method).toList();
+        final shown = log.lastIndexOf('TextInput.show');
+        final closed = log.lastIndexOf('TextInput.clearClient');
+        return shown >= 0 && closed < shown;
+      };
+      mockEvents();
+      await open(tester, own: false);
+      for (var i = 0; i < 15; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.pumpAndSettle();
+      expect(find.textContaining('its microphone key types what you say'),
+          findsOneWidget);
     });
   });
 }

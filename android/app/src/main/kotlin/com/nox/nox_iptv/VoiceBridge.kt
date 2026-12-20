@@ -9,6 +9,7 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.util.Log
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -44,6 +45,14 @@ class VoiceBridge(private val activity: Activity) {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var pendingSpeech: Pair<String, String>? = null
+
+    /** A News story waiting for the engine ([speakNews]). */
+    private var pendingNews: Triple<List<String>, String, Int>? = null
+
+    /** The News story being read: its id and last part's utterance id. */
+    @Volatile private var newsLast: String? = null
+    @Volatile private var newsId = 0
+    private var progressSet = false
     private var assistPending = false
 
     fun connect(messenger: BinaryMessenger) {
@@ -129,8 +138,15 @@ class VoiceBridge(private val activity: Activity) {
                 result.success(null)
             }
             "stopSpeaking" -> {
+                pendingNews = null
                 tts?.stop()
                 result.success(null)
+            }
+            "speakNews" -> {
+                val parts = call.argument<List<String>>("parts") ?: emptyList()
+                val lang = call.argument<String>("lang") ?: "en"
+                val id = call.argument<Number>("id")?.toInt() ?: 0
+                result.success(speakNews(parts, lang, id))
             }
             "takeAssist" -> {
                 val pending = assistPending
@@ -213,6 +229,115 @@ class VoiceBridge(private val activity: Activity) {
         }
     }
 
+    /**
+     * News "Read it" (NewsSpeech): [parts] already cut at sentence ends under the engine's limit
+     * (getMaxSpeechInputLength, ~4000), the first flushing whatever spoke, the rest queued. The
+     * last part's end = `finished news <id>` to Dart; a stop or an error = `cancelled news <id>`.
+     */
+    private fun speakNews(parts: List<String>, lang: String, id: Int): String {
+        val texts = parts.flatMap { chunk(it) }.filter { it.isNotBlank() }
+        if (texts.isEmpty()) return "nothing to read"
+        val engine = tts
+        if (engine == null || !ttsReady) {
+            pendingNews = Triple(texts, lang, id)
+            if (engine == null) {
+                tts = TextToSpeech(activity.applicationContext) { status ->
+                    ttsReady = status == TextToSpeech.SUCCESS
+                    val n = pendingNews
+                    pendingNews = null
+                    if (n != null) {
+                        if (ttsReady) speakNews(n.first, n.second, n.third)
+                        else report("cancelled news ${n.third}")
+                    }
+                }
+            }
+            return "waiting for the text-to-speech engine"
+        }
+        listenForProgress(engine)
+        return try {
+            engine.language = Locale.forLanguageTag(lang)
+            newsId = id
+            newsLast = "news$id:${texts.size - 1}"
+            texts.forEachIndexed { i, t ->
+                engine.speak(
+                    t,
+                    if (i == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD,
+                    null,
+                    "news$id:$i",
+                )
+            }
+            "reading ${texts.size} part(s), lang $lang"
+        } catch (e: Exception) {
+            Log.w(TAG, "speakNews failed: ${e.javaClass.simpleName}")
+            newsLast = null
+            report("cancelled news $id")
+            "failed: ${e.javaClass.simpleName}"
+        }
+    }
+
+    /** A part still over the engine's limit: cut at a space, else hard. */
+    private fun chunk(text: String): List<String> {
+        val max = try {
+            TextToSpeech.getMaxSpeechInputLength()
+        } catch (_: Exception) {
+            4000
+        } - 100
+        if (text.length <= max) return listOf(text)
+        val out = mutableListOf<String>()
+        var rest = text
+        while (rest.length > max) {
+            val space = rest.lastIndexOf(' ', max)
+            val cut = if (space > max / 3) space else max
+            out.add(rest.substring(0, cut).trim())
+            rest = rest.substring(cut).trim()
+        }
+        if (rest.isNotEmpty()) out.add(rest)
+        return out
+    }
+
+    private fun listenForProgress(engine: TextToSpeech) {
+        if (progressSet) return
+        progressSet = true
+        engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {}
+
+            override fun onDone(utteranceId: String?) {
+                if (utteranceId != null && utteranceId == newsLast) {
+                    newsLast = null
+                    report("finished news $newsId")
+                }
+            }
+
+            @Deprecated("Deprecated in Java")
+            override fun onError(utteranceId: String?) {
+                newsEnded(utteranceId)
+            }
+
+            override fun onError(utteranceId: String?, errorCode: Int) {
+                newsEnded(utteranceId)
+            }
+
+            override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                newsEnded(utteranceId)
+            }
+        })
+    }
+
+    /** A part of the story being read stopped or failed: the reading is over. */
+    private fun newsEnded(utteranceId: String?) {
+        val last = newsLast ?: return
+        if (utteranceId == null || !utteranceId.startsWith("news$newsId:")) return
+        if (last.startsWith("news$newsId:")) {
+            newsLast = null
+            report("cancelled news $newsId")
+        }
+    }
+
+    /** To Dart's VoiceInput (`speech`), on the main thread. */
+    private fun report(event: String) {
+        activity.runOnUiThread { channel?.invokeMethod("speech", event) }
+    }
+
     private fun speak(text: String, lang: String) {
         if (text.isBlank()) return
         val engine = tts
@@ -223,6 +348,12 @@ class VoiceBridge(private val activity: Activity) {
                 val p = pendingSpeech
                 pendingSpeech = null
                 if (ttsReady && p != null) speak(p.first, p.second)
+                val n = pendingNews
+                pendingNews = null
+                if (n != null) {
+                    if (ttsReady) speakNews(n.first, n.second, n.third)
+                    else report("cancelled news ${n.third}")
+                }
             }
             return
         }

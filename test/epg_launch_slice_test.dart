@@ -20,7 +20,7 @@ void main() {
         startMs: now + startH * hour,
         stopMs: now + (startH + lengthH) * hour,
         title: title,
-        description: null,
+        image: null, description: null,
       );
 
   setUp(() async {
@@ -82,7 +82,7 @@ void main() {
           startMs: now - hour,
           stopMs: now + hour,
           title: 'on $i',
-          description: i == 7000 ? 'far down' : null,
+          image: null, description: i == 7000 ? 'far down' : null,
         )
     ], 'src', 1);
     final slice = await epg.programmesBetween(now, now + 4 * hour);
@@ -99,14 +99,14 @@ void main() {
         startMs: now - hour,
         stopMs: now + hour,
         title: 'on',
-        description: 'about the show on now',
+        image: null, description: 'about the show on now',
       ),
       (
         channelId: 'd',
         startMs: now + hour,
         stopMs: now + 2 * hour,
         title: 'next',
-        description: 'about the next one',
+        image: null, description: 'about the next one',
       ),
     ], 'src2', 1);
     final d = (await epg.programmesBetween(now, now + 4 * hour))['d']!;
@@ -122,7 +122,7 @@ void main() {
           startMs: now - hour,
           stopMs: now + hour + (i % 3) * 60000,
           title: 't$i',
-          description: null,
+          image: null, description: null,
         ),
     ], 'src3', 1);
     final slice = await epg.programmesBetween(now, now + 4 * hour);
@@ -149,7 +149,7 @@ void main() {
           startMs: at,
           stopMs: at + len,
           title: 'T${r.nextInt(50)}',
-          description: r.nextBool() ? 'about ${r.nextInt(999)}' : null,
+          image: null, description: r.nextBool() ? 'about ${r.nextInt(999)}' : null,
         ));
         at += len;
       }
@@ -161,21 +161,21 @@ void main() {
         startMs: now,
         stopMs: now + hour,
         title: 'starts',
-        description: 'd1'
+        image: null, description: 'd1'
       ),
       (
         channelId: 'y',
         startMs: now - hour,
         stopMs: now,
         title: 'ends',
-        description: 'd2'
+        image: null, description: 'd2'
       ),
       (
         channelId: 'z',
         startMs: now - 24 * hour,
         stopMs: now + 48 * hour,
         title: 'long',
-        description: 'd3'
+        image: null, description: 'd3'
       ),
     ]);
     await epg.insertBatch(rows, 'src2', 1);

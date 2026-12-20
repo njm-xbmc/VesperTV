@@ -12,6 +12,7 @@ import '../../l10n/l10n.dart';
 import '../../utils/app_store.dart';
 import '../../utils/desktop_platform.dart';
 import '../storage_service.dart';
+import '../sports_helper.dart' show SportsHelper;
 import '../youtube_streams.dart';
 import 'music_catalog.dart';
 import 'music_engine.dart';
@@ -72,6 +73,10 @@ class MusicPlayer extends ChangeNotifier {
 
   /// A short message on screen (a song that couldn't play).
   static void Function(String message)? notice;
+
+  /// Set by the app root (Android): the VPN helper prompt when the music
+  /// service's bot check refused a song behind a VPN; true when shown.
+  static Future<bool> Function()? vpnHelperPrompt;
 
   final MusicEngine Function() _makeEngine;
   final MusicCatalog? _given;
@@ -734,9 +739,17 @@ class MusicPlayer extends ChangeNotifier {
         MusicPlayer.supported &&
         YouTubeStreams.instance.botCheck) {
       await pause();
+      if (await vpnHelperPrompt?.call() ?? false) return;
       notice?.call(tr(
           "The music service is refusing this network: it asks to confirm you're not a bot. Try another network, like your phone's hotspot or a VPN. Already on a VPN? Try another server."));
       return;
+    }
+    // The pieces stay on VesperTV's own connection (owner-approved plan,
+    // 2026-12-19): one refused after a lookup through the VPN helper would
+    // say the VPN's address is blocked for the sound too.
+    if (SportsHelper.lastMusicViaHelper && '${e.error}'.contains('403')) {
+      debugPrint('VpnHelper: song piece refused after a helper lookup '
+          '(${song.videoId}): the VPN may block the sound too');
     }
     final tries = _failures[song.videoId] ?? 0;
     _failures[song.videoId] = tries + 1;

@@ -158,6 +158,7 @@ object SportsNotifications {
                 .put("startAt", target.optLong("startAt")).toString())
             it.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             it.action = "vespertv.SPORTS_TAP.$id"
+            it.putExtra(AppFront.EXTRA, "sports_notification")
             PendingIntent.getActivity(c, 0, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         }
     fun channel(c: Context, id: String, name: String, low: Boolean = false) {

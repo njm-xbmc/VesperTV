@@ -67,6 +67,8 @@ import 'music/music_player.dart';
 import 'playback_speed.dart';
 import 'playlist_dns.dart';
 import 'playlist_user_agent.dart';
+import 'stream_dashboard/stream_dashboard.dart';
+import 'stream_dashboard/stream_history.dart';
 
 /// Keeps [channel] open on its server while the player reconnects
 /// (`Dispatcharr.holdChannel`); returns the release, or null when it
@@ -1075,10 +1077,20 @@ class PlaybackService extends ChangeNotifier {
     final savedPositionMs = isLive || channel.transientPlayback
         ? 0
         : _storage.getLastPosition(channel.id);
+    // A resume point in ms starts the player there; a fraction (length
+    // unknown until ready) keeps the seek below.
+    final startHintMs =
+        savedPositionMs > 0 && _storage.isResumeFraction(channel.id)
+            ? null
+            : savedPositionMs;
     final newController = createController(
       openUrl,
-      // The playlist's DNS (PlaylistDns) for the player (StreamDns.java).
-      httpHeaders: PlaylistDns.instance.streamHeaders(channel),
+      // The playlist's DNS (PlaylistDns) for the player (StreamDns.java); a
+      // movie / episode says so, and where it starts, before its first start
+      // (VodBuffering).
+      httpHeaders: VodBuffering.withOnDemandHint(
+          PlaylistDns.instance.streamHeaders(channel), channel,
+          startMs: startHintMs),
       closedCaptionFile: channel.subtitleUrl != null
           ? _loadCaptions(channel.subtitleUrl!)
           : null,
@@ -1108,7 +1120,12 @@ class PlaybackService extends ChangeNotifier {
               .round();
           await _storage.clearResumeFraction(channel.id);
         }
-        await newController.seekTo(Duration(milliseconds: seekMs));
+        // Already there when the player started at the saved place
+        // (startHintMs): a seek would load it all again.
+        final at = startHintMs == null ? null : await newController.position;
+        if (at == null || (at.inMilliseconds - seekMs).abs() > 2000) {
+          await newController.seekTo(Duration(milliseconds: seekMs));
+        }
       }
       // Surface first, then play. The video view (a platform view) is only
       // built once this controller reads as initialized; playing before
@@ -1208,6 +1225,15 @@ class PlaybackService extends ChangeNotifier {
       }
       if (sniff?.kind == 'hls') {
         _hlsUrls.add(channel.url);
+        currentChannel = null;
+        unawaited(play(channel));
+        return;
+      }
+      // A DASH manifest behind a link without `.mpd` (ESPN (CLARO TV+),
+      // moto g(60), LOG-SWFYNR): opened as a file, no reader took it.
+      if (retryAsDash(channel.url, sniff)) {
+        debugPrint('PlaybackService: the link serves a DASH manifest, '
+            'opening it as DASH');
         currentChannel = null;
         unawaited(play(channel));
         return;
@@ -2347,7 +2373,11 @@ class PlaybackService extends ChangeNotifier {
         // Dispatcharr pick's X-API-Key, a provider's User-Agent) needs a
         // fresh player, or they're dropped (AMD's LOG-AP4L8B, +853: still
         // Anonymous in Dispatcharr).
-        channel.httpHeaders.isNotEmpty) {
+        channel.httpHeaders.isNotEmpty ||
+        // A link found to serve DASH ([retryAsDash]): replaceLive opens
+        // files / HLS only.
+        _dashUrls.contains(channel.url) ||
+        _dashUrls.contains(previous.url)) {
       return false;
     }
     final generation = ++_nativeZapGeneration;
@@ -2441,6 +2471,8 @@ class PlaybackService extends ChangeNotifier {
       if (controller != c || currentChannel?.id != channel.id) return;
       final live = channel.isLive;
       debugPrint('PlaybackService: ${live ? 'live' : 'vod'} $raw');
+      StreamDashboard.instance.note(StreamEventKind.restart,
+          RegExp(r'\[RESTART_LOOP[^\]]*\]').firstMatch(raw)?.group(0) ?? '');
       final now = DateTime.now();
       final last = _restartLoopReloads[channel.id];
       if (!live ||
@@ -2718,7 +2750,10 @@ class PlaybackService extends ChangeNotifier {
       final sniff = await _sniffUnreadable(channel, e);
       if (currentChannel?.id != channel.id) return;
       reconnectStatus = null;
-      error = sniff == null || sniff.kind == 'hls' || sniff.kind == 'link'
+      error = sniff == null ||
+              sniff.kind == 'hls' ||
+              sniff.kind == 'dash' ||
+              sniff.kind == 'link'
           ? e.toString()
           : '$e\n${sniff.tag}';
       _noteTuliproxRefusal(channel, error!);
@@ -2767,7 +2802,8 @@ class PlaybackService extends ChangeNotifier {
     // The copy's own playlist's User-Agent goes with its link.
     unawaited(play(channel.copyWith(
         url: copy.url,
-        httpHeaders: PlaylistUserAgent.instance.channelHeaders(copy))));
+        httpHeaders:
+            PlaylistUserAgent.instance.channelHeadersWithFormat(copy))));
     return true;
   }
 
@@ -3089,7 +3125,12 @@ class PlaybackService extends ChangeNotifier {
     final ext = dot > path.lastIndexOf('/') ? path.substring(dot) : 'none';
     debugPrint('PlaybackService: unreadable $what stream (extension $ext): '
         'served ${sniff?.tag ?? 'nothing (request failed)'}');
-    if (!first && (sniff?.kind == 'hls' || sniff?.kind == 'link')) return null;
+    if (!first &&
+        (sniff?.kind == 'hls' ||
+            sniff?.kind == 'dash' ||
+            sniff?.kind == 'link')) {
+      return null;
+    }
     return sniff;
   }
 
@@ -3211,6 +3252,8 @@ bool isDecoderPlaybackError(String raw) {
   final lower = raw.toLowerCase();
   return lower.contains('mediacodecvideorenderer') ||
       lower.contains('[unsupported_video:') ||
+      // Its protection: retrying never helps either.
+      lower.contains('[unsupported_drm:') ||
       (lower.contains('hevc') && lower.contains('10bit'));
 }
 
@@ -3230,6 +3273,19 @@ final Set<String> _notHlsUrls = {};
 /// opened as HLS for the app session.
 final Set<String> _hlsUrls = {};
 
+/// Links of any shape found to serve a DASH manifest ([sniffStream]),
+/// opened as DASH for the app session.
+final Set<String> _dashUrls = {};
+
+/// True when [sniff] says [url] serves a DASH manifest: [url] opens as DASH
+/// ([streamController]) for the rest of the app session, and the caller
+/// plays it once more.
+bool retryAsDash(String url, StreamSniff? sniff) {
+  if (sniff?.kind != 'dash') return false;
+  _dashUrls.add(url);
+  return true;
+}
+
 /// Links already sniffed after a read failure — one look each.
 final Set<String> _sniffedUrls = {};
 
@@ -3237,7 +3293,8 @@ final Set<String> _sniffedUrls = {};
 class StreamSniff {
   const StreamSniff(this.kind, {this.text, this.status});
 
-  /// `hls`, `link` (the body is only another http(s) link: a `.strm`
+  /// `hls`, `dash` (an MPEG-DASH manifest: `<MPD`, after an optional XML
+  /// declaration / comments, or `application/dash+xml`), `link` (the body is only another http(s) link: a `.strm`
   /// file), `json`, `html`, `text` (a reply, not a video), `empty` (a
   /// success status with no body at all: RTP's `204` outside Portugal) or
   /// `binary` (media data the player has no reader for).
@@ -3290,6 +3347,9 @@ Future<StreamSniff?> sniffStream(String url,
     }
 
     if (body.startsWith('#EXTM3U')) return StreamSniff('hls', status: status);
+    if (status == null && isDashManifest(body, contentType: type)) {
+      return const StreamSniff('dash');
+    }
     final link = RegExp(r'^https?://\S+$').firstMatch(body.trim())?.group(0);
     if (link != null && status == null) return StreamSniff('link', text: link);
     if (type.contains('json') || body.startsWith('{') || body.startsWith('[')) {
@@ -3319,6 +3379,29 @@ Future<StreamSniff?> sniffStream(String url,
   } finally {
     if (client == null) c.close();
   }
+}
+
+/// True when [body] (a reply's first bytes) is an MPEG-DASH manifest: its
+/// root element is `<MPD`, after an optional `<?xml ...?>` declaration and
+/// comments, or the server says `application/dash+xml`. Never an HTML page.
+@visibleForTesting
+bool isDashManifest(String body, {String contentType = ''}) {
+  if (contentType.contains('dash+xml')) return true;
+  var b = body.replaceFirst('\uFEFF', '').trimLeft();
+  for (var i = 0; i < 8; i++) {
+    if (b.startsWith('<?')) {
+      final end = b.indexOf('?>');
+      if (end < 0) return false;
+      b = b.substring(end + 2).trimLeft();
+    } else if (b.startsWith('<!--')) {
+      final end = b.indexOf('-->');
+      if (end < 0) return false;
+      b = b.substring(end + 3).trimLeft();
+    } else {
+      break;
+    }
+  }
+  return RegExp(r'^<(?:\w+:)?MPD[\s>]').hasMatch(b);
 }
 
 /// A network controller for [url], told to expect HLS when [url] is a
@@ -3379,11 +3462,20 @@ VideoPlayerHdrController streamController(
         closedCaptionFile: closedCaptionFile,
         videoPlayerOptions: videoPlayerOptions);
   }
-  final hls = _streamUsesHls(link) || link != url;
+  // The playlist's `#KODIPROP:inputstream.adaptive.manifest_type`
+  // ([StreamDrm.formatKey]): never sent to the server.
+  final declared = StreamDrm.formatOf(httpHeaders);
+  if (declared != null) httpHeaders = StreamDrm.withoutFormat(httpHeaders);
+  final hls = _streamUsesHls(link) || link != url || declared == 'hls';
+  final dash = !hls && (declared == 'dash' || _dashUrls.contains(url));
   if (link != url) debugPrint('StreamFormat: HLS (playlist setting)');
   return VideoPlayerHdrController.networkUrl(
     uri,
-    formatHint: hls ? VideoFormat.hls : null,
+    formatHint: hls
+        ? VideoFormat.hls
+        : dash
+            ? VideoFormat.dash
+            : null,
     httpHeaders: httpHeaders,
     closedCaptionFile: closedCaptionFile,
     videoPlayerOptions: videoPlayerOptions,

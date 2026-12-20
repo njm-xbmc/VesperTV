@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -93,6 +94,11 @@ class HubDigitalReleases {
   /// Titles in a row.
   static const maxTitles = 40;
 
+  /// The spotlight slideshow ([slidesOf]): [slideCount] titles, the newest
+  /// of the [slidePool] best known.
+  static const slideCount = 10;
+  static const slidePool = 20;
+
   /// Films whose release dates are checked (the most watched candidates).
   /// Measured 2026-11-30: 40 kept 6 (old hits filled the top), 60 after
   /// [theatresBefore] kept 20.
@@ -113,6 +119,37 @@ class HubDigitalReleases {
   /// The spotlight's extra line for [id] (an IMDb id), once its list loaded
   /// this run.
   static HubReleaseNote? noteOf(String id) => _notes[id];
+
+  /// The slideshow's pick (Media Hub, Home) from [items], the [type] row in
+  /// its order (best known first): of its first [slidePool] (never a title
+  /// nobody knows) the [slideCount] with the newest day ([HubReleaseNote]),
+  /// shuffled once a day: the same all day, another order and, as titles
+  /// come out, other titles the next (owner, 2026-12-16: the same slides for
+  /// two weeks, the month's biggest on top for all their 30 days). The rows
+  /// keep their own order.
+  static List<ArchiveMeta> slidesOf(List<ArchiveMeta> items, ArchiveType type,
+      {DateTime? now}) {
+    String date(ArchiveMeta m) => noteOf(m.id)?.date ?? m.released ?? '';
+    final pool = items.take(slidePool).toList();
+    final newest = [for (var i = 0; i < pool.length; i++) i]..sort((a, b) {
+        final byDate = date(pool[b]).compareTo(date(pool[a]));
+        return byDate != 0 ? byDate : a.compareTo(b);
+      });
+    // By id before the shuffle: votes moving during the day reorder the row,
+    // not the slides.
+    final picked = [for (final i in newest.take(slideCount)) pool[i]]
+      ..sort((a, b) => a.id.compareTo(b.id));
+    // FNV-1a: the same seed for the same day in every run.
+    var seed = 0x811c9dc5;
+    for (final unit in '${dayOf(now)}|${type.wire}'.codeUnits) {
+      seed = ((seed ^ unit) * 0x01000193) & 0xffffffff;
+    }
+    return picked..shuffle(math.Random(seed));
+  }
+
+  /// The day [slidesOf] shuffles by: a page kept open past midnight asks
+  /// again.
+  static String dayOf([DateTime? now]) => _date(now ?? DateTime.now());
 
   /// The [type] row, asked once a day (the row cache keeps it across
   /// starts). [tmdbKey]: the viewer's TMDB key (films from TMDB);

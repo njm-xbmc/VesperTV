@@ -126,6 +126,16 @@
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="${linkScheme}" android:host="play"/>
             </intent-filter>
+            <!-- A link that opens one movie or show's page by its TMDB / IMDb id
+                 (Vesper Home and other launchers): vespertv://title?type=movie
+                 &imdb=tt...&tmdb=... (lib/services/title_link.dart). The viewer
+                 picks the source there; nothing plays by itself. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="${linkScheme}" android:host="title"/>
+            </intent-filter>
             <!-- Sync > Link a device's QR, scanned with a phone's camera:
                  https://pair.vespertv.app/sync#<16-digit code> opens the app
                  (verified by the relay's /.well-known/assetlinks.json), and
@@ -143,6 +153,14 @@
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="${linkScheme}" android:host="sync"/>
+            </intent-filter>
+            <!-- Vesper Remote (a phone): its shortcuts open the app with
+                 vespertv://remote (RemoteShortcut.kt); adb or another app can
+                 too. Not BROWSABLE: a web page can't. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:scheme="${linkScheme}" android:host="remote"/>
             </intent-filter>
             <!-- V-Musik > YouTube Music account > Use your phone: the page the
                  TV serves on the Wi-Fi opens this app on the phone with
@@ -215,6 +233,8 @@
         </service>
         <receiver android:name=".SportsAlarmReceiver" android:exported="false"/>
         <receiver android:name=".RecorderAlarmReceiver" android:exported="false"/>
+        <!-- Playlist Manager > Update content at a set time (ContentTimeAlarm.kt). -->
+        <receiver android:name=".ContentTimeReceiver" android:exported="false"/>
         <!-- Add-on installs through an install session (SessionInstall.kt). -->
         <receiver android:name=".SessionInstallReceiver" android:exported="false"/>
         <!-- Clears the launcher's "Live now in Sports" row once the app stops
@@ -232,6 +252,7 @@
         <receiver android:name=".WorkClockReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.TIME_SET"/>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
             </intent-filter>
         </receiver>
         <!-- Don't delete the meta-data below.

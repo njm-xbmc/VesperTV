@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 import 'live_loop_watch.dart';
+import 'stream_dashboard/stream_dashboard.dart';
+import 'stream_dashboard/stream_history.dart';
 
 /// What [LiveFreezeGuard] watches: the live player now ([key] = player +
 /// channel, a new key starts over), the channel alone (a reload's new player
@@ -139,6 +141,7 @@ class LiveFreezeGuard {
     }
     _reloads.add(now);
     debugPrint('LiveFreeze: $why, reloading');
+    StreamDashboard.instance.note(StreamEventKind.freeze, why);
     await reload();
     _lastFrames = null;
     return true;
@@ -236,6 +239,8 @@ class LiveFreezeGuard {
         _step = 1;
         debugPrint('LiveFreeze: picture stuck ${stuckFor}s, $secs s buffered, '
             'Pause/Play');
+        StreamDashboard.instance.note(StreamEventKind.freeze,
+            'picture stuck ${stuckFor}s, $secs s buffered, Pause/Play');
         await nudge();
       } else if (_step == 1) {
         _step = await _reload('still stuck after Pause/Play') ? 2 : 3;

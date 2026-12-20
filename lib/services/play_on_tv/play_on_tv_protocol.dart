@@ -85,6 +85,11 @@ enum PlayOnTvResult {
   /// remembered. A phone from before this reads it as [failed].
   notready,
 
+  /// Sent through a profile's own sync while the TV is on another profile:
+  /// switch to it on the TV first. A phone from before this reads it as
+  /// [failed].
+  otherprofile,
+
   // Only on the phone (never sent by a TV):
 
   /// VesperTV isn't open on the TV (the relay says so).
@@ -714,7 +719,13 @@ class PlayOnTvSyncAccess {
     required this.deviceId,
     required this.keys,
     this.relayRoot,
+    this.viewer,
   });
+
+  /// Null = the household's sync; else the profile (this device's id for
+  /// it) whose own sync this is: what comes through it plays only for that
+  /// profile.
+  final String? viewer;
 
   /// The sync's id and write token on the relay (`VaultKeys` of the
   /// secret) and this device's raw place id (`X-Sync-Device`).
