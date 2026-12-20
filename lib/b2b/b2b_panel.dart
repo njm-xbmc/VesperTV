@@ -22,6 +22,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'nuvio_plugins.dart';
 import 'source_priority.dart';
+import 'sports_policy.dart';
+import '../services/playlist_dns.dart';
 import '../models/archive_models.dart';
 import '../models/playlist_profile.dart';
 import '../services/app_preferences.dart';
@@ -186,6 +188,7 @@ class B2BPanel {
       if (l is Map) _links = {for (final e in l.entries) '${e.key}': '${e.value}'};
     } catch (_) {}
     unawaited(SourcePriority.instance.load());
+    unawaited(B2BSports.load());
     var id = _prefs!.getString(_kDevice) ?? '';
     if (id.isEmpty) {
       final r = Random.secure();
@@ -366,12 +369,19 @@ class B2BPanel {
           createdAt: DateTime.now(),
           autoSync: true,
         );
+    final ua = _panelUserAgent(data);
+    final withUa = ua == null
+        ? base
+        : ua.preset == null
+            ? base.copyWith(clearUserAgent: true)
+            : base.copyWith(
+                userAgentPreset: ua.preset, userAgentCustom: ua.custom ?? '');
     if ('${data['type'] ?? 'xtream'}' == 'm3u') {
-      return base.withLogin(
+      return withUa.withLogin(
           name: name, mode: 'm3u', m3uUrl: server, epgUrl: panelEpg);
     }
     final s = XtreamHelper.normalizeServer(server);
-    return base.withLogin(
+    return withUa.withLogin(
       name: name,
       mode: 'xtream',
       xtreamServer: s,
@@ -400,6 +410,8 @@ class B2BPanel {
         old.m3uUrl != next.m3uUrl ||
         old.epgUrl != next.epgUrl ||
         old.name != next.name ||
+        old.userAgentPreset != next.userAgentPreset ||
+        old.userAgentCustom != next.userAgentCustom ||
         !old.enabled;
     if (changed) await manager.updatePlaylist(next.copyWith(enabled: true));
     return changed;
@@ -416,6 +428,8 @@ class B2BPanel {
   /// the panel turned B2B Vod off. An answer without 'vod' changes nothing.
   Future<void> syncVod(ArchiveService hub, Map<String, dynamic> data) async {
     unawaited(applyLinks(data));
+    unawaited(_applySports(data));
+    unawaited(_applyDns(data));
     unawaited(NuvioPlugins.instance.attach(hub));
     if (data.containsKey('score')) {
       unawaited(SourcePriority.instance.setRules(data['score']));
@@ -460,6 +474,56 @@ class B2BPanel {
       unawaited(_report('could not add it',
           text.length > 300 ? text.substring(0, 300) : text));
     }
+  }
+
+  // --- Sports and the playlist's DNS from the panel ------------------------
+
+  static const _kSportsCat = 'b2b_sports_catalog_sent';
+
+  /// The panel's Sports page choice, and the app's league list for that page
+  /// (sent when the panel has none or this build knows other leagues).
+  Future<void> _applySports(Map<String, dynamic> data) async {
+    if (data.containsKey('sports')) await B2BSports.apply(data['sports']);
+    final ver = B2BSports.catalogVersion();
+    if (data['sports_catalog_needed'] != true &&
+        _prefs?.getString(_kSportsCat) == ver) {
+      return;
+    }
+    final r = await _post('sports.php', {
+      'catalog': jsonEncode(B2BSports.catalog()),
+      'version': ver,
+    });
+    if (r?['ok'] == true) await _prefs?.setString(_kSportsCat, ver);
+  }
+
+  /// VESPER TV app page > Playlist settings: the DNS lookup of the panel's
+  /// playlist ('' = left to the viewer).
+  Future<void> _applyDns(Map<String, dynamic> data) async {
+    final p = data['playlist'];
+    if (p is! Map) return;
+    final choice = switch ('${p['dns'] ?? ''}') {
+      'system' => PlaylistDnsChoice.system,
+      'cloudflare' => PlaylistDnsChoice.cloudflare,
+      'google' => PlaylistDnsChoice.google,
+      _ => null,
+    };
+    if (choice == null || !PlaylistDns.supported) return;
+    if (PlaylistDns.instance.choiceFor(playlistId) == choice) return;
+    await PlaylistDns.instance.setChoice(playlistId, choice);
+  }
+
+  /// The panel's User agent for its playlist: null = left to the viewer.
+  ({String? preset, String? custom})? _panelUserAgent(Map<String, dynamic> data) {
+    final p = data['playlist'];
+    if (p is! Map) return null;
+    final ua = '${p['ua'] ?? ''}'.trim();
+    if (ua.isEmpty) return null;
+    if (ua == 'default') return (preset: null, custom: null);
+    if (ua == 'custom') {
+      final c = '${p['ua_custom'] ?? ''}'.trim();
+      return c.isEmpty ? null : (preset: 'custom', custom: c);
+    }
+    return (preset: ua, custom: null);
   }
 
   /// The panel's default theme (App settings > Default theme). Applied when

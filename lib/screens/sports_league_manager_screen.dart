@@ -12,6 +12,7 @@ import '../widgets/settings_scaffold.dart';
 import '../widgets/sports_widgets.dart';
 import '../widgets/game_score_alert_menu_tile.dart';
 import '../widgets/tv_menu_tile.dart';
+import '../b2b/sports_policy.dart';
 import '../l10n/l10n.dart';
 
 const _bankSports = [
@@ -102,17 +103,24 @@ class _SportsLeagueManagerScreenState extends State<SportsLeagueManagerScreen> {
   }
 
   bool _isAvailable(String id) =>
-      kSportsLeagues.any((l) => l.id == id) || _added.contains(id);
+      B2BSports.allows(id) &&
+      (kSportsLeagues.any((l) => l.id == id) || _added.contains(id));
 
+  // B2B VESPER TV: leagues the panel hides aren't listed at all.
   List<SportsLeague> get _yours => [
-        ...kSportsLeagues,
-        for (final id in _added) sportsLeagueById(id)!,
+        for (final l in kSportsLeagues)
+          if (B2BSports.allows(l.id)) l,
+        for (final id in _added)
+          if (B2BSports.allows(id)) sportsLeagueById(id)!,
       ];
 
   List<SportsLeague> get _bank => [
         for (final (sport, _) in _bankSports)
           for (final l in kSportsLeagueBank)
-            if (_bankSport(l) == sport && !_added.contains(l.id)) l
+            if (_bankSport(l) == sport &&
+                !_added.contains(l.id) &&
+                B2BSports.allows(l.id))
+              l
       ];
 
   /// The exact visible row order, including sport headers. Collapsed leagues

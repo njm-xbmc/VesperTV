@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/game_highlight.dart';
 import '../models/sports.dart';
+import '../b2b/sports_policy.dart';
 import '../l10n/l10n.dart';
 import '../utils/constants.dart';
 import 'cfl_source.dart';
@@ -19,14 +20,41 @@ import 'storage_service.dart';
 /// added from the League bank (defaults when nothing usable is saved).
 /// Shared by the Sports tab and the player's side panel.
 List<SportsLeague> savedSportsLeagues(StorageService storage) {
+  // B2B VESPER TV: the panel's Sports page decides (b2b/sports_policy.dart).
+  final panel = B2BSports.listFor(
+      storage.getActiveViewerId(), storage.getSportsLeagues());
+  if (panel != null) {
+    if (panel.reset) {
+      final bank = {for (final l in kSportsLeagueBank) l.id};
+      storage.setSportsLeagues(panel.ids);
+      storage.setSportsAddedLeagues(
+          [for (final id in panel.ids) if (bank.contains(id)) id]);
+    }
+    if (B2BSports.locked) {
+      final locked = [
+        for (final id in panel.ids)
+          if (sportsLeagueById(id) case final l?) l
+      ];
+      if (locked.isNotEmpty) return locked;
+    }
+  }
   final added = storage.getSportsAddedLeagues();
   final leagues = [
     for (final id in storage.getSportsLeagues() ?? kDefaultSportsLeagueIds)
       if (sportsLeagueById(id) case final l?)
-        if (l.isBase || added.contains(id)) l,
+        if ((l.isBase || added.contains(id)) && B2BSports.allows(id)) l,
   ];
-  return leagues.isNotEmpty
-      ? leagues
+  if (leagues.isNotEmpty) return leagues;
+  final defaults = [
+    for (final id in kDefaultSportsLeagueIds)
+      if (B2BSports.allows(id)) sportsLeagueById(id)!
+  ];
+  if (defaults.isNotEmpty) return defaults;
+  final ticked = [
+    for (final id in B2BSports.ticked.take(8)) sportsLeagueById(id)!
+  ];
+  return ticked.isNotEmpty
+      ? ticked
       : [for (final id in kDefaultSportsLeagueIds) sportsLeagueById(id)!];
 }
 
