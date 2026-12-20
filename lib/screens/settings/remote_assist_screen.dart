@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../services/phone_pairing_service.dart';
 import '../../l10n/l10n.dart';
 import '../../services/remote_assist/assist_host.dart';
 import '../../widgets/mode_button.dart';
@@ -143,7 +144,9 @@ class _RemoteAssistScreenState extends State<RemoteAssistScreen> {
       case AssistHostState.waiting:
         children.addAll([
           Text(
-            tr('Give this code to the person helping you. They open VesperTV > Settings > Help > Remote assistance > Help someone, or pair.vespertv.app/help on a phone or computer.'),
+            tr('Give this code to the person helping you. They open VesperTV > Settings > Help > Remote assistance > Help someone, or pair.vespertv.app/help on a phone or computer.')
+                .replaceAll('pair.vespertv.app', kPairRelayHost)
+                .replaceAll('VesperTV >', 'B2B VESPER TV >'),
             style: text.bodyMedium,
           ),
           const SizedBox(height: 20),

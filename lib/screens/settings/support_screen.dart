@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../b2b/b2b_panel.dart';
 import '../../l10n/l10n.dart';
 import '../../services/app_preferences.dart';
 import '../../widgets/settings_scaffold.dart';
@@ -14,7 +15,8 @@ import '../../widgets/settings_scaffold.dart';
 class SupportScreen extends StatelessWidget {
   const SupportScreen({super.key});
 
-  static const url = 'https://vespertv.app/support.html';
+  static String get url =>
+      B2BPanel.instance.link('support') ?? 'https://vespertv.app/support.html';
 
   @override
   Widget build(BuildContext context) {
@@ -26,8 +28,10 @@ class SupportScreen extends StatelessWidget {
           shrinkWrap: true,
         padding: const EdgeInsets.all(16),
         children: [
-          Text(tr(
-              'VesperTV is free and always will be: no ads, no tracking, no paid features. The support page shows how you can help pay for the server, the website and development.')),
+          Text(B2BPanel.instance.link('support') != null
+              ? 'Questions or a problem with your service? Scan the code or open the link to reach us.'
+              : tr(
+                  'VesperTV is free and always will be: no ads, no tracking, no paid features. The support page shows how you can help pay for the server, the website and development.')),
           const SizedBox(height: 20),
           Wrap(
             spacing: 24,
@@ -45,7 +49,7 @@ class SupportScreen extends StatelessWidget {
                 children: [
                   Text(tr('Scan with your phone, or open')),
                   const SizedBox(height: 4),
-                  const SelectableText('vespertv.app/support.html',
+                  SelectableText(url.replaceFirst(RegExp(r'^https?://'), ''),
                       style:
                           TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                   if (!tv) ...[

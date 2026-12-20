@@ -57,7 +57,9 @@ android {
             // stable app's cards would ask which app opens them.
             "linkScheme" to (if (vesperAlpha) "vespertv-alpha" else "vespertv"),
             // The phone-camera sync link stays the regular app's (verified for it only).
-            "pairHost" to (if (vesperAlpha) "alpha.pair.vespertv.app" else "pair.vespertv.app"),
+            // B2B: the owner's own relay (b2b-android.yml sets VESPER_PAIR_HOST)
+            "pairHost" to (System.getenv("VESPER_PAIR_HOST")?.takeIf { it.isNotBlank() }
+                ?: if (vesperAlpha) "alpha.pair.vespertv.app" else "pair.vespertv.app"),
         )
         // The TV launcher's search (res/xml/searchable.xml, LauncherSearchProvider.kt): an XML
         // resource can't read manifest placeholders, so the provider's authority comes from here.

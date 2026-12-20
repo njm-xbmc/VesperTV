@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../b2b/b2b_panel.dart';
 import '../models/archive_models.dart';
 
 /// App ids from the owner's Trakt / Simkl developer pages (public — they
@@ -12,13 +13,22 @@ import '../models/archive_models.dart';
 /// client — device sign-in and refresh take the client id alone (checked
 /// against the live API, 2026-10-19) — and the Simkl app is AUTH V2 of type
 /// "TV, devices & command line" (device flow at /oauth2/, no secret).
-const String kTraktClientId = 'tlQvMtQLHSWR4BkAIq5GW-1Wlt3vNR-y3-1EObmeXNo';
-const String kSimklClientId =
+// B2B: the panel's own Trakt / Simkl apps (VESPER TV app page > Links &
+// accounts), else VesperTV's.
+String get kTraktClientId =>
+    B2BPanel.instance.link('trakt_id') ??
+    'tlQvMtQLHSWR4BkAIq5GW-1Wlt3vNR-y3-1EObmeXNo';
+String get kSimklClientId =>
+    B2BPanel.instance.link('simkl_id') ??
     '3a52e9ae19612f2c38d983b9a46538e09dfd767842eb4e112ea4333e799df56f';
 
 /// Must equal the redirect URI registered on developer.trakt.tv (a
 /// Production app needs an https one; the device flow never redirects).
-const String kTraktRedirectUri = 'https://vespertv.app/trakt';
+String get kTraktRedirectUri =>
+    B2BPanel.instance.link('trakt_redirect') ??
+    (B2BPanel.instance.link('trakt_id') != null
+        ? 'urn:ietf:wg:oauth:2.0:oob'
+        : 'https://vespertv.app/trakt');
 
 /// The device sign-in did not finish: code expired, denied, or used.
 class TrackerAuthException implements Exception {

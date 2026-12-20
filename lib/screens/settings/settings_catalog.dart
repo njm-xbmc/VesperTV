@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../b2b/b2b_panel.dart';
+import '../../services/phone_pairing_service.dart';
 import '../../services/music/music_player.dart';
 import '../music/music_settings_screen.dart';
 import '../../l10n/l10n.dart';
@@ -2892,20 +2894,29 @@ class SettingsCatalog {
                   title: tr('Remote tips'),
                   subtitle: tr('Every hold menu and shortcut, on your phone'),
                   page: (_) => const RemoteTipsScreen()),
-            if (!appStoreBuild)
+            // B2B: only the panel's own community link (none = no row).
+            if (!appStoreBuild &&
+                (!B2BPanel.instance.configured ||
+                    B2BPanel.instance.link('community') != null))
               SettingsLink(
                   id: 'discord',
                   floating: true,
                   icon: Icons.forum_outlined,
-                  title: tr('Discord'),
-                  subtitle: tr('Direct support through Discord'),
+                  title: B2BPanel.instance.configured
+                      ? 'Community'
+                      : tr('Discord'),
+                  subtitle: B2BPanel.instance.configured
+                      ? 'Join us for news and help'
+                      : tr('Direct support through Discord'),
                   page: (_) => const CommunityScreen()),
             SettingsLink(
                 id: 'send_log',
                 floating: true,
                 icon: Icons.bug_report_outlined,
                 title: tr('Send log'),
-                subtitle: tr('Send the app\'s log to the developer'),
+                subtitle: B2BPanel.instance.configured
+                    ? 'Send the app\'s log to your service'
+                    : tr('Send the app\'s log to the developer'),
                 page: (_) => const SendLogScreen()),
             // Owner, 2026-12-09: a family member helps from their own box or
             // phone (dev-notes/remote-assist.md). Presses can only be
@@ -2922,7 +2933,7 @@ class SettingsCatalog {
                   subtitle:
                       tr('Get help, or help someone from your phone or TV'),
                   help: tr(
-                      'Get help shows a code. The person helping types it in VesperTV (Settings > Help > Remote assistance > Help someone) or at pair.vespertv.app/help, then sees this screen and presses its buttons. You say yes first, and you can stop it any time. Help someone is the other way round: you see their VesperTV and press its buttons.'),
+                      'Get help shows a code. The person helping types it in VesperTV (Settings > Help > Remote assistance > Help someone) or at pair.vespertv.app/help, then sees this screen and presses its buttons. You say yes first, and you can stop it any time. Help someone is the other way round: you see their VesperTV and press its buttons.').replaceAll('pair.vespertv.app', kPairRelayHost),
                   options: [
                     SettingsOption('get_help', tr('Get help'),
                         subtitle: tr(
@@ -2966,15 +2977,26 @@ class SettingsCatalog {
                 page: (_) => const SpeedTestScreen()),
             // App Store rules: donations only through Apple's in-app
             // purchase, never a link out.
-            if (!appStoreBuild)
+            // B2B: the panel's own support link (none = no row).
+            if (!appStoreBuild &&
+                (!B2BPanel.instance.configured ||
+                    B2BPanel.instance.link('support') != null))
               SettingsLink(
                   id: 'support',
                   floating: true,
-                  icon: Icons.favorite_outline,
-                  title: tr('Support VesperTV'),
-                  subtitle: tr('How you can help'),
-                  help: tr(
-                      'VesperTV is free, with no ads. See how you can help keep it running.'),
+                  icon: B2BPanel.instance.configured
+                      ? Icons.support_agent
+                      : Icons.favorite_outline,
+                  title: B2BPanel.instance.configured
+                      ? 'Contact us'
+                      : tr('Support VesperTV'),
+                  subtitle: B2BPanel.instance.configured
+                      ? 'Help with your service'
+                      : tr('How you can help'),
+                  help: B2BPanel.instance.configured
+                      ? 'Scan the code to reach us.'
+                      : tr(
+                          'VesperTV is free, with no ads. See how you can help keep it running.'),
                   page: (_) => const SupportScreen()),
             // Owner, 2026-12-11: the first-setup walkthrough, again from
             // its first page (dev-notes/walkthrough.md).

@@ -17,6 +17,10 @@ const String kPairRelayBase = String.fromEnvironment('VESPER_PAIR_RELAY',
     // Only a developer's local relay test overrides it (--dart-define).
     defaultValue: 'https://pair.vespertv.app');
 
+/// The relay's host name, for texts that tell people where to go (B2B: the
+/// owner's own relay).
+String get kPairRelayHost => Uri.parse(kPairRelayBase).host;
+
 /// Sent on every app call to the relay so it can tell the official app from
 /// forks that kept [kPairRelayBase] (forks must run their own relay, see
 /// `tools/pair_relay/README.md`). Not a secret — it only stops casual reuse.

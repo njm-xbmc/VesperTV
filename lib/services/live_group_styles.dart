@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
+import '../b2b/b2b_panel.dart';
 import '../l10n/l10n.dart';
 import 'live_style_scene.dart';
 
@@ -297,8 +298,9 @@ class LiveGroupStyles {
   static const engine = 2;
 
   /// A test build can point at a PC (`--dart-define=VESPER_STYLES_URL=...`).
-  static const bankUrl = String.fromEnvironment('VESPER_STYLES_URL',
-      defaultValue: 'https://vespertv.app/styles/group-styles.json');
+  static String get bankUrl => B2BPanel.site('styles/group-styles.json',
+      const String.fromEnvironment('VESPER_STYLES_URL',
+          defaultValue: 'https://vespertv.app/styles/group-styles.json'));
 
   static const _fileName = 'live_group_styles.json';
   static const _refreshAfter = Duration(hours: 24);

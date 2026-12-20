@@ -32,7 +32,9 @@ jobs:
           cache: true
       - run: flutter pub get
       - name: Build APK
-        run: flutter build apk --release --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }} 2>&1 | tee build.log
+        run: flutter build apk --release --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=VESPER_PAIR_RELAY=https://${{ vars.B2B_RELAY_HOST || 'b2bvesper-relay.fly.dev' }} 2>&1 | tee build.log
+        env:
+          VESPER_PAIR_HOST: ${{ vars.B2B_RELAY_HOST || 'b2bvesper-relay.fly.dev' }}
       - name: Keep the build log on failure
         if: failure()
         env:

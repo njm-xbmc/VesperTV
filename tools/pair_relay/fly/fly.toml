@@ -1,0 +1,29 @@
+# Deployed by .github/workflows/b2b-relay.yml (the app name comes from there).
+primary_region = "lhr"
+
+[build]
+  dockerfile = "tools/pair_relay/fly/Dockerfile"
+
+[env]
+  PAIR_APP_PACKAGE = "b2b.vesper.tv"
+  PAIR_APP_CERT = "6E:CE:77:02:51:DE:DF:41:6C:A0:51:6A:30:24:48:A0:27:A8:86:CE:95:51:80:5B:39:93:9D:9D:2C:83:60:EA"
+
+[mounts]
+  source = "relay_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # Sleeps when nobody uses it; the first call wakes it (a second or two).
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 200
+    hard_limit = 400
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../b2b/b2b_panel.dart';
 import '../../l10n/l10n.dart';
 import '../../services/app_preferences.dart';
 import '../../widgets/settings_scaffold.dart';
@@ -14,7 +15,8 @@ import '../../widgets/settings_scaffold.dart';
 class RemoteTipsScreen extends StatelessWidget {
   const RemoteTipsScreen({super.key});
 
-  static const url = 'https://vespertv.app/remote.html';
+  static String get url =>
+      B2BPanel.site('remote.html', 'https://vespertv.app/remote.html');
 
   @override
   Widget build(BuildContext context) {
@@ -46,7 +48,7 @@ class RemoteTipsScreen extends StatelessWidget {
                 children: [
                   Text(tr('Scan with your phone, or open')),
                   const SizedBox(height: 4),
-                  const SelectableText('vespertv.app/remote.html',
+                  SelectableText(url.replaceFirst(RegExp(r'^https?://'), ''),
                       style:
                           TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                   if (!tv) ...[

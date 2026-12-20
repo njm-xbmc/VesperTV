@@ -130,16 +130,19 @@ SYNC_PAGE = os.environ.get(
     "PAIR_SYNC_PAGE", os.path.join(os.path.dirname(__file__), "sync.html"))
 ASSIST_PAGE = os.environ.get(
     "PAIR_ASSIST_PAGE", os.path.join(os.path.dirname(__file__), "assist.html"))
+# A fork running its own relay (B2B VESPER TV on Fly.io) sets its own app.
+_APP_PACKAGE = os.environ.get("PAIR_APP_PACKAGE", "com.nox.nox_iptv")
+_APP_CERT = os.environ.get(
+    "PAIR_APP_CERT",
+    "C9:2A:34:6A:C5:B6:19:1A:37:3B:35:72:FA:0F:BD:72:"
+    "AB:DD:5F:64:DB:49:7B:D3:21:61:7B:8C:C4:56:24:31")
 ASSET_LINKS = json.dumps([{
     "relation": ["delegate_permission/common.handle_all_urls"],
     "target": {
         "namespace": "android_app",
-        "package_name": "com.nox.nox_iptv",
+        "package_name": _APP_PACKAGE,
         # The release signing certificate (CLAUDE.md §5).
-        "sha256_cert_fingerprints": [
-            "C9:2A:34:6A:C5:B6:19:1A:37:3B:35:72:FA:0F:BD:72:"
-            "AB:DD:5F:64:DB:49:7B:D3:21:61:7B:8C:C4:56:24:31"
-        ],
+        "sha256_cert_fingerprints": [_APP_CERT],
     },
 }]).encode()
 TTL = 600            # seconds a blob may wait for its TV
@@ -644,7 +647,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(400)
         if length > LOG_MAX_BODY:
             return self._send(413)
-        ip = self.headers.get("X-Real-IP") or self.client_address[0]
+        ip = self.headers.get("Fly-Client-IP") or self.headers.get("X-Real-IP") or self.client_address[0]
         now = time.time()
         with _log_lock:
             for k in [k for k, v in _log_hits.items() if v[-1] < now - 3600]:
@@ -718,7 +721,7 @@ class Handler(BaseHTTPRequestHandler):
     def _sync_rate_ok(self):
         """False (429 sent) past SYNC_PER_HOUR requests from this IP this
         hour. Counted in memory only; nothing about the IP is written."""
-        ip = self.headers.get("X-Real-IP") or self.client_address[0]
+        ip = self.headers.get("Fly-Client-IP") or self.headers.get("X-Real-IP") or self.client_address[0]
         bucket = int(time.time() // 3600)
         with _log_lock:
             for k in [k for k, (b, _) in _sync_hits.items() if b != bucket]:

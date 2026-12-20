@@ -88,7 +88,7 @@ def _unb64(text):
 
 
 def _ip(h):
-    return h.headers.get("X-Real-IP") or h.client_address[0]
+    return h.headers.get("Fly-Client-IP") or h.headers.get("X-Real-IP") or h.client_address[0]
 
 
 def _count(kind, ip, limit, add=True, clock=time.time):

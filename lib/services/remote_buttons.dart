@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
+import '../b2b/b2b_panel.dart';
 import '../utils/constants.dart';
 import 'app_update_service.dart';
 import 'external_player.dart';
@@ -655,8 +656,8 @@ class RemoteKeys {
   /// Where the add-on downloads from: small, signed with VesperTV's key,
   /// served by the site (docs/addons/), never attached to a GitHub release
   /// (the updater installs a release's first .apk).
-  static const addonUrl =
-      'https://vespertv.app/addons/VesperTV-remote-buttons.apk';
+  static String get addonUrl => B2BPanel.site('addons/VesperTV-remote-buttons.apk',
+      'https://vespertv.app/addons/VesperTV-remote-buttons.apk');
 
   /// Null off Android. installed = the add-on is on this device; enabled =
   /// switched on in Android's settings; connected = running (on but not

@@ -129,6 +129,29 @@ class B2BPanel {
   /// False in a build without the panel's address: the app then works as
   /// plain VesperTV (Add Playlist).
   bool get configured => _url.isNotEmpty && _key.isNotEmpty;
+
+  /// A file on the panel's site folder (b2b_vesper/site/...), else
+  /// [fallback] (a build without a panel).
+  static String site(String path, String fallback) {
+    final p = instance;
+    return p.configured ? '${p._url}/site/$path' : fallback;
+  }
+
+  // Links and accounts from the panel (VESPER TV app page > Links &
+  // accounts); null = not set there.
+  static const _kLinks = 'b2b_links';
+  Map<String, String> _links = {};
+  String? link(String key) {
+    final v = _links[key]?.trim() ?? '';
+    return v.isEmpty ? null : v;
+  }
+
+  Future<void> applyLinks(Map<String, dynamic> data) async {
+    final l = data['links'];
+    if (l is! Map) return;
+    _links = {for (final e in l.entries) '${e.key}': '${e.value ?? ''}'};
+    await _prefs?.setString(_kLinks, jsonEncode(_links));
+  }
   String get panelUrl => _url;
 
   String get user => _prefs?.getString(_kUser) ?? '';
@@ -158,6 +181,10 @@ class B2BPanel {
       _key = '${json['key'] ?? ''}'.trim();
     } catch (_) {}
     _prefs = await SharedPreferences.getInstance();
+    try {
+      final l = jsonDecode(_prefs!.getString(_kLinks) ?? '{}');
+      if (l is Map) _links = {for (final e in l.entries) '${e.key}': '${e.value}'};
+    } catch (_) {}
     unawaited(SourcePriority.instance.load());
     var id = _prefs!.getString(_kDevice) ?? '';
     if (id.isEmpty) {
@@ -388,6 +415,7 @@ class B2BPanel {
   /// lists, VIP lists and sources follow the login), or takes it away when
   /// the panel turned B2B Vod off. An answer without 'vod' changes nothing.
   Future<void> syncVod(ArchiveService hub, Map<String, dynamic> data) async {
+    unawaited(applyLinks(data));
     unawaited(NuvioPlugins.instance.attach(hub));
     if (data.containsKey('score')) {
       unawaited(SourcePriority.instance.setRules(data['score']));

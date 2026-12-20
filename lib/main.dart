@@ -199,6 +199,8 @@ Future<void> _appleTvSetup() async {
 Future<void> _main() async {
   PerfDiagnostics.markLaunch();
   WidgetsFlutterBinding.ensureInitialized();
+  // B2B: the panel's address first, so files and links come from it.
+  await B2BPanel.instance.load();
   // sqflite's "database has been locked for 10 s" warning, once per waiting
   // call, counted instead: one `DbLocks:` line per 10 s (LOG-QTEEMX: a flood
   // filled Send log and hid the launch). Before the first database opens.

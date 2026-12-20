@@ -4,6 +4,8 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
+import '../b2b/b2b_panel.dart';
+
 /// Automatic per-device defaults: a list of known boxes that need a
 /// setting turned on (e.g. a Fire TV Cube that keeps the live picture on
 /// top of other pages). A matching rule only changes the *default*; a
@@ -15,7 +17,8 @@ import 'package:http/http.dart' as http;
 /// same id, so a bad entry can be corrected without a release (an empty
 /// `set` turns it off).
 class DeviceDefaults {
-  static const remoteUrl = 'https://vespertv.app/device-defaults.json';
+  static String get remoteUrl => B2BPanel.site(
+      'device-defaults.json', 'https://vespertv.app/device-defaults.json');
 
   /// Settings a rule may turn on. Anything else in a rule is ignored.
   static const compatVideo = 'compatVideo';

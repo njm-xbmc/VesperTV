@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
+import '../b2b/b2b_panel.dart';
 import 'remote_buttons.dart' show AddonInstall, RemoteKeys;
 
 /// The "VesperTV Sports helper" add-on (android/sportshelper, 2026-12-03).
@@ -26,8 +27,8 @@ class SportsHelper {
 
   /// Where Settings downloads it (docs/addons on vespertv.app; never a
   /// GitHub release asset: the updater installs a release's first .apk).
-  static const addonUrl =
-      'https://vespertv.app/addons/VesperTV-sports-helper.apk';
+  static String get addonUrl => B2BPanel.site('addons/VesperTV-sports-helper.apk',
+      'https://vespertv.app/addons/VesperTV-sports-helper.apk');
 
   /// The hosts the add-on fetches (its HelperRules.ALLOWED): change both.
   static const hosts = {
