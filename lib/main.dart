@@ -896,6 +896,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         case B2BState.ok:
           await panel.applyPlaylist(_playlistManager, c.data);
           await panel.applyTheme(_preferences, c.data);
+          await panel.applyOnDemand(_preferences, c.data);
           await panel.applyTmdbKey(_storage, c.data);
           unawaited(panel.syncVod(_archiveService, c.data));
           return;
@@ -922,6 +923,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   Future<void> _b2bSignedIn(Map<String, dynamic> data) async {
     await B2BPanel.instance.applyPlaylist(_playlistManager, data);
     await B2BPanel.instance.applyTheme(_preferences, data);
+    await B2BPanel.instance.applyOnDemand(_preferences, data);
     await B2BPanel.instance.applyTmdbKey(_storage, data);
     unawaited(B2BPanel.instance.syncVod(_archiveService, data));
     _b2bLocked = null;

@@ -23,6 +23,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'nuvio_plugins.dart';
 import 'source_priority.dart';
 import 'sports_policy.dart';
+import 'panel_flags.dart';
 import '../services/playlist_dns.dart';
 import '../models/archive_models.dart';
 import '../models/playlist_profile.dart';
@@ -189,6 +190,8 @@ class B2BPanel {
     } catch (_) {}
     unawaited(SourcePriority.instance.load());
     unawaited(B2BSports.load());
+    B2BPanelFlags.hideOnDemand =
+        _prefs?.getBool(B2BPanelFlags.kHideOnDemand) ?? false;
     var id = _prefs!.getString(_kDevice) ?? '';
     if (id.isEmpty) {
       final r = Random.secure();
@@ -520,6 +523,17 @@ class B2BPanel {
       return c.isEmpty ? null : (preset: 'custom', custom: c);
     }
     return (preset: ua, custom: null);
+  }
+
+  /// VESPER TV app page > On Demand: hide the provider's Movies / TV Shows
+  /// (the On Demand tab) for everyone; off = each viewer's own Tabs choice.
+  Future<void> applyOnDemand(AppPreferences prefs, Map<String, dynamic> data) async {
+    if (!data.containsKey('hide_on_demand')) return;
+    final hide = data['hide_on_demand'] == true;
+    if (hide == B2BPanelFlags.hideOnDemand) return;
+    B2BPanelFlags.hideOnDemand = hide;
+    await _prefs?.setBool(B2BPanelFlags.kHideOnDemand, hide);
+    prefs.refreshOnDemand();
   }
 
   /// The panel's default theme (App settings > Default theme). Applied when

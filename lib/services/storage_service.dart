@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart'
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../b2b/panel_flags.dart';
 import '../models/channel.dart';
 import '../models/playlist_profile.dart';
 import '../models/viewer_profile.dart';
@@ -927,11 +928,13 @@ class StorageService {
 
   /// Separate Movies / TV Shows switches; unset = the old combined one.
   bool getHideMovies() =>
-      _prefs.getBool(_vk(AppConstants.keyHideMovies)) ?? getHideMoviesShows();
+      B2BPanelFlags.hideOnDemand ||
+      (_prefs.getBool(_vk(AppConstants.keyHideMovies)) ?? getHideMoviesShows());
   Future<void> setHideMovies(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyHideMovies), value);
   bool getHideShows() =>
-      _prefs.getBool(_vk(AppConstants.keyHideShows)) ?? getHideMoviesShows();
+      B2BPanelFlags.hideOnDemand ||
+      (_prefs.getBool(_vk(AppConstants.keyHideShows)) ?? getHideMoviesShows());
   Future<void> setHideShows(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyHideShows), value);
   bool getVideoFill() => _prefs.getBool(AppConstants.keyVideoFill) ?? false;

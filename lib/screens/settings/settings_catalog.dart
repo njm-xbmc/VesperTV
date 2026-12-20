@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../b2b/b2b_panel.dart';
+import '../../b2b/panel_flags.dart';
 import '../../services/phone_pairing_service.dart';
 import '../../services/music/music_player.dart';
 import '../music/music_settings_screen.dart';
@@ -951,6 +952,8 @@ class SettingsCatalog {
               tr('Removes the Live TV tab.'),
               !prefs.hideLiveTv,
               (v) => prefs.setHideLiveTv(!v)),
+          // B2B VESPER TV: the panel hid On Demand for everyone.
+          if (!B2BPanelFlags.hideOnDemand)
           _tab(
               'tab_movies',
               Icons.movie_outlined,
@@ -958,6 +961,7 @@ class SettingsCatalog {
               tr('Removes the Movies tab and movie search results.'),
               !prefs.hideMovies,
               (v) => prefs.setHideMovies(!v)),
+          if (!B2BPanelFlags.hideOnDemand)
           _tab(
               'tab_shows',
               Icons.tv_outlined,

@@ -1262,6 +1262,14 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// B2B VESPER TV: the panel turned On Demand on / off (re-read Movies /
+  /// TV Shows, which StorageService answers for it).
+  void refreshOnDemand() {
+    hideMovies = _storage.getHideMovies();
+    hideShows = _storage.getHideShows();
+    notifyListeners();
+  }
+
   void setHideMovies(bool value) {
     hideMovies = value;
     _storage.setHideMovies(value);
